@@ -268,7 +268,7 @@ controller drives a level `irq` output (the AND of `USBSTS` with `USBINTR`) and
 its assertion and acknowledgement are tested. For *this* block no test wires that
 output to an interrupt controller — but the gap is no longer the shape it was:
 `machines/usb-mini.machine` wires the **generic** EHCI's `irq` into a PLIC whose
-`meip0` reaches the hart, and `tests/usb_msd.rs` has a guest take a real machine
+`meip0` reaches the hart, and `rsemu-dev-usb/tests/usb_msd.rs` has a guest take a real machine
 external trap on `IOC` and acknowledge it in the order the level forces:
 `USBSTS` write-one-to-clear *first*, then the PLIC claim complete. That order is
 asserted by **counting traps** rather than by noticing one — eleven in the right
@@ -320,8 +320,8 @@ makes the result mean something:
 | Ports | up to fifteen, with a companion to hand one to | exactly one, `HPRT`, and nobody to hand it to |
 | Speed | high only | full and low only (with an FS PHY) |
 
-`tests/usb_dwc2.rs` is the end-to-end claim, and it is the same claim
-`tests/usb_ehci.rs` makes about the same fabric and the same device model: an
+`rsemu-dev-usb/tests/usb_dwc2.rs` is the end-to-end claim, and it is the same claim
+`rsemu-dev-usb/tests/usb_ehci.rs` makes about the same fabric and the same device model: an
 RV32 program running on the emulated hart powers the port, resets it, programs
 host channels, pushes setup packets into a FIFO window and reads the replies
 back out of `GRXSTSP` — and **enumerates a mouse and collects a report from its
@@ -424,7 +424,7 @@ and there are now three kinds of caller, all of which were already possible:
 | Driver | What it is | Where |
 | --- | --- | --- |
 | Another controller on the same bus | a `usb.dwc2` in host mode, root port on the same named bus | `src/dev/usb/dwc2/device/tests.rs`, `a_dwc2_host_enumerates_a_dwc2_device_over_one_bus` |
-| A host-side transfer composer | `bus::usb::host::ControlTransfer` — no schedule, no clock | `tests/usb_dwc2_device.rs` |
+| A host-side transfer composer | `bus::usb::host::ControlTransfer` — no schedule, no clock | `rsemu-dev-usb/tests/usb_dwc2_device.rs` |
 | A bridge to real hardware | a caller of the same two, over `usbfs` | not started |
 
 The loopback is the interesting one, because it is a *cable between two ports of
@@ -545,7 +545,7 @@ a later edit cannot quietly claim otherwise.
 
 #### The end-to-end claim, and it is not "the registers read back"
 
-`tests/usb_dwc2_device.rs`: an RV32 program on the emulated hart forces device
+`rsemu-dev-usb/tests/usb_dwc2_device.rs`: an RV32 program on the emulated hart forces device
 mode, partitions its FIFO RAM, releases soft disconnect, waits for
 `GINTSTS.USBRST`, arms `DOEPCTL0`, and then — when a `GET_DESCRIPTOR` arrives —
 reads the eight setup bytes out of `GRXSTSP` and its endpoint-zero FIFO window
@@ -572,7 +572,7 @@ through `HidMouse::motion` and nowhere else, because a real pointer is a
 non-deterministic input and those belong to the record/replay seam, which does
 not exist yet.
 
-`tests/usb_ehci.rs` is the end-to-end claim: an RV32 program, running on the
+`rsemu-dev-usb/tests/usb_ehci.rs` is the end-to-end claim: an RV32 program, running on the
 emulated hart, claims the root ports, resets one, builds queue heads and
 descriptors in its own RAM, starts the controller, and finds the device
 descriptor and a mouse report in the buffers it named — having learned that they
@@ -624,7 +624,7 @@ logical block address is checked in `u64` with `checked_add`, so `u64::MAX` is
 carries BOT §5.2's own invariant with it: the residue shall not exceed the
 transfer length it answers.
 
-`tests/usb_msd.rs` is the end-to-end claim, and it is the storage one:
+`rsemu-dev-usb/tests/usb_msd.rs` is the end-to-end claim, and it is the storage one:
 `machines/usb-mini.machine` boots an RV32 program that enumerates the disk,
 issues `GET_MAX_LUN`, and then runs `INQUIRY`, `READ CAPACITY (10)`,
 `READ (10)` and `WRITE (10)` as CBW/data/CSW triples through the EHCI's bulk
@@ -673,7 +673,7 @@ like the fabric's. The device on the other end is §6's disk, unmodified.
 the specification's rather than a convention: `USBSTS.EINT` first (§5.4.2 bit 3
 names the race), then `ERDP` with `EHB` (§5.5.2.3.3, which is also how software
 says how far it has read), then `IMAN.IP` (§4.17.3: the pin stays asserted until
-that write). `tests/usb_xhci.rs` counts the traps a guest takes and asserts
+that write). `rsemu-dev-usb/tests/usb_xhci.rs` counts the traps a guest takes and asserts
 **fifteen**; completing the interrupt-controller claim before the third write
 measures **thirty**.
 
@@ -710,7 +710,7 @@ whichever router input the swizzle landed `INTA#` on.
 So no board could have a display and a USB port at once, and
 `host::input::mouse::capture` said so in as many words: *"`None` when there is
 none, which is every machine in `machines/` today: a USB controller and a
-display do not yet appear on the same board."* `tests/vnc_pointer.rs` had a
+display do not yet appear on the same board."* `rsemu-host/tests/vnc_pointer.rs` had a
 whole pointer path — RFB `PointerEvent` in, HID boot report out — with nowhere
 to land it. **This is what it lands on.**
 
@@ -751,7 +751,7 @@ function holds the engine and the engine holds the wire.
 
 **Acknowledging an interrupt still costs three writes, not four.** Neither PCI
 bit joins §4.17's fixed sequence: `COMMAND[10]` touches none of the state, and
-`STATUS[3]` is read-only. `tests/xhci_pci.rs` asserts both directions, counts
+`STATUS[3]` is read-only. `rsemu-dev-pc/tests/xhci_pci.rs` asserts both directions, counts
 its eight events and eight interrupts separately, and asserts the case where
 they differ — one doorbell retiring two commands is two events and one
 interrupt, which is `usb_xhci.rs`'s nineteen-in-fifteen at its smallest.
@@ -835,7 +835,7 @@ the topology is a cycle in the reference counts and the whole loop leaks.
 did nothing at all, and it still builds the cycle on purpose so that the bound
 stays honest rather than resting on the check.
 
-`tests/usb_hub.rs` is the end-to-end claim, on `machines/hub-mini.machine` — which
+`rsemu-dev-usb/tests/usb_hub.rs` is the end-to-end claim, on `machines/hub-mini.machine` — which
 is `usb-mini` with one object inserted, so the comparison means something. A guest
 program enumerates the hub, reads its descriptor, powers a downstream port, sees
 the connection appear *because* of the power, clears the change, resets the port,

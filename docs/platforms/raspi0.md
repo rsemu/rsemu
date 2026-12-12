@@ -289,7 +289,7 @@ the RGB engines and before the VideoCore framebuffer, so a Pi with a display
 HAT shows the HAT. The host keyboard presses the buttons by layout name
 ([`host/input/keypad.rs`](../../src/host/input/keypad.rs)): the arrows,
 Return (PRESS), and `1`–`3` or F1–F3 (KEY1–KEY3).
-[`tests/seedsigner_board.rs`](../../tests/seedsigner_board.rs) draws through
+`rsemu-dev-bcm2835/tests/seedsigner_board.rs` draws through
 SPI0 and two GPIOs and reads every button back through `GPLEV0`.
 
 **SeedSigner runs.** With the SeedSigner OS 0.8.7 card in it, the board

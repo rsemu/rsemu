@@ -113,7 +113,7 @@ belongs to the transport. Neither file gained a line of the other's standard.
 count it, and no PIO Setup FIS announces it — the device raises no interrupt for
 that phase, so there is nothing to announce.
 
-`tests/ahci_cdrom.rs` is the proof, with no firmware, no processor and no
+`rsemu-dev-storage/tests/ahci_cdrom.rs` is the proof, with no firmware, no processor and no
 machine file: an ISO the test builds, `IDENTIFY PACKET DEVICE`, `INQUIRY`,
 `READ CD-ROM CAPACITY` and `READ(10)` through a real command list, the
 power-on unit attention stopping the port and §6.2.2's recovery restarting it,
@@ -326,7 +326,7 @@ The namespace is a `dev::medium::Medium` — the same seam an ATA drive's platte
 uses, with the same three snapshot policies — so `--drive nvme0=disk.qcow2`
 works here for the reason it works there, and no image format is parsed.
 `machines/nvme-mini.machine` is the smallest board a driver can run against, and
-`tests/nvme_board.rs` is that driver: it enumerates the bus at `0xcf8`, sizes and
+`rsemu-dev-pc/tests/nvme_board.rs` is that driver: it enumerates the bus at `0xcf8`, sizes and
 places the base address register, builds queues in the board's RAM, and checks
 every transfer **against the medium** rather than against the device's own
 buffer.
@@ -385,7 +385,7 @@ drives arbitrary bytes through all three, and the register block is mapped in
 the space the adapter masters so the fuzzer can aim a data block at `PxCI`.
 
 `machines/ahci-mini.machine` is the smallest board a driver can run against and
-`tests/ahci_board.rs` is that driver, held to the same standard: it enumerates
+`rsemu-dev-pc/tests/ahci_board.rs` is that driver, held to the same standard: it enumerates
 the bus, sizes `ABAR` at base address register five (§2.1.11 puts it at
 configuration offset `24h`, which is not a choice), builds a command list and a
 scatter/gather table in the board's RAM, runs a command in each protocol, takes

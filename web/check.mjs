@@ -1553,7 +1553,7 @@ function minimalGb() {
 // land in the fifteen bits a colour has. Registers from fullsnes ("SNES I/O
 // Map": INIDISP $2100, CGADD $2121, CGDATA $2122, NMITIMEN $4200, RDNMI $4210,
 // HVBJOY $4212, JOY1 $4218); the header and vector layout are the ones
-// `tests/snes_board.rs` uses.
+// `rsemu-dev-snes/tests/snes_board.rs` uses.
 //
 //   8000 78           sei
 //   8001 18           clc

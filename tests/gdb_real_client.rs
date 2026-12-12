@@ -1,6 +1,6 @@
 //! Phase 9's gate: **a guest debugged end-to-end over gdb**, by a real `gdb`.
 //!
-//! `tests/gdb_session.rs` drives the stub with a client of our own. That proves
+//! `rsemu-host/tests/gdb_session.rs` drives the stub with a client of our own. That proves
 //! the packets are what we think they are; it cannot prove they are what GDB
 //! thinks they are, because both ends of it are rsemu. This test runs the
 //! distribution's `gdb` binary in batch mode against a running guest and asserts
@@ -1417,7 +1417,7 @@ fn a_real_gdb_debugs_an_aarch64_guest_end_to_end() {
 /// stock `gdb` can attach to, and on a developer machine that is x86. Nothing
 /// in `st.flash` is ARM-specific — it is a slave with a register window and an
 /// array, and here it is a slave on a different bus. The STM32 board's own
-/// session is `tests/gdb_flash.rs`, which drives the same packets with a client
+/// session is `rsemu-host/tests/gdb_flash.rs`, which drives the same packets with a client
 /// of ours.
 #[cfg(all(feature = "cpu-x86", feature = "dev-stm32-flash"))]
 const X86_64_FLASH: &str = r#"

@@ -674,7 +674,7 @@ mod determinism {
 
 /// The same two claims, for a console's pad rather than a PC's keyboard.
 ///
-/// `tests/joypad_replay.rs` already proves a Game Boy replays bit for bit
+/// `rsemu-dev-gb/tests/joypad_replay.rs` already proves a Game Boy replays bit for bit
 /// through **its own** channel, `pad:gb-joypad`. This is the other door: a VNC
 /// client's keysyms on `input:vnc`, translated to the console's matrix by
 /// [`PadSink`](rsemu::host::input::PadSink) at delivery time. A translation that

@@ -7,7 +7,7 @@
 //! board's DRAM, and one write to `QueueNotify` is what makes work happen. No
 //! device object is reached for; nothing calls a method on `VirtioBlk`.
 //!
-//! The standard `tests/pc_at_ide.rs` and `tests/nvme_board.rs` hold is that a
+//! The standard `tests/pc_at_ide.rs` and `rsemu-dev-pc/tests/nvme_board.rs` hold is that a
 //! transfer is checked **against the medium** rather than against the device's
 //! own buffer, with the neighbouring block asserted untouched so that a length
 //! computed in blocks and applied in bytes fails. This holds it too, and holds

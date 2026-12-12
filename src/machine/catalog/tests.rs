@@ -927,7 +927,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("gameboy", "cart") => minimal_gb(),
         // Four bytes are a whole LoROM image: they mirror through every
         // bank, so the reset vector at $00FFFC reads bytes 0-1 ($8002)
-        // and $8002 holds `BRA -2`. `tests/snes_board.rs` has the
+        // and $8002 holds `BRA -2`. `rsemu-dev-snes/tests/snes_board.rs` has the
         // programs that do something.
         #[cfg(feature = "machine-snes")]
         ("snes-ntsc" | "snes-pal", "cart") => &[0x02, 0x80, 0x80, 0xFE],
@@ -1211,7 +1211,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // The ST31H320's boot stand-in enters user flash at 0x100: an
         // erased header, then `b .`. The ROM and the system area are
         // optional, and an empty image is no image: both have stand-ins.
-        // `tests/st31h320_board.rs` has the programs that do something.
+        // `rsemu-dev-secure/tests/st31h320_board.rs` has the programs that do something.
         #[cfg(feature = "machine-st31h320")]
         ("st31h320", "st31-flash") => &ST31_FLASH,
         #[cfg(feature = "machine-st31h320")]
@@ -1235,7 +1235,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("maix-amigo", "firmware" | "flash") => &[],
         // `jal x0, 0` — the RV32 jump-to-itself, which is the whole
         // four-byte program needed to prove the board realizes and the hart
-        // fetches. `tests/usb_msd.rs` supplies the one that enumerates a
+        // fetches. `rsemu-dev-usb/tests/usb_msd.rs` supplies the one that enumerates a
         // disk and moves a sector.
         #[cfg(feature = "machine-usb-mini")]
         ("usb-mini", "firmware") => &[0x6f, 0x00, 0x00, 0x00],
@@ -1247,7 +1247,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("usb-mini", "usb0") => &[],
         // The same four bytes and the same reasoning for the xHCI board: it
         // realizes and the hart fetches with them, and the driver that
-        // enumerates a disk over rings lives in `tests/usb_xhci.rs`.
+        // enumerates a disk over rings lives in `rsemu-dev-usb/tests/usb_xhci.rs`.
         #[cfg(feature = "machine-hub-mini")]
         ("hub-mini", "firmware") => &[0x6f, 0x00, 0x00, 0x00],
         #[cfg(feature = "machine-hub-mini")]
@@ -1263,7 +1263,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("z80-mini", "firmware") => &[0x18, 0xfe],
         // The same two bytes, for the same reason: this board realizes and
         // fetches with them, and the driver that actually talks to the
-        // NE2000 lives in `tests/ne2000_board.rs`.
+        // NE2000 lives in `rsemu-dev-platform/tests/ne2000_board.rs`.
         #[cfg(feature = "machine-ne2k-mini")]
         ("ne2k-mini", "firmware") => &[0x18, 0xfe],
         // No default namespace contents, which leaves the `disk` size in

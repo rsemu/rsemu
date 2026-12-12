@@ -85,7 +85,7 @@ snes9x, Mesen, ares and every other emulator were **not** consulted
 
 ## Proof
 
-- `tests/snes_board.rs` — on both boards, one hand-assembled program: native
+- `rsemu-dev-snes/tests/snes_board.rs` — on both boards, one hand-assembled program: native
   mode, CGRAM, a GP DMA into WRAM through `WMDATA`, an HDMA table with a repeat
   run, NMI with the automatic joypad read, a V-IRQ, the APU's ready byte; the
   backdrop pixel; a mid-run snapshot round trip.

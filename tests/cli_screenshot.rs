@@ -1,6 +1,6 @@
 //! `rsemu run --screenshot` writes a PNG for every machine that has a display.
 //!
-//! The library-level scanout seam is covered device by device — `tests/spi_panel.rs`
+//! The library-level scanout seam is covered device by device — `rsemu-dev-display/tests/spi_panel.rs`
 //! captures an `lcd.scanout` engine, `tests/pc_at_board.rs` a VGA. What none of
 //! those can see is the **binary's own wiring**, which is a separate list: one
 //! `install_capture` arm per device family and one `take_scanout` arm to match.

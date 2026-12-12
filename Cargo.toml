@@ -1553,7 +1553,7 @@ machine-spi-panel = [
 # through an address space and a test drives those directly, which is how a
 # driver reaches them anyway, and a failure on a board with three objects is a
 # failure in the device rather than a bisection. It is the board that makes the
-# device-owned framebuffer reachable end to end: `tests/oled_panel.rs` clocks a
+# device-owned framebuffer reachable end to end: `rsemu-dev-display/tests/oled_panel.rs` clocks a
 # real initialisation sequence and a real frame down a real SPI link and
 # captures the picture through `host::display::panel`. Adds no dependencies.
 machine-oled-spi = ["bus-spi", "dev-ssd1306", "rsemu-dev-display/machine-oled-spi"]
@@ -1562,7 +1562,7 @@ machine-oled-spi = ["bus-spi", "dev-ssd1306", "rsemu-dev-display/machine-oled-sp
 # `oled-spi`'s colour twin -- an SPI controller and an ST7789 on the far end of
 # it, no processor, and the same argument for both. It exists so the ST77xx's
 # windowed writes, MADCTL rotation and read-back have somewhere a driver can
-# reach them the way a driver does, and so `tests/tft_panel.rs` can clock a real
+# reach them the way a driver does, and so `rsemu-dev-display/tests/tft_panel.rs` can clock a real
 # frame down a real SPI link and capture the picture through
 # `host::display::panel`. Adds no dependencies.
 machine-tft-spi = ["bus-spi", "dev-st77xx", "rsemu-dev-display/machine-tft-spi"]
@@ -4667,7 +4667,7 @@ machine-z80-mini = ["cpu-z80", "rsemu-cpu-z80/machine-z80-mini"]
 # in its one root port, with the controller's interrupt on a real wire into the
 # PLIC. It models no product; it exists so `usb.storage` and the EHCI's bulk path
 # have somewhere a driver can reach them the way a driver does, and it is what
-# `tests/usb_msd.rs` boots.
+# `rsemu-dev-usb/tests/usb_msd.rs` boots.
 #
 # **It has a processor and `nvme-mini` does not**, and that is about the device
 # rather than about taste: an NVMe command completes inside the doorbell write
@@ -4692,7 +4692,7 @@ machine-usb-mini = [
 # contexts and transfer rings, and then move a Bulk-Only CBW/data/CSW triple to
 # a disk — with the controller's completion events travelling a real interrupt
 # wire into a real interrupt controller and being acknowledged in the order the
-# specification fixes. `tests/usb_xhci.rs` boots it.
+# specification fixes. `rsemu-dev-usb/tests/usb_xhci.rs` boots it.
 #
 # The `firmware` media slot takes the program the hart runs, and the `usb0` slot
 # takes the disk.
@@ -4715,7 +4715,7 @@ machine-xhci-mini = [
 # join them in a way a guest would find. Here a driver enumerates the fabric,
 # matches class code 0C0330h, sizes the base address register, places the
 # register block where it likes, sets Memory Space and Bus Master, and reaches
-# the mouse. `tests/xhci_pci.rs` drives it.
+# the mouse. `rsemu-dev-pc/tests/xhci_pci.rs` drives it.
 #
 # **No processor**, for the reason `nvme-mini` has none: every register is
 # reached through an address space and a test drives those directly, so a core
@@ -4736,7 +4736,7 @@ machine-xhci-pci-mini = [
 # root port at all** — which the fabric's old flat list of enabled ports could
 # not have routed. The disk sits where the hub's one-based port numbers and the
 # fabric's zero-based indices disagree, so a conversion bug fails the test rather
-# than cancelling out. `tests/usb_hub.rs` boots it.
+# than cancelling out. `rsemu-dev-usb/tests/usb_hub.rs` boots it.
 machine-hub-mini = [
     "cpu-riscv",
     "dev-riscv",
@@ -6222,7 +6222,7 @@ net-pktkit = ["dev-net", "std", "rsemu-dev-platform/net-pktkit"]
 # The `ne2k-mini` board (machines/ne2k-mini.machine plus the classes it names):
 # a Z80 with 16 KiB of ROM, 48 KiB of RAM, an NE2000 at port 0x300 and its
 # interrupt pin wired to `/INT`. It models no product; it exists so an NE2000
-# has a machine a *real driver* can be run on -- `tests/ne2000_board.rs` boots
+# has a machine a *real driver* can be run on -- `rsemu-dev-platform/tests/ne2000_board.rs` boots
 # Z80 firmware that initialises the card, transmits a frame and takes the
 # receive interrupt in mode 1. Adds no dependencies.
 # The `mac-plus` board (machines/mac-plus.machine plus the classes it names):

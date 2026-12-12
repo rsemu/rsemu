@@ -45,7 +45,7 @@ watch.
 `WireSink`s, so the same model answers a controller that hands it a word, a
 controller that clocks it in bit by bit, and a GPIO pin a guest is toggling
 itself. `both_link_models_produce_identical_traffic` asserts that over all four
-CPOL/CPHA modes and both bit orders; `tests/spi_panel.rs` asserts it again at
+CPOL/CPHA modes and both bit orders; `rsemu-dev-display/tests/spi_panel.rs` asserts it again at
 machine level, with a whole firmware image.
 
 ### What the seam could not express, as of the serial-flash work

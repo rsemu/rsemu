@@ -211,7 +211,7 @@ fn the_v7m_register_map_agrees_with_the_core() {
     // `r0`-`r12`, `sp`, `lr`, `pc`, `xpsr`: seventeen words, which is exactly
     // what GDB's M-profile gdbarch asks that feature for — and then six more
     // in `org.gnu.gdb.arm.m-system`, which is where `msp`, `psp` and the mask
-    // registers have to be for GDB to find them. `tests/gdb_v7m.rs` holds
+    // registers have to be for GDB to find them. `rsemu-host/tests/gdb_v7m.rs` holds
     // those against the core; the width of the `g` packet is here, because
     // that is what the seventeen used to be a statement about.
     assert_eq!(arch.features[1].name, "org.gnu.gdb.arm.m-system");
