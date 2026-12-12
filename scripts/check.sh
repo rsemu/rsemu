@@ -147,7 +147,8 @@ run() {
 # libtest treats "no test matched" as success: `running 0 tests`, exit 0. So a
 # leg that names one test is green for ever after that test is renamed, moved
 # behind a `cfg`, or has its file gated on a feature the leg does not pass —
-# which has already happened here once (`stage_long_m68k` says how). The
+# which has already happened here once (to the long m68k sweep, now
+# rsemu-cpu-m68k's nightly). The
 # listing is asked for first and must contain the name; only then is the test
 # run. That is one extra process, not an extra build: both invocations compile
 # the same binary.
@@ -712,7 +713,7 @@ stage_long() {
       record "FAIL  long kernel boot -- RSEMU_LONGRUN_REQUIRED is set, so this had to run"
       FAILED=$((FAILED + 1))
     else
-      record "skip  long kernel boot (no $kernel: scripts/fetch-testdata.sh arm64-linux arm64-initramfs)"
+      record "skip  long kernel boot (no $kernel: rsemu/.github's rsemu/.github's scripts/fetch-testdata.sh arm64-linux arm64-initramfs)"
     fi
   else
     run "long kernel boot (${ms}ms of guest time)" \
@@ -727,7 +728,6 @@ stage_long() {
   # take the x86 gate with it.
   stage_long_riscv
   stage_long_x86
-  stage_long_m68k
 }
 
 # The same gate on the RISC-V core: `riscv-virt`, OpenSBI, a stock Debian
@@ -755,7 +755,7 @@ stage_long_riscv() {
       record "FAIL  long riscv kernel boot -- RSEMU_LONGRUN_REQUIRED is set, so this had to run"
       FAILED=$((FAILED + 1))
     else
-      record "skip  long riscv kernel boot (no $fw or $kernel: scripts/fetch-testdata.sh opensbi linux initramfs)"
+      record "skip  long riscv kernel boot (no $fw or $kernel: rsemu/.github's rsemu/.github's scripts/fetch-testdata.sh opensbi linux initramfs)"
     fi
     return 0
   fi
@@ -769,50 +769,6 @@ stage_long_riscv() {
     RSEMU_RISCV_INITRD="$initrd" RSEMU_LONGRUN_MS="$ms" \
     cargo test --release --features "$LONGRUN_FEATURES" \
       --test engine_longrun -- --ignored --nocapture --test-threads=1
-}
-
-# The m68k IR frontend against the m68k interpreter over a random instruction
-# stream, at a size `cargo test` cannot afford.
-#
-# Its own leg because it answers the same question as the rest of this stage --
-# does a translated engine still agree with the oracle -- but needs no fixture
-# and no board, so it runs wherever there is an rsemu-cpu-m68k checkout. The
-# sweep is that crate's `rsemu-cpu-m68k/tests/m68k_lift_differential.rs`, which runs at a
-# cheap default on every commit there; `RSEMU_CPU_M68K_DIR` says where the
-# checkout is (default: beside this one).
-#
-# The size is the point. The defect that shipped with the frontend was a block
-# whose entry instruction was lifted from memory rather than from the prefetch
-# queue, so a store two bytes ahead of the program counter -- a 68000 fetches
-# two words ahead -- desynchronised the engines. Six thousand cases were green.
-# Sixty thousand were not. A sweep is only evidence at a size that keeps
-# finding things, so this leg runs about four hundred times the committed one
-# and `.github/workflows/long-run.yml` runs it nightly.
-stage_long_m68k() {
-  local seeds programs dir
-  seeds="${RSEMU_M68K_DIFF_SEEDS:-2000}"
-  programs="${RSEMU_M68K_DIFF_PROGRAMS:-2000}"
-  dir="${RSEMU_CPU_M68K_DIR:-../rsemu-cpu-m68k}"
-  if [ ! -f "$dir/Cargo.toml" ]; then
-    if [ -n "${RSEMU_LONGRUN_REQUIRED:-}" ]; then
-      record "FAIL  long m68k differential -- RSEMU_LONGRUN_REQUIRED is set, and there is no $dir"
-      FAILED=$((FAILED + 1))
-    else
-      record "skip  long m68k differential (no rsemu-cpu-m68k checkout at $dir; set RSEMU_CPU_M68K_DIR)"
-    fi
-    return 0
-  fi
-  # `jit` as well as the frontend. The sweep file is gated on **both**, so
-  # naming only `cpu-m68k-lift` compiles it to nothing and `cargo test` prints
-  # "running 0 tests" and exits 0 — a green leg that swept nothing. This leg
-  # and the nightly job both shipped that way for exactly one commit, which is
-  # why it goes through `filtered_test` with an empty name: the binary must
-  # contain a test at all.
-  run "long m68k differential ($((seeds * programs)) cases × 2 engines)" \
-    filtered_test "" \
-    RSEMU_M68K_DIFF_SEEDS="$seeds" RSEMU_M68K_DIFF_PROGRAMS="$programs" \
-    cargo test --release --manifest-path "$dir/Cargo.toml" --features cpu-m68k-lift,jit \
-      --test m68k_lift_differential -- --nocapture
 }
 
 # The same gate on the x86 core: `pc64`, a stock bzImage, both engines, quantum
@@ -854,7 +810,7 @@ stage_long_x86() {
       record "FAIL  long x86 kernel boot -- RSEMU_LONGRUN_REQUIRED is set, so this had to run"
       FAILED=$((FAILED + 1))
     else
-      record "skip  long x86 kernel boot (no $kernel: scripts/fetch-testdata.sh x86-linux initramfs-x86)"
+      record "skip  long x86 kernel boot (no $kernel: rsemu/.github's rsemu/.github's scripts/fetch-testdata.sh x86-linux initramfs-x86)"
     fi
     return 0
   fi

@@ -30,6 +30,10 @@ name: Long run
 #
 # `docs/testing/long-run.md` is the operating manual, and
 # `scripts/check.sh long` is the same thing locally.
+#
+# The FreeDOS install-and-boot and the long m68k differential sweep ran here
+# too until their tests moved: they are rsemu-dev-pc's and rsemu-cpu-m68k's
+# own nightly `long-run.yml` now.
 on:
   schedule:
     # 05:23 UTC daily, after the fuzz job and off the hour for the reason
@@ -45,14 +49,6 @@ on:
         description: 'Guest milliseconds to compare on pc64 (default 200000)'
         required: false
         default: '200000'
-      m68k_seeds:
-        description: 'Seeds for the m68k differential sweep (default 200)'
-        required: false
-        default: '200'
-      m68k_programs:
-        description: 'Programs per seed for the m68k sweep (default 1250)'
-        required: false
-        default: '1250'
 
 env:
   CARGO_TERM_COLOR: always
@@ -82,22 +78,27 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: long-run
-      # The same script every other corpus comes through, and the same ignored
-      # directory. Nothing is vendored (CLAUDE.md, Testing).
+      # The organization's shared fetch script, which every crate's corpora
+      # come through, run from this checkout's root so it fills testdata/
+      # here. Nothing is vendored (CLAUDE.md, Testing).
+      - uses: actions/checkout@v5
+        with:
+          repository: rsemu/.github
+          path: .rsemu-github
       - name: fetch the arm64 kernel and ramdisk
-        run: ./scripts/fetch-testdata.sh arm64-linux arm64-initramfs
+        run: .rsemu-github/scripts/fetch-testdata.sh arm64-linux arm64-initramfs
       # The x86-64 half. `initramfs-x86` is what lets the kernel reach
       # userspace rather than panicking for want of a root; the run is still a
       # complete boot without it, so this step does not gate the job.
       - name: fetch the x86-64 kernel and ramdisk
-        run: ./scripts/fetch-testdata.sh x86-linux initramfs-x86
+        run: .rsemu-github/scripts/fetch-testdata.sh x86-linux initramfs-x86
       # The RISC-V half, which wants two fixtures rather than one: OpenSBI's
       # `fw_jump.bin` and a supervisor-mode `Image` for it to hand control on
       # to. This leg is newer than the other two — the core had two defects
       # found by construction with no guest watching it — and
       # `rsemu-dev-platform/docs/platforms/riscv-virt.md` has both.
       - name: fetch the riscv64 firmware, kernel and ramdisk
-        run: ./scripts/fetch-testdata.sh opensbi linux initramfs
+        run: .rsemu-github/scripts/fetch-testdata.sh opensbi linux initramfs
       # RSEMU_LONGRUN_REQUIRED turns the stage's "no kernel, skipping" into a
       # failure. On a developer's machine skipping is right; here it would mean
       # a held gate that nothing was holding, which is exactly the shape the
@@ -158,142 +159,4 @@ jobs:
         with:
           name: long-run-log
           path: long-run.log
-          if-no-files-found: warn
-
-  # FreeDOS installs itself from five diskettes onto an IDE disk and then boots
-  # that disk — 46 minutes of guest time, about 16 of host. It is gated on
-  # `RSEMU_FREEDOS_DIR` and therefore **skipped by every per-commit job**, which
-  # is how a regression in it survived a week: `fix(cpu-x86)!: give EFLAGS.ID
-  # storage wherever CPUID exists` moved `JEMMEX.EXE` a couple of paragraphs in
-  # low memory, and a privilege-level defect that had been under this board all
-  # along started biting. Nightly is the right cadence: it would have caught
-  # that in a day, and it costs a runner a quarter of an hour.
-  #
-  # Deliberately *not* cached. Caching a pre-installed image would make CI store
-  # a FreeDOS install — GPL-2.0, a private cache rather than redistribution, but
-  # a licensing decision somebody should take on purpose rather than inherit
-  # from a speed optimisation. Sixteen minutes a night is cheaper than that
-  # conversation.
-  freedos:
-    name: FreeDOS installs to a disk and boots off it (pc-at)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v5
-      # The test is rsemu-dev-pc's, with the board it boots; the script that
-      # fetches its diskettes is still this repository's.
-      - uses: actions/checkout@v5
-        with:
-          repository: rsemu/rsemu-dev-pc
-          path: rsemu-dev-pc
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: long-run-freedos
-          workspaces: rsemu-dev-pc
-      # Fetched, never vendored, checksummed by the script (CLAUDE.md, Testing).
-      - name: fetch the FreeDOS diskettes
-        run: ./scripts/fetch-testdata.sh freedos
-      - name: install and boot
-        working-directory: rsemu-dev-pc
-        env:
-          RSEMU_FREEDOS_DIR: ${{ github.workspace }}/testdata/freedos
-          # The test returns early, and passes, when it cannot read the set.
-          # That is right on a pull request and here it would be a sixteen-
-          # minute gate reporting green in a second; this turns it into a
-          # failure, as RSEMU_LONGRUN_REQUIRED does one job up.
-          RSEMU_FREEDOS_REQUIRED: 1
-        run: |
-          set -uo pipefail
-          rc=0
-          cargo test --release --all-features --test pc_at_freedos -- --nocapture \
-            2>&1 | tee freedos.log || rc=$?
-          if [ "$rc" -ne 0 ]; then
-            # The harness prints the guest's own last console line when it gives
-            # up, which is the whole diagnosis — put it in the checks list.
-            grep -E 'the last line is' freedos.log | while IFS= read -r line; do
-              echo "::error title=freedos::$line"
-            done
-          fi
-          exit "$rc"
-      - name: keep the log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: freedos-log
-          path: rsemu-dev-pc/freedos.log
-          if-no-files-found: warn
-
-  # The m68k IR frontend against the m68k interpreter over a random instruction
-  # stream, at a size `cargo test` cannot afford.
-  #
-  # This job exists because of the defect that shipped the frontend. The engine
-  # lifted a block's entry instruction out of *memory* rather than out of the
-  # prefetch queue, so a store two bytes ahead of the program counter — a 68000
-  # fetches two words ahead — made the interpreter run the word it had already
-  # fetched while the lifted block ran whatever the store had just written. A
-  # committed sweep of **6,000 cases was green**. Sixty thousand was not.
-  #
-  # So the committed sweep's size is not evidence, and raising it until it is
-  # would put minutes on every pull request to re-run a search that only pays
-  # off when it finds something. A nightly at a hundred times the size is the
-  # right shape: `RSEMU_M68K_DIFF_SEEDS` × `RSEMU_M68K_DIFF_PROGRAMS` are the
-  # two knobs, defaulting to the cheap size for `cargo test`.
-  #
-  # `CLAUDE.md`, "CPU cores": *the interpreter is the oracle*, and a frontend is
-  # differentially tested against it **forever** — which means at a budget that
-  # keeps finding things, not once at the size that happened to pass.
-  m68k-differential:
-    name: the m68k IR frontend against the interpreter (long sweep)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      # The sweep is rsemu-cpu-m68k's, with the core it tests; nothing from
-      # this repository is needed.
-      - uses: actions/checkout@v5
-        with:
-          repository: rsemu/rsemu-cpu-m68k
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: long-run-m68k-differential
-      - name: sweep
-        env:
-          RSEMU_M68K_DIFF_SEEDS: ${{ github.event.inputs.m68k_seeds || '200' }}
-          RSEMU_M68K_DIFF_PROGRAMS: ${{ github.event.inputs.m68k_programs || '1250' }}
-        run: |
-          set -uo pipefail
-          rc=0
-          # `jit` as well as the frontend: the sweep file is gated on both, and
-          # without it the whole thing compiles to nothing and `cargo test`
-          # reports "running 0 tests" as a **pass**. That is exactly what this
-          # job looked like on the day it was written, which is why the case
-          # count below is asserted rather than merely printed.
-          cargo test --release --features cpu-m68k-lift,jit --test m68k_lift_differential \
-            -- --nocapture 2>&1 | tee m68k-differential.log || rc=$?
-          # The rate is the result, so put it in the checks list either way: a
-          # bare pass says nothing about how much was searched (CLAUDE.md, and
-          # the reason this job exists).
-          grep -E '[0-9]+ cases' m68k-differential.log | while IFS= read -r line; do
-            echo "::notice title=m68k-differential::$line"
-          done
-          # A sweep that ran nothing is a failure, not a pass. Eight lines: four
-          # sweeps over each of the two translated engines.
-          lines=$(grep -c -E '[0-9]+ cases, 0 disagreements|cases over [0-9]+ seeds, 0 disagreements' m68k-differential.log || true)
-          if [ "$rc" -eq 0 ] && [ "$lines" -lt 8 ]; then
-            echo "::error title=m68k-differential::only $lines sweep results in the log, expected 8 -- the sweep did not run"
-            rc=1
-          fi
-          if [ "$rc" -ne 0 ]; then
-            grep -E 'disagreement' m68k-differential.log | while IFS= read -r line; do
-              echo "::error title=m68k-differential::$line"
-            done
-          fi
-          exit "$rc"
-      - name: keep the log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: m68k-differential-log
-          path: m68k-differential.log
           if-no-files-found: warn
