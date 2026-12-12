@@ -6458,29 +6458,17 @@ harness          = false
 required-features = ["machine-pc64", "cpu-x86-lift", "jit"]
 
 [[bench]]
-# The 68000 half of the same measurement: a real Macintosh ROM boot on
-# `mac-plus` or `mac-classic`, timed, with the census a profile has to be
-# divided by. It exists because the m68k frontend's blocks are *short* -- 2.38
-# guest instructions on the Plus against 10.8 on AArch64 -- so every per-block
-# cost is divided by a number four times smaller and no conclusion from another
-# core's profile transfers. Skips loudly without a ROM, which is the user's own
-# file and is never committed. `harness = false` for the reason the others
-# give.
-name             = "m68k_mac_boot"
-harness          = false
-required-features = ["machine-mac-plus", "machine-mac-classic", "machine-m68k-mini", "cpu-m68k-lift", "jit"]
-
-[[bench]]
 # How fast the 680x0 interpreter runs on its own -- the core behind the Amigas
 # and the compact Macintoshes -- in guest instructions and guest cycles per wall
 # second, through both of its doors (`M68k::step` and the scheduler's
 # `run_budget`), on guests written in the bench: register arithmetic, memory in
 # four addressing modes, calls and returns, a device poll, an interrupt every
-# quantum, the 68020's extension-word modes and a 68881. `m68k_mac_boot` above
-# needs a ROM and times a board; this needs nothing and times the core. Every
-# `run_budget` run is checked against a stepped run brought to the same
-# instruction, on a fingerprint of the registers, the cycle count and every
-# byte of RAM, so a change that moved behaviour fails here before it is timed.
+# quantum, the 68020's extension-word modes and a 68881. rsemu-dev-mac's
+# `m68k_mac_boot` needs a ROM and times a board; this needs nothing and times
+# the core. Every `run_budget` run is checked against a stepped run brought to
+# the same instruction, on a fingerprint of the registers, the cycle count and
+# every byte of RAM, so a change that moved behaviour fails here before it is
+# timed.
 # `harness = false` for the reason the other dispatch benchmarks give.
 name             = "m68k_dispatch"
 harness          = false
