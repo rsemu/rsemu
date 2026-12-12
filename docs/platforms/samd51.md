@@ -237,7 +237,7 @@ factory leaves behind — the shared chunk with the MCU's key halves at
 and chunk 1's salt root and noise static key at 0xea000 (BitBox's own
 `src/flags.h` and `src/memory/`, Apache-2.0) — so the firmware finds the
 unit installed and keeps those keys rather than drawing new ones that no
-secure chip would hold. `scripts/bitbox02-image.py` builds it from a
+secure chip would hold. `rsemu-dev-samd51/scripts/bitbox02-image.py` builds it from a
 released `*.signed.bin`.
 
 Bringing the firmware this far found two defects of the SAM D5x model and

@@ -23,7 +23,7 @@
 // exactly `rsemu::cpu::riscv::Config::rv64gc`.
 {
   "base": {
-    // rsemu's `misa` ignores writes (src/cpu/riscv/csr.rs, `num::MISA => {}`),
+    // rsemu's `misa` ignores writes (rsemu-cpu-riscv's src/csr.rs, `num::MISA => {}`),
     // which the specification allows: misa is WARL and an implementation may
     // hold every field constant.
     "writable_misa": false,
