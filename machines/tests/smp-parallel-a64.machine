@@ -27,13 +27,13 @@
 #
 # **Both cores come out of reset at the same address** and tell themselves
 # apart by `MPIDR_EL1`, which is the only thing `mpidr` below changes. That is
-# how a real SMP guest does it and how `machines/arm64-virt-smp.machine`'s spin
+# how a real SMP guest does it and how `rsemu-dev-platform/machines/arm64-virt-smp.machine`'s spin
 # table does it; the alternative - a different reset vector per core - would be
 # a fixture-shaped answer to a question the hardware answers differently.
 #
 # **There is no generic timer.** `cntfrq` and `cntdiv` are left at their
 # defaults because nothing here reads `CNTPCT_EL0`; a board that wanted the
-# timer would set both, as `machines/a64-mini.machine` does.
+# timer would set both, as `rsemu-dev-platform/machines/a64-mini.machine` does.
 #
 # ## Sources
 #

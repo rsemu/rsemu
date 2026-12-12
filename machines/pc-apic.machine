@@ -40,8 +40,8 @@
 # over the same `LocalController` link an `INIT` and a Start-Up later travel.
 # So `cpu1` runs its reset sequence, is parked, and executes nothing until
 # firmware sends it the specification's three interrupt-command-register writes.
-# `tests/pc_apic.rs` runs a firmware that does exactly that, and
-# `tests/pc_apic_smp.rs` takes the same sequence apart on a bare rig.
+# `rsemu-dev-pc/tests/pc_apic.rs` runs a firmware that does exactly that, and
+# `rsemu-dev-pc/tests/pc_apic_smp.rs` takes the same sequence apart on a bare rig.
 #
 # # Sources
 #
@@ -110,7 +110,7 @@ machine "pc-apic" {
   # validator's schema did not list them, so `msr = true` was rejected before
   # the core saw it. That stopped being true when `cpu.x86`'s schema started
   # being generated from `CLASS.properties` instead of written out a second
-  # time (see `schema_for` in `src/cpu/x86/mod.rs`, which has the story), and
+  # time (see `schema_for` in rsemu-cpu-x86's `src/lib.rs`, which has the story), and
   # nobody came back to this file. **The stale comment had a cost.** This is
   # the only board in the tree that runs under `accel-kvm`, so it is the board
   # `tests/kvm_smp.rs` compares a hardware snapshot against an interpreted one
@@ -291,9 +291,9 @@ machine "pc-apic" {
   # The HPET's three comparators, on the inputs its `routeN` properties
   # advertise. The legacy replacement route — `LEG_RT_CNF` putting comparators
   # 0 and 1 on IRQ0 and IRQ8 in place of the 8254 and the RTC — is a gate on
-  # the board and `machines/q35-linux.machine` builds it, out of `pc.hpet`'s
+  # the board and `rsemu-dev-pc/machines/q35-linux.machine` builds it, out of `pc.hpet`'s
   # `legacy` output pin and the §4.3 combinators. It is left out here for the
-  # reason `machines/pc-at.machine` writes out at the same place: nothing that
+  # reason `rsemu-dev-pc/machines/pc-at.machine` writes out at the same place: nothing that
   # runs on this board sets the bit.
   wire hpet0.t0    -> ioapic.irq20
   wire hpet0.t1    -> ioapic.irq21
