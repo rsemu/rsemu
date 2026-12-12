@@ -275,7 +275,7 @@ fn a_drive_binds_the_slot_it_names() {
 
 /// `pc-at-smp` starts on rsemu's own firmware, as its machine file says.
 ///
-/// `machines/pc-at-smp.machine` opens with `rsemu run pc-at-smp --hd0
+/// `rsemu-dev-pc/machines/pc-at-smp.machine` opens with `rsemu run pc-at-smp --hd0
 /// disk.img` and says it "boots with nothing supplied". The built-in BIOS was
 /// offered by machine stem and this stem was not in the list.
 #[cfg(all(feature = "machine-pc-at-smp", feature = "fw-pcbios"))]

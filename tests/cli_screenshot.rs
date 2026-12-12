@@ -1,7 +1,7 @@
 //! `rsemu run --screenshot` writes a PNG for every machine that has a display.
 //!
 //! The library-level scanout seam is covered device by device — `rsemu-dev-display/tests/spi_panel.rs`
-//! captures an `lcd.scanout` engine, `tests/pc_at_board.rs` a VGA. What none of
+//! captures an `lcd.scanout` engine, `rsemu-dev-pc/tests/pc_at_board.rs` a VGA. What none of
 //! those can see is the **binary's own wiring**, which is a separate list: one
 //! `install_capture` arm per device family and one `take_scanout` arm to match.
 //! A family missing from either list produces a machine that draws perfectly and
@@ -219,8 +219,8 @@ fn a_console_does_not_swallow_the_screenshot() {
 /// `mac.video` was in neither of the binary's two lists, so every
 /// `rsemu run mac-plus --screenshot` since the board landed answered "this
 /// machine has no display" — and so did `--vnc`, which serves the same scanout,
-/// although `machines/mac-plus.machine` advertised it. The library-level test
-/// could not see it: `tests/mac_plus.rs` installs the capture table itself.
+/// although `rsemu-dev-mac/machines/mac-plus.machine` advertised it. The library-level test
+/// could not see it: `rsemu-dev-mac/tests/mac_plus.rs` installs the capture table itself.
 ///
 /// No Apple ROM is needed or used. The image here is rsemu's own ten bytes —
 /// a stack pointer, a program counter and `BRA .` — padded out to the 128 KiB

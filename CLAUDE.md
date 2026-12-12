@@ -161,7 +161,7 @@ sub-crates, inside each family.
   lost the L1/L2 metadata that finds its own data clusters. Weigh an eighth the
   same way: what exactly is lost by refusing it?
 - **One libSystem exception, inside the JIT code buffer.** On macOS the
-  aarch64 code buffer (`src/jit/arm64/buf_macos.rs`) calls `mmap` (with
+  aarch64 code buffer (`rsemu-jit/src/arm64/buf_macos.rs`) calls `mmap` (with
   `MAP_JIT` where the system offers it), `mprotect` (where it does not),
   `munmap`, `pthread_jit_write_protect_np` and `sys_icache_invalidate`
   through `extern "C"` declarations resolved against libSystem. The owner

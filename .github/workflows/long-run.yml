@@ -14,11 +14,11 @@ name: Long run
 #
 # # Why it is not merely an opt-in test either
 #
-# It already was one, in effect: `tests/a64_engines.rs` runs forty quanta and
+# It already was one, in effect: `rsemu-cpu-arm/tests/a64_engines.rs` runs forty quanta and
 # the honest gate was "somebody boots a kernel by hand and compares hashes".
 # Two engine defects survived that — one first parted from the interpreter at
 # 15.04 s of guest time and the other at 23.46 s, where it desynchronised the
-# guest permanently (docs/platforms/arm64-virt.md). Both were found by hand,
+# guest permanently (rsemu-dev-platform/docs/platforms/arm64-virt.md). Both were found by hand,
 # once, because somebody happened to look. An opt-in nobody opts into is not a
 # gate, so this schedule is where the gate lives.
 #
@@ -95,7 +95,7 @@ jobs:
       # `fw_jump.bin` and a supervisor-mode `Image` for it to hand control on
       # to. This leg is newer than the other two — the core had two defects
       # found by construction with no guest watching it — and
-      # `docs/platforms/riscv-virt.md` has both.
+      # `rsemu-dev-platform/docs/platforms/riscv-virt.md` has both.
       - name: fetch the riscv64 firmware, kernel and ramdisk
         run: ./scripts/fetch-testdata.sh opensbi linux initramfs
       # RSEMU_LONGRUN_REQUIRED turns the stage's "no kernel, skipping" into a

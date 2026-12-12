@@ -541,7 +541,7 @@ machine "apple1" {
 }
 ```
 
-The block above is an abridged copy of `machines/apple1.machine`. The language also has `wire a.out -> b.in`, `include "x.machine"`, `machine "b" extends "a" { ... }` with `drop object x` and `replace object y "class" { ... }` inside it, `template`, `for i in 0..4 { ... }`, `threading` and `quantum`. The built-in classes are `ram`, `rom`, `clock`, `gnd`/`vcc` and the `wire.and`/`or`/`not` gates. ROADMAP.md §5 has the reference, and `rsemu describe <class>` shows any class's properties.
+The block above is an abridged copy of `rsemu-dev-apple/machines/apple1.machine`. The language also has `wire a.out -> b.in`, `include "x.machine"`, `machine "b" extends "a" { ... }` with `drop object x` and `replace object y "class" { ... }` inside it, `template`, `for i in 0..4 { ... }`, `threading` and `quantum`. The built-in classes are `ram`, `rom`, `clock`, `gnd`/`vcc` and the `wire.and`/`or`/`not` gates. ROADMAP.md §5 has the reference, and `rsemu describe <class>` shows any class's properties.
 
 ## 10. `no_std` and WebAssembly
 

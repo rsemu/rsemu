@@ -64,7 +64,7 @@ fn hash_after(name: &str, pieces: u32) -> Option<u64> {
 /// Finer than [`hash_after`], and it has to be: a state hash carries what a
 /// device *did*, and a crystal that gained time nothing executed against can
 /// move every domain without changing a single register. The Game Boy is the
-/// witness — `machines/gameboy.machine` puts the cartridge's real-time clock
+/// witness — `rsemu-dev-gb/machines/gameboy.machine` puts the cartridge's real-time clock
 /// on `osc rtc`, a tree no runnable drives — and it is why this reads the
 /// forest rather than the devices.
 fn domains_after(name: &str, pieces: u32) -> Option<Vec<(String, u64, u64, u64)>> {

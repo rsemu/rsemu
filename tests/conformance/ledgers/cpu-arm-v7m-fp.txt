@@ -1,11 +1,11 @@
 # Known gaps: cpu-arm-v7m-fp, the FPv4-SP / FPv5-SP / FPv5-DP floating-point extension
-# (src/cpu/arm/v7m/fp.rs, fpisa.rs, and the exception-model hooks in exec.rs).
+# (rsemu-cpu-arm/src/v7m/fp.rs, fpisa.rs, and the exception-model hooks in exec.rs).
 #
 # Unlike the other files beside this one, this ledger is not keyed by the name
 # of a test in a downloaded suite: there is no permissively licensed VFP
 # conformance corpus to download. What measures this core instead is
 #
-#   * src/cpu/arm/v7m/fptests.rs's LEDGER -- a table of
+#   * rsemu-cpu-arm/src/v7m/fptests.rs's LEDGER -- a table of
 #     (operation, operands, FPSCR mode bits) -> (result bits, cumulative
 #     flags), each row worked out from IEEE 754-2019 §5 and DDI 0403E A7.7 and
 #     written down before it was run;

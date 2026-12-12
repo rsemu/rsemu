@@ -2,10 +2,10 @@
 //! second one up.**
 //!
 //! [`tests/kvm_q35_linux.rs`](kvm_q35_linux.rs) boots a Gentoo `bzImage` to
-//! userspace on `machines/q35-linux.machine` with one processor. This is
-//! `machines/q35-linux-smp.machine` — the same board, the same kernel, the
+//! userspace on `rsemu-dev-pc/machines/q35-linux.machine` with one processor. This is
+//! `rsemu-dev-pc/machines/q35-linux-smp.machine` — the same board, the same kernel, the
 //! same firmware-less loader, with a second processor added the way
-//! `machines/pc-at-smp.machine` adds one — and the line it waits for is
+//! `rsemu-dev-pc/machines/pc-at-smp.machine` adds one — and the line it waits for is
 //! Linux's own `smp: Brought up 1 node, 2 CPUs`.
 //!
 //! It reaches it, on the board's own command line, in under two seconds:

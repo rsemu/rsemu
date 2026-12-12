@@ -32,4 +32,4 @@
 # temperature and its supply voltage; the SH* family drops the address's high
 # byte when a page is crossed, and the value it stores is unstable in the same
 # way. NESdev's CPU unofficial opcodes page has the details, and
-# docs/cpu/6502.md points at it.
+# rsemu-cpu-mos6502/docs/cpu/6502.md points at it.

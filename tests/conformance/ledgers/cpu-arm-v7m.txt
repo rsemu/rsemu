@@ -1,10 +1,10 @@
 # Known gaps: cpu-arm-v7m, the ARMv7-M part presets in the ARMv7E-M core
-# (src/cpu/arm/v7m/mod.rs's `Config` constants) -- today only the SecurCore
+# (rsemu-cpu-arm/src/v7m/mod.rs's `Config` constants) -- today only the SecurCore
 # SC300, whose Technical Reference Manual is not public.
 #
 # Like cpu-arm-v6m.txt and cpu-arm-v8m.txt beside it, this ledger is not keyed
 # by the name of a test in a downloaded suite. The SC300 preset is measured by
-# src/cpu/arm/v7m/tests.rs (the_sc300_is_a_cortex_m3_with_its_own_cpuid_and_vtor,
+# rsemu-cpu-arm/src/v7m/tests.rs (the_sc300_is_a_cortex_m3_with_its_own_cpuid_and_vtor,
 # from_props_names_the_sc300_and_its_mpu_is_optional) and, because it is the
 # Cortex-M3's configuration bar CPUID and VTOR, by the whole ARMv7-M suite and
 # built corpus that run on the M3 and M4. This file does not list the base
@@ -39,7 +39,7 @@ sc300.actlr                 # ACTLR at 0xE000E008 (DISMCYCINT, DISDEFWBUF,
                             # interpreter models.
 
 # ---------------------------------------------------------------------------
-# 2026-12-05: the Cortex-M7's level-1 memory system (src/cpu/arm/v7m/cache.rs).
+# 2026-12-05: the Cortex-M7's level-1 memory system (rsemu-cpu-arm/src/v7m/cache.rs).
 #
 #   * cachetests.rs: the cache registers, both cache models, the MPU's
 #     memory attributes, the TCM windows and a snapshot of a dirty line.

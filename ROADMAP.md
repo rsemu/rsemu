@@ -71,7 +71,7 @@ something a person can actually run (§2).
 > (`pc-at`, `q35`, `pc64`, `q35-linux`, `q35-uefi`), plus `riscv-virt` and
 > `arm64-virt`. `docs/boards.md` has the breakdown and
 > `docs/README.md` the comparison table. Each has a page under
-> `docs/platforms/` that is a ledger of what is still in the way rather than a
+> `docs/platforms/` in its family crate that is a ledger of what is still in the way rather than a
 > success report. None of those boots is in CI: each needs a kernel or a
 > firmware image §1 forbids shipping, so each is behind an environment variable,
 > with a hermetic test beside it that drives the same hardware with a guest this
@@ -101,7 +101,7 @@ something a person can actually run (§2).
 > `HostKind::rendezvous` roster of siblings and four atomics on the target's own
 > `Lines` — so it can also be switched off again, which a spin table has no
 > mechanism for. The boot ROM's release table is still generated and
-> `secondary = "spin-table"` still selects it; `docs/platforms/arm64-virt.md`
+> `secondary = "spin-table"` still selects it; `rsemu-dev-platform/docs/platforms/arm64-virt.md`
 > has both.
 >
 > **`riscv-virt-smp`** is the third multiprocessor board that runs a real
@@ -131,7 +131,7 @@ something a person can actually run (§2).
 > executed, and a stock Gentoo 6.6.67 `bzImage` entered through its **EFI stub**
 > comes up on COM1 and answers `uname -srm` — **an operating system booted
 > through UEFI**, with the firmware rather than a loader placing the kernel. And
-> a **`q35.fwcfg`** hands OVMF the ACPI set `src/dev/q35/acpi.rs` generates from
+> a **`q35.fwcfg`** hands OVMF the ACPI set `rsemu-dev-pc/src/q35/acpi.rs` generates from
 > the realized machine, packaged as the offset-relative blob and 128-byte loader
 > script `QemuFwCfgAcpi.c` expects: eight tables installed, so the kernel prints
 > `ACPI: Using ACPI (MADT) for SMP configuration information` and `APIC: Switch
@@ -153,8 +153,8 @@ something a person can actually run (§2).
 > Two firmwares reach that board and the distinction matters. A **user-supplied
 > image** — SeaBIOS, say — still works and is what `RSEMU_BIOS` binds; running a
 > copyleft firmware as a guest is ordinary use (§1). But the shipping path is
-> **`src/fw/pcbios`, ours, MIT, written in Rust and emitted by a 16-bit x86
-> assembler in `src/fw/asm16.rs`** — no external assembler, no C toolchain, no
+> **`rsemu-fw-pcbios/src/pcbios`, ours, MIT, written in Rust and emitted by a 16-bit x86
+> assembler in `rsemu-fw-pcbios/src/asm16.rs`** — no external assembler, no C toolchain, no
 > vendored blob, and a byte-identical image across builds. That is what §6a
 > demanded so that 6c could not "quietly become ship a GPL blob", and it is why
 > `cargo test` boots the board with no environment variable set and nothing
@@ -162,7 +162,7 @@ something a person can actually run (§2).
 >
 > Where it stops is written down rather than rounded up: the installer cannot be
 > driven past its first keystroke, because `pc.kbc` delivers one and then goes
-> silent. `docs/platforms/pc-at.md` carries that and the rest of the ledger.
+> silent. `rsemu-dev-pc/docs/platforms/pc-at.md` carries that and the rest of the ledger.
 >
 > That 141 is itself a finding. The conformance table described an *older* ROM
 > release: it listed three tests the pinned ROM never writes and omitted
@@ -291,10 +291,10 @@ something a person can actually run (§2).
 > documented boundaries rather than live defects. A machine file *can* select
 > it — `threading parallel`, a claim about the board's hardware, which
 > `--threading` still overrides — and
-> `docs/techniques/parallel-execution.md` records why no shipped board does. `src/core/space/monitor.rs`,
-> `src/core/space/buslock.rs` and `docs/techniques/memory-models.md` carry the
-> long form, the last with `tests/smp_single_copy_atomicity.rs` and
-> `tests/memory_model_costs.rs` putting numbers on both.
+> `docs/techniques/parallel-execution.md` records why no shipped board does. `rsemu-core/src/space/monitor.rs`,
+> `rsemu-core/src/space/buslock.rs` and `rsemu-ir/docs/techniques/memory-models.md` carry the
+> long form, the last with `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` and
+> `rsemu-cpu-x86/tests/memory_model_costs.rs` putting numbers on both.
 ---
 
 ## 0. Non-negotiables
@@ -1007,7 +1007,7 @@ snapshot header, since queued deadlines are meaningless without it.
   each execute the crystal's whole rate, as they do on the hardware, rather
   than dividing one span between them (which was the intermediate answer, and
   ran every `-smp` board's processors at half speed).
-  `docs/techniques/execution-budgets.md` has the mechanism, the measurement
+  `rsemu-core/docs/techniques/execution-budgets.md` has the mechanism, the measurement
   that found it from outside, and what removing it was worth in host
   instructions.
 - **Sync-on-access (catch-up).** The event queue handles *scheduled* behaviour —
@@ -1078,7 +1078,7 @@ snapshot header, since queued deadlines are meaningless without it.
     host preemption timer in `accel/preempt.rs`, which is a *different*
     mechanism from the safe-point protocol §4.7 forbids a signal in — a
     preemption says "come back, time has moved" and the guest resumes, where a
-    safe point says "stay out until told". `machines/q35-linux.machine` boots a
+    safe point says "stay out until told". `rsemu-dev-pc/machines/q35-linux.machine` boots a
     stock Linux kernel on its own command line under this mode, and the guest's
     own TSC calibration comes out at the host's real frequency instead of the
     176,273 MHz it reported before.
@@ -1457,7 +1457,7 @@ machine "nes" {
 > `object ram "wram"` — instance `ram`, class `wram` — and then `mirror(wram)`,
 > which names the *class*; and it wired `cart.irq` without ever declaring a
 > cartridge. Both are fixed above and both are pinned by golden tests in
-> `src/machine/tests.rs`, so the document cannot drift from the grammar again.
+> `rsemu-core/src/machine/tests.rs`, so the document cannot drift from the grammar again.
 > A worked example nobody has executed is a plausible-looking guess.
 
 Required language features, all driven by "any remotely possible configuration":
@@ -1818,7 +1818,7 @@ machine snapshot (flushing it first) rather than copying it; `capture` and
 and `virtio.blk`'s disk are `Medium`s too, so `--drive nvme0=disk.qcow2` and
 `--drive disk=root.qcow2` mean what `--drive hd0=disk.qcow2` means, and
 `riscv-virt` boots Linux off a qcow2 that stays on disk. The seam has a home of
-its own: `src/dev/medium.rs`, feature `dev-medium`, which `dev-ata-disk`,
+its own: `rsemu-core/src/dev/medium.rs`, feature `dev-medium`, which `dev-ata-disk`,
 `dev-nvme`, `dev-virtio` and `dev-blk` each depend on. It used to live under
 `dev/ata` because ATA wanted it first, and a `riscv-virt` build linked a whole
 ATA command set to name a trait — which is not what §3's crate-shape rule asks
@@ -1892,7 +1892,7 @@ landed, and now registers with it instead.
   position, the wire graph, the scheduler's queue, guest memory read and written
   through `MemAttrs::debug`, snapshots, `rewind` over a `Timeline`, the
   `--trace` counters live, and `media`/`insert`/`eject` over every removable
-  drive on the board. `docs/system/monitor.md`.
+  drive on the board. `rsemu-core/docs/system/monitor.md`.
   A `noroi` TUI over the same command engine is what is still outstanding, and
   the blocker is not design: **`noroi` is not published on crates.io** and a
   repository dependency makes a published crate unpublishable (§14). So
@@ -2165,7 +2165,7 @@ so the wasm backend only tiers up superblocks; module count is bounded with an
 LRU eviction of cold code; and the portable IR interpreter is always the
 fallback, so a browser with no `WebAssembly.Module` budget still runs.
 
-**Built** — `src/jit/wasm`, `engine = "jit-wasm"`, feature `jit-wasm`, and
+**Built** — `rsemu-jit/src/wasm`, `engine = "jit-wasm"`, feature `jit-wasm`, and
 `docs/techniques/wasm-jit.md` is the design note. Every clause above was kept
 except two, and both changes are argued there rather than here: guest RAM is
 reached through an *import* rather than by loading from the imported memory
@@ -2198,7 +2198,7 @@ A **reference executor** — a wasm interpreter over the emitted subset, in safe
 Rust — ships with it, so the backend executes everywhere rather than only where
 an embedder exists. That is the opposite trade from `jit::arm64`, whose
 functional tests run on one runner: `jit-wasm` joins
-`tests/riscv_virt_engines.rs`'s state-hash gate on the x86-64 runner that gates
+`rsemu-dev-platform/tests/riscv_virt_engines.rs`'s state-hash gate on the x86-64 runner that gates
 every commit. It is slower than the IR interpreter, by construction, and it is
 correctness evidence rather than a speed path. `tests/wasm_jit_v8.rs` hands the
 same modules to V8 through `node` where one is available, so the *encoding* is
@@ -2603,8 +2603,8 @@ host.
 > improves **the code the JIT generates**, and that code is **7.32%** of a
 > RISC-V boot's host instructions, **8.02%** of an AArch64 one's and **8.22%**
 > of an x86-64 one's. (A64 has two splits of the same boot that disagree —
-> `src/core/space.rs` sums the anonymous mapping at 8.02% and
-> `docs/platforms/arm64-virt.md`'s chaining table at 10.06% — and nobody has
+> `rsemu-core/src/space.rs` sums the anonymous mapping at 8.02% and
+> `rsemu-dev-platform/docs/platforms/arm64-virt.md`'s chaining table at 10.06% — and nobody has
 > reconciled them. The argument needs only that both are under a ninth.)
 > Making all of it free, on all three cores, would not move
 > the gate's ratio by a tenth. Nothing below is deleted and nothing is
@@ -2619,9 +2619,9 @@ emulators, interleaved, nine repetitions on `arm64-virt` and three on `pc64`.
 The per-core profiles are the internal half:
 [`rsemu-dev-platform/benches/riscv_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/riscv_linux_boot.rs),
 [`rsemu-dev-platform/benches/a64_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/a64_linux_boot.rs) and
-[`benches/x86_linux_boot.rs`](benches/x86_linux_boot.rs) with the
+[`rsemu-dev-pc/benches/x86_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-pc/blob/master/benches/x86_linux_boot.rs) with the
 `docs/platforms/` page for each board, which carry callgrind attributions
-beside the census every per-block row has to be divided by; `src/ir`'s
+beside the census every per-block row has to be divided by; `rsemu-ir/src`'s
 decision 2 prices the accuracy guarantee against a counterfactual build.
 Three limits on all of it, stated once rather than in each item below. **Each
 profile is one workload over one span**: A64's is twenty guest seconds of boot,
@@ -2663,7 +2663,7 @@ a single repetition of the arm64 leg can flatter rsemu by nearly 2×.
    *slower* both times (+1.85% and +4.02%), because `flush_thunk` uses no
    callee-saved registers and one more live value buys a stack frame on every
    one of 61.9 M calls. The seam change that would work is written down in
-   `src/ir`, and it is a seam change rather than a backend one.
+   `rsemu-ir/src`, and it is a seam change rather than a backend one.
 3. **The scheduler's round boundary.** `EventQueue::advance_to` is **4.19%** of
    the x86 profile and 1.30% of the RISC-V one, and on x86 it is the row that
    did *not* move — 4 901 063 174 host instructions on both sides, to the
@@ -2775,7 +2775,7 @@ the known-failures ledger; and the machine library under `machines/`.
 | [`purecrypto`](https://github.com/KarpelesLab/purecrypto) | TLS for remote display; AES-XTS and PBKDF2/Argon2 as the **primitives** a disk-encryption layer is built from. It does **not** ship LUKS or qcow2 crypto — verified, zero hits — so those are rsemu-side work. On TPM: purecrypto has an external-*signer* seam; the actual TPM 2.0 stack is the separate `purecrypto-tpm` crate | yes |
 | [`puremp`](https://github.com/KarpelesLab/puremp) | Exact `Rational` over arbitrary-precision `Int`, for clock arithmetic if `u128` proves insufficient. **Not usable for guest FP**: MPFR-class with caller-chosen precision, no fixed binary32/64 format, no bounded exponent, no IEEE-754 status flags — see §9.1 | yes, and only if needed |
 | [`oxideav-png`](https://github.com/OxideAV/oxideav-png) | PNG and APNG encode/decode for framebuffer capture — headless CI screenshots, the frame-hash regression, and docs. With `default-features = false` it drops `oxideav-core` and its only remaining edge is `compcol`, already permitted. Beats hand-rolling a writer: real PNG, and APNG makes recorded sequences free | yes |
-| [`noroi`](https://github.com/KarpelesLab/noroi) | A generic curses-style TUI library; the monitor/debugger UI on top is entirely rsemu work. MIT, zero external crate dependencies, with a `no_std + alloc` core and the TTY backend behind its own `std` feature — so the policy fit is better than this row used to claim, *except* that its raw-mode and window-size calls are `extern "C"` against the C library `std` already links, which conflicts with §0's raw-syscall rule and will not link on `*-linux-fullrust`. **The blocker is neither of those: it is not published on crates.io** (v0.1.0, repository only), and a non-registry dependency makes `rsemu` unpublishable. So the monitor console shipped without it — `host::monitor` is a command engine that takes a line and returns text, and a `noroi` frontend over it is additive behind a second feature once the crate is on the registry | not yet — see `docs/system/monitor.md` |
+| [`noroi`](https://github.com/KarpelesLab/noroi) | A generic curses-style TUI library; the monitor/debugger UI on top is entirely rsemu work. MIT, zero external crate dependencies, with a `no_std + alloc` core and the TTY backend behind its own `std` feature — so the policy fit is better than this row used to claim, *except* that its raw-mode and window-size calls are `extern "C"` against the C library `std` already links, which conflicts with §0's raw-syscall rule and will not link on `*-linux-fullrust`. **The blocker is neither of those: it is not published on crates.io** (v0.1.0, repository only), and a non-registry dependency makes `rsemu` unpublishable. So the monitor console shipped without it — `host::monitor` is a command engine that takes a line and returns text, and a `noroi` frontend over it is additive behind a second feature once the crate is on the registry | not yet — see `rsemu-core/docs/system/monitor.md` |
 | [`oscall`](https://github.com/KarpelesLab/oscall) | OS access for the accel backends: opening `/dev/kvm`, `ioctl`, `mmap`/`munmap`, and its `raw::linux` syscall layer for the POSIX per-thread timer it has no wrapper for. MIT, zero dependencies, `no_std` with its defaults off; raw syscalls on Linux, `libSystem` on macOS, `kernel32`/`ntdll` on Windows — so it is the raw-syscall idiom below, packaged, and replaced the accel subsystem's own `asm!` block and errno table. Only `accel-kvm` enables it, on Linux x86-64; its MSRV (1.95) is above rsemu's, which the MSRV CI job accounts for | yes |
 | [`purestd`](https://github.com/KarpelesLab/purestd) / [`fullrust`](https://github.com/KarpelesLab/fullrust) | The raw-syscall **idiom**, and a libc-free build target. It has anonymous `mmap` but **no `mprotect`, no `ioctl`, no `PROT_EXEC`** (verified) — the JIT and KVM syscalls are ours to write. `kataan` is the crate that actually does raw-syscall W^X today | pattern + optional target |
 | `../gones` (Go) | Behavioural reference for the 6502/NES port and the clock-divider model | reference only |

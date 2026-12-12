@@ -23,7 +23,7 @@ use std::fmt;
 ///
 /// A 6502 has no idle cycles: every cycle is a read or a write, including the
 /// dummy reads that page crossings and read-modify-write instructions perform
-/// (`docs/cpu/6502.md`). The SingleStepTests corpus checks that access by
+/// (`rsemu-cpu-mos6502/docs/cpu/6502.md`). The SingleStepTests corpus checks that access by
 /// access, so a core that batches memory traffic at the end of an instruction
 /// cannot pass this suite no matter how correct its results are.
 pub(crate) trait Bus6502 {

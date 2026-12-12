@@ -1,8 +1,8 @@
 //! **An application processor reads its *own* local APIC through the
 //! architectural address, in hardware** — the KVM half of
-//! `rsemu-dev-pc`'s `tests/pc_at_smp.rs`.
+//! `rsemu-dev-pc`'s `rsemu-dev-pc/tests/pc_at_smp.rs`.
 //!
-//! On `machines/pc-at-smp.machine` both processors' local APICs answer at
+//! On `rsemu-dev-pc/machines/pc-at-smp.machine` both processors' local APICs answer at
 //! `0xfee00000`, through `lapic0.window`, which demultiplexes on
 //! [`MemAttrs::requester`]. The interpreter stamps that requester id in
 //! `cpu::x86::exec`; `accel::kvm` rebuilds it on both of its exit paths. The

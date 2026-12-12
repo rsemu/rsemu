@@ -1,7 +1,7 @@
 //! Running a real Linux kernel on an x86 board, and saying where it stopped.
 //!
-//! Shared by [`tests/pc64_linux.rs`](../pc64_linux.rs) and
-//! [`tests/q35_linux.rs`](../q35_linux.rs), which are the same measurement on
+//! Shared by [`rsemu-dev-pc/tests/pc64_linux.rs`](../pc64_linux.rs) and
+//! [`rsemu-dev-pc/tests/q35_linux.rs`](../q35_linux.rs), which are the same measurement on
 //! two boards: `pc64` is the smallest machine a kernel can be entered on at
 //! all, and `q35-linux` is that entry on a chipset with a PCI bus under it. The
 //! run loop, the input script and the post-mortem are identical, so they live
@@ -43,7 +43,7 @@ use rsemu::machine::Machine;
 /// has just constructed.
 ///
 /// **The shipped x86 machine files write `engine = "interp"` as a literal**
-/// rather than as a `param` the way `machines/riscv-virt.machine` does, so
+/// rather than as a `param` the way `rsemu-dev-platform/machines/riscv-virt.machine` does, so
 /// there is no way to ask a board for a different one from the command line.
 /// Until one of them grows the parameter this is how the three engines are
 /// compared on a real guest: the binding that constructs the core overrides
@@ -119,7 +119,7 @@ pub(crate) fn with_engine_from_env(cpu: X86) -> X86 {
 /// held — so it drops and counts, and `DebugConsole::dropped` is what makes
 /// that visible. A run that drains its port every slice leaves that counter at
 /// zero, which is what
-/// `tests/q35_uefi.rs::the_firmwares_debug_log_reaches_the_port_at_0x402`
+/// `rsemu-dev-pc/tests/q35_uefi.rs::the_firmwares_debug_log_reaches_the_port_at_0x402`
 /// asserts.
 pub(crate) struct Drains {
     /// Every port except the one the run loop reads, in the order the machine
@@ -311,7 +311,7 @@ impl Script {
 
     /// The same, from a pair of variables named by the caller.
     ///
-    /// `tests/q35_uefi.rs` drives a firmware rather than a kernel and spells
+    /// `rsemu-dev-pc/tests/q35_uefi.rs` drives a firmware rather than a kernel and spells
     /// its variables `RSEMU_OVMF_*`; the parsing is the same, so it is here
     /// rather than copied.
     pub(crate) fn from_vars(input: &str, stop_at: &str) -> Script {

@@ -106,7 +106,7 @@ Two guests run all five:
 
 * **`arm64-virt`** against `qemu-system-aarch64 -machine virt`. The closer of the
   two comparisons by a distance: one core, a GICv2, a PL011, PSCI, virtio-MMIO,
-  and `-cpu cortex-a53` is exactly what `machines/arm64-virt.machine`'s `part`
+  and `-cpu cortex-a53` is exactly what `rsemu-dev-platform/machines/arm64-virt.machine`'s `part`
   parameter says. The boards are not byte-identical — rsemu's has two populated
   virtio-MMIO transports where QEMU's `virt` lays out empty ones — and **the
   guest cannot tell**: neither side's boot log mentions virtio at all, because
@@ -175,7 +175,7 @@ and because a budget is recomputed from the tree's absolute position every
 round, what a round could not spend became a backlog the next round re-capped.
 A processor's effective rate was *ten thousand × rounds per guest second* and
 the `osc` statement had no bearing on it.
-[`../techniques/execution-budgets.md`](../techniques/execution-budgets.md) is
+[`../techniques/execution-budgets.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/execution-budgets.md) is
 the whole argument and the fix; both boards' cores now advance at exactly their
 declared rate.
 
@@ -235,7 +235,7 @@ host instructions — 19.3 % of `rsemu-dev-platform/benches/a64_linux_boot.rs`'s
 store-ends-a-block change and 21.66 % after it — but that is the whole
 bookkeeping row, not what the accuracy promise costs, because a translator with
 no promise still keeps *some* budget. The number that is only about the promise
-is the counterfactual in `src/ir`'s decision 2: a scratch build accounting per
+is the counterfactual in `rsemu-ir/src`'s decision 2: a scratch build accounting per
 **region** instead of per guest instruction ran the same boot for **11.9 %
 fewer host instructions**. That is the figure to quote at this comparison, and
 it is a lower bound — the per-access ticks charged inside an access are not
@@ -465,7 +465,7 @@ measured **350 host instructions per guest instruction** before the
 block-length work and 287 after it, of which the code the JIT generated was
 twenty-five; [`rsemu-dev-platform/benches/riscv_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/riscv_linux_boot.rs)
 at 310 and then 219; and
-[`benches/x86_linux_boot.rs`](../../benches/x86_linux_boot.rs) at 652 and then
+[`rsemu-dev-pc/benches/x86_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-pc/blob/master/benches/x86_linux_boot.rs) at 652 and then
 508. Each of those is one workload over one span, and each says which — twenty
 guest seconds of boot on A64, twenty on RISC-V that reach `ftrace: allocating`,
 and a hundred and twenty on x86 that are the kernel's own self-decompressor,

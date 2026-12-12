@@ -155,7 +155,7 @@ const RESUME_KNOWN_FAILURES: &[(&str, &str)] = &[];
 /// down for the same reason and says the same thing about why.
 fn small_memory(source: &str) -> Vec<(String, String)> {
     /// The cap. Big enough for every fixture program in this file and for
-    /// the firmware `machines/pc-at.machine` and `machines/q35*.machine`
+    /// the firmware `rsemu-dev-pc/machines/pc-at.machine` and `rsemu-dev-pc/machines/q35*.machine`
     /// post with; small enough that a snapshot of it is cheap.
     const CAP: u64 = 16 * 1024 * 1024;
     ["ram", "extmem"]
@@ -167,7 +167,7 @@ fn small_memory(source: &str) -> Vec<(String, String)> {
 
 /// The size a description gives a `param`, in bytes.
 ///
-/// Deliberately a *cap* rather than a setting: `machines/apple1.machine`
+/// Deliberately a *cap* rather than a setting: `rsemu-dev-apple/machines/apple1.machine`
 /// says `param ram = 4K` and handing it 16 MiB does not fit in a 16-bit
 /// bus, so a blanket override turns a memory saving into a build failure.
 fn declared_size(source: &str, param: &str) -> Option<u64> {
@@ -973,7 +973,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("spi-flash", "firmware") => crate::dev::stm32::demo::SPI_FLASH_DEMO,
         // `B .` — the A64 branch-to-self, which is the whole four-byte
         // program needed to prove the board realizes and the core fetches.
-        // `tests/a64_mini_board.rs` supplies the one that does something.
+        // `rsemu-dev-platform/tests/a64_mini_board.rs` supplies the one that does something.
         #[cfg(feature = "machine-a64-mini")]
         ("a64-mini", "firmware") => &[0x00, 0x00, 0x00, 0x14],
         // `B .` — the ARM branch-to-self, which is the whole four-byte
@@ -1012,7 +1012,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // and `B .` on the far side. A bare `B .` would be *refused* here
         // rather than loaded, which is the point — this board checks the
         // header, and the check is what stops a `vmlinuz` being entered at
-        // its gzip magic. `tests/a64_linux.rs` supplies a real kernel,
+        // its gzip magic. `rsemu-dev-platform/tests/a64_linux.rs` supplies a real kernel,
         // behind `RSEMU_ARM64_KERNEL`.
         #[cfg(feature = "machine-arm64-virt")]
         ("arm64-virt" | "arm64-virt-smp", "kernel") => &[
@@ -1042,7 +1042,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // set because there is no ARM state to interwork to — followed by
         // `B .`, the two-byte branch to itself at 0x08. Everything needed
         // to prove the board realizes and the core fetches; the program
-        // that does something is in `tests/stm32f407_board.rs`.
+        // that does something is in `rsemu-dev-stm32/tests/stm32f407_board.rs`.
         #[cfg(feature = "machine-stm32f407")]
         ("stm32f407", "firmware") => &[
             0x00, 0x00, 0x02, 0x20, // SP = 0x20020000, the top of SRAM2
@@ -1050,7 +1050,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // The F427 boots the same way; its stack is the top of SRAM3.
-        // `tests/stm32f427_board.rs` has the programs that do something.
+        // `rsemu-dev-stm32/tests/stm32f427_board.rs` has the programs that do something.
         #[cfg(feature = "machine-stm32f427")]
         ("stm32f427", "firmware") => &[
             0x00, 0x00, 0x03, 0x20, // SP = 0x20030000, the top of SRAM3
@@ -1058,7 +1058,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // The F469's SRAM3 tops out at 0x20050000.
-        // `tests/stm32f469_board.rs` has the programs that do something.
+        // `rsemu-dev-stm32/tests/stm32f469_board.rs` has the programs that do something.
         #[cfg(feature = "machine-stm32f469")]
         ("stm32f469", "firmware") => &[
             0x00, 0x00, 0x05, 0x20, // SP = 0x20050000, the top of SRAM3
@@ -1068,7 +1068,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // The same three things for a U5, at the address the core boots
         // through: `VTOR` resets to 0x08000000, where the flash image is
         // loaded, and nothing is mapped at zero. The stack is the top of
-        // SRAM1. `tests/stm32u5_board.rs` has the program that does
+        // SRAM1. `rsemu-dev-stm32/tests/stm32u5_board.rs` has the program that does
         // something.
         #[cfg(feature = "machine-stm32u575")]
         ("stm32u575" | "stm32u585", "firmware") => &[
@@ -1079,8 +1079,8 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // With TrustZone on, the core resets Secure through SECBOOTADD0,
         // the flash's Secure alias, and its stack is SRAM1's Secure alias
         // (every block of which resets Secure and privileged).
-        // `tests/stm32u5_trustzone.rs` has the programs that do something;
-        // `tests/stm32u5g9_board.rs` the U5G9's.
+        // `rsemu-dev-stm32/tests/stm32u5_trustzone.rs` has the programs that do something;
+        // `rsemu-dev-stm32/tests/stm32u5g9_board.rs` the U5G9's.
         #[cfg(feature = "machine-stm32u585-tz")]
         ("stm32u585-tz" | "stm32u5g9-tz", "firmware") => &[
             0x00, 0x00, 0x03, 0x30, // SP = 0x30030000, SRAM1's Secure top
@@ -1098,10 +1098,10 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ],
         // And for an L476, which boots through the alias at zero like the
         // WB; the stack is the top of SRAM1's 96 KiB.
-        // `tests/stm32l4_board.rs` has the programs that do something.
+        // `rsemu-dev-stm32/tests/stm32l4_board.rs` has the programs that do something.
         // And for an F205, which boots through the alias at zero like an
         // F4; the stack is the top of SRAM2, which abuts SRAM1's 112 KiB.
-        // `tests/stm32f205_board.rs` has the programs that do something.
+        // `rsemu-dev-stm32/tests/stm32f205_board.rs` has the programs that do something.
         #[cfg(feature = "machine-stm32f205")]
         ("stm32f205", "firmware") => &[
             0x00, 0x00, 0x02, 0x20, // SP = 0x20020000
@@ -1115,7 +1115,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // A C011 boots through the alias at zero too; the stack is the
-        // top of its 6 KiB of SRAM. `tests/stm32c0_board.rs` has the
+        // top of its 6 KiB of SRAM. `rsemu-dev-stm32/tests/stm32c0_board.rs` has the
         // programs that do something.
         #[cfg(feature = "machine-stm32c011")]
         ("stm32c011", "firmware") => &[
@@ -1124,7 +1124,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // An F042 boots through the alias at zero as well, with its stack
-        // at the top of its 6 KiB of SRAM. `tests/stm32f042_board.rs` has
+        // at the top of its 6 KiB of SRAM. `rsemu-dev-stm32/tests/stm32f042_board.rs` has
         // the programs that do something.
         #[cfg(feature = "machine-stm32f042")]
         ("stm32f042", "firmware") => &[
@@ -1133,7 +1133,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // An L496 the same way, its stack at the top of SRAM1's 256 KiB.
-        // `tests/stm32l496_board.rs` has the programs that do something.
+        // `rsemu-dev-stm32/tests/stm32l496_board.rs` has the programs that do something.
         #[cfg(feature = "machine-stm32l496")]
         ("stm32l496", "firmware") => &[
             0x00, 0x00, 0x04, 0x20, // SP = 0x20040000
@@ -1142,7 +1142,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ],
         // And for an H743, which boots through `VTOR` = 0x08000000 like a
         // U5, with the ITCM at zero; the stack is the top of the DTCM.
-        // `tests/stm32h743_board.rs` has the programs that do something.
+        // `rsemu-dev-stm32/tests/stm32h743_board.rs` has the programs that do something.
         #[cfg(feature = "machine-stm32h743")]
         ("stm32h743", "firmware") => &[
             0x00, 0x00, 0x02, 0x20, // SP = 0x20020000
@@ -1150,7 +1150,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // The H753 is the same board with the crypto blocks;
-        // `tests/stm32h753_board.rs` drives them.
+        // `rsemu-dev-stm32/tests/stm32h753_board.rs` drives them.
         #[cfg(feature = "machine-stm32h753")]
         ("stm32h753", "firmware") => &[
             0x00, 0x00, 0x02, 0x20, // SP = 0x20020000
@@ -1158,7 +1158,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // The H747 and H757 boot their M7 through `BOOT_CM7_ADD0` =
-        // 0x0800 as the H743 does; `tests/stm32h747_board.rs` drives them.
+        // 0x0800 as the H743 does; `rsemu-dev-stm32/tests/stm32h747_board.rs` drives them.
         #[cfg(feature = "machine-stm32h747")]
         ("stm32h747", "firmware") => &[
             0x00, 0x00, 0x02, 0x20, // SP = 0x20020000
@@ -1172,7 +1172,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // An L4S5 too, its stack at the top of SRAM1's 192 KiB.
-        // `tests/stm32l4s5_board.rs` has the programs that do something.
+        // `rsemu-dev-stm32/tests/stm32l4s5_board.rs` has the programs that do something.
         #[cfg(feature = "machine-stm32l4s5")]
         ("stm32l4s5", "firmware") => &[
             0x00, 0x00, 0x03, 0x20, // SP = 0x20030000
@@ -1181,7 +1181,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ],
         // An nRF52 boots straight from flash at zero; the stack is the
         // top of the 52832's 64 KiB of RAM, which the 52840 has too.
-        // `tests/nrf52_board.rs` has the programs that do something.
+        // `rsemu-dev-nrf52/tests/nrf52_board.rs` has the programs that do something.
         #[cfg(any(feature = "machine-nrf52832", feature = "machine-nrf52840"))]
         ("nrf52832" | "nrf52840", "firmware") => &[
             0x00, 0x00, 0x01, 0x20, // SP = 0x20010000
@@ -1189,7 +1189,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         // A SAM D51 boots straight from flash at zero; the stack is the
-        // top of its 256 KiB of SRAM. `tests/samd51_board.rs` has the
+        // top of its 256 KiB of SRAM. `rsemu-dev-samd51/tests/samd51_board.rs` has the
         // programs that do something.
         #[cfg(feature = "machine-samd51j20a")]
         ("samd51j20a" | "bitbox02", "firmware") => &[
@@ -1199,7 +1199,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ],
         // An RP2350 boots a mask ROM at zero. The real one is not ours to
         // ship, so this is a vector table and `b .` standing in for it,
-        // and a blank flash. `tests/rp2350_sdk.rs` runs the real ROM.
+        // and a blank flash. `rsemu-dev-rp2/tests/rp2350_sdk.rs` runs the real ROM.
         #[cfg(feature = "machine-rp2350a")]
         ("rp2350a", "bootrom") => &[
             0x00, 0x20, 0x08, 0x20, // SP = 0x20082000, the top of SRAM
@@ -1220,7 +1220,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // RISC-V half. With no ROM that is a fetch of nothing, an
         // illegal instruction, and a trap to `mtvec` — more of the same —
         // which is all it takes to prove the board realizes and both
-        // harts run. `tests/rp2350_riscv.rs` runs the real ROM.
+        // harts run. `rsemu-dev-rp2/tests/rp2350_riscv.rs` runs the real ROM.
         #[cfg(feature = "machine-rp2350a-riscv")]
         ("rp2350a-riscv", "bootrom" | "firmware") => &[],
         // A K210 with neither an application nor a flash image: the ROM
@@ -1258,7 +1258,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("xhci-mini", "usb0") => &[],
         // `JR -2` — the Z80 branch-to-self, which is the whole two-byte
         // program needed to prove the board realizes and the core fetches.
-        // `tests/z80_mini_board.rs` supplies the one that does something.
+        // `rsemu-cpu-z80/tests/z80_mini_board.rs` supplies the one that does something.
         #[cfg(feature = "machine-z80-mini")]
         ("z80-mini", "firmware") => &[0x18, 0xfe],
         // The same two bytes, for the same reason: this board realizes and
@@ -1280,7 +1280,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // at the top of the board's RAM and a program counter at $000008 —
         // followed by `BRA .-0`, the two-byte branch to itself. Everything
         // needed to prove the board realizes and the core fetches; the
-        // program that does something is in `tests/m68k_mini_board.rs`.
+        // program that does something is in `rsemu-cpu-m68k/tests/m68k_mini_board.rs`.
         // `j .` and its delay slot — the MIPS branch to itself, which is
         // two words rather than one because every transfer of control on
         // this architecture drags the instruction after it along. The
@@ -1288,7 +1288,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // bits of the address come from the delay slot's program counter.
         // Everything needed to prove the board realizes and the core
         // fetches out of kseg1; the program that does something is in
-        // `tests/mips_mini_board.rs`.
+        // `rsemu-cpu-mips/tests/mips_mini_board.rs`.
         #[cfg(feature = "machine-mips-mini")]
         ("mips-mini", "firmware") => &[
             0x00, 0x00, 0xf0, 0x0b, // j 0xbfc00000
@@ -1299,15 +1299,15 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // socket is what answers at $000000, so the two reset longwords
         // are the first eight bytes of the *ROM image*. The stack pointer
         // is the top of the default 512 KiB of chip RAM.
-        // `tests/amiga_a500_board.rs` is where the overlay is made to
+        // `rsemu-dev-amiga/tests/amiga_a500_board.rs` is where the overlay is made to
         // flip and the custom register space is made to answer.
         // The same three things for a Macintosh, out of the overlay rather
         // than out of a ROM mapped at zero: at reset the ROM socket is
         // what answers at $000000, so the two reset longwords are the
         // first eight bytes of the *ROM image*. The stack pointer is the
-        // top of the default 1 MiB of RAM. `tests/mac_plus_board.rs` is
+        // top of the default 1 MiB of RAM. `rsemu-dev-mac/tests/mac_plus_board.rs` is
         // where the overlay is made to flip and the VIA made to answer;
-        // `tests/mac_plus.rs` boots the user's own ROM.
+        // `rsemu-dev-mac/tests/mac_plus.rs` boots the user's own ROM.
         #[cfg(feature = "machine-mac-plus")]
         ("mac-plus", "macrom") => &[
             0x00, 0x10, 0x00, 0x00, // SSP = $00100000
@@ -1315,7 +1315,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x60, 0xfe, // BRA .
         ],
         // And the Classic's, whose stack pointer is the top of its default
-        // 1 MiB. `tests/mac_classic.rs` assembles the board around it and
+        // 1 MiB. `rsemu-dev-mac/tests/mac_classic.rs` assembles the board around it and
         // checks that every chip answers where a real ROM was measured to
         // look for it, then boots the user's own ROM on it.
         #[cfg(feature = "machine-mac-classic")]
@@ -1331,7 +1331,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x60, 0xfe, // BRA .
         ],
         // The same, on the A600, whose stack pointer is the top of its
-        // 1 MiB of chip RAM. `tests/amiga_a600_board.rs` is where Gayle is
+        // 1 MiB of chip RAM. `rsemu-dev-amiga/tests/amiga_a600_board.rs` is where Gayle is
         // exercised.
         #[cfg(feature = "machine-amiga-a600")]
         ("amiga-a600", "kickstart") => &[
@@ -1340,11 +1340,11 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x60, 0xfe, // BRA .
         ],
         // The same, on the A1200, whose stack pointer is the top of its
-        // 2 MiB of chip RAM. `tests/amiga_a1200.rs` boots the user's ROM
-        // on it; `tests/amiga_alice.rs` drives the chip set without one.
+        // 2 MiB of chip RAM. `rsemu-dev-amiga/tests/amiga_a1200.rs` boots the user's ROM
+        // on it; `rsemu-dev-amiga/tests/amiga_alice.rs` drives the chip set without one.
         // The same, on the A3000, whose stack pointer is the top of its
-        // 2 MiB of chip RAM. `tests/amiga_a3000_board.rs` drives its SCSI
-        // port without a ROM; `tests/amiga_a3000.rs` boots the user's.
+        // 2 MiB of chip RAM. `rsemu-dev-amiga/tests/amiga_a3000_board.rs` drives its SCSI
+        // port without a ROM; `rsemu-dev-amiga/tests/amiga_a3000.rs` boots the user's.
         #[cfg(feature = "machine-amiga-a3000")]
         ("amiga-a3000", "kickstart") => &[
             0x00, 0x20, 0x00, 0x00, // SSP = $00200000
@@ -1352,8 +1352,8 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x60, 0xfe, // BRA .
         ],
         // The same, on the A4000, whose stack pointer is the top of its
-        // 2 MiB of chip RAM. `tests/amiga_a4000_board.rs` drives its IDE
-        // port without a ROM; `tests/amiga_a4000.rs` boots the user's.
+        // 2 MiB of chip RAM. `rsemu-dev-amiga/tests/amiga_a4000_board.rs` drives its IDE
+        // port without a ROM; `rsemu-dev-amiga/tests/amiga_a4000.rs` boots the user's.
         #[cfg(feature = "machine-amiga-a4000")]
         ("amiga-a4000", "kickstart") => &[
             0x00, 0x20, 0x00, 0x00, // SSP = $00200000
@@ -1361,8 +1361,8 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x60, 0xfe, // BRA .
         ],
         // And on the A4000T, which is that board with a SCSI I/O processor
-        // on it. `tests/amiga_a4000t_board.rs` drives that processor
-        // without a ROM; `tests/amiga_a4000t.rs` boots the user's.
+        // on it. `rsemu-dev-amiga/tests/amiga_a4000t_board.rs` drives that processor
+        // without a ROM; `rsemu-dev-amiga/tests/amiga_a4000t.rs` boots the user's.
         #[cfg(feature = "machine-amiga-a4000t")]
         ("amiga-a4000t", "kickstart") => &[
             0x00, 0x20, 0x00, 0x00, // SSP = $00200000
@@ -1376,7 +1376,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x60, 0xfe, // BRA .
         ],
         // The same, on the CD32, whose 2 MiB of chip RAM is soldered.
-        // `tests/amiga_cd32.rs` boots the user's two-part CD32 ROM on it.
+        // `rsemu-dev-amiga/tests/amiga_cd32.rs` boots the user's two-part CD32 ROM on it.
         #[cfg(feature = "machine-amiga-cd32")]
         ("amiga-cd32", "kickstart") => &[
             0x00, 0x20, 0x00, 0x00, // SSP = $00200000
@@ -1384,7 +1384,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x60, 0xfe, // BRA .
         ],
         // The same, with the stack at the top of the 500+'s 1 MiB.
-        // `tests/amiga_a500plus.rs` runs real programs on it.
+        // `rsemu-dev-amiga/tests/amiga_a500plus.rs` runs real programs on it.
         #[cfg(feature = "machine-amiga-a500plus")]
         ("amiga-a500plus", "kickstart") => &[
             0x00, 0x10, 0x00, 0x00, // SSP = $00100000
@@ -1399,7 +1399,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ],
         // No firmware is shipped for the PC and none ever will be, so what
         // this board gets is the right *shape*: a socket-sized image of
-        // zeroes, which realizes and executes open bus. `tests/pc_at_board`
+        // zeroes, which realizes and executes open bus. `rsemu-dev-pc/tests/pc_at_board`
         // is where the board is actually exercised.
         #[cfg(feature = "machine-pc-at")]
         ("pc-at", "bios") => blank(128 * 1024),
@@ -1409,13 +1409,13 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("pc-at", "floppy") => blank(1_474_560),
         // Both IDE bays empty, which is what no bytes bound means: a PC
         // with no hard disk is an ordinary PC, and a drive would cost this
-        // test its whole capacity in host memory. `tests/pc_at_ide` is
+        // test its whole capacity in host memory. `rsemu-dev-pc/tests/pc_at_ide` is
         // where a populated bay is exercised.
         #[cfg(feature = "machine-pc-at")]
         ("pc-at", "hd0" | "hd1") => &[],
         // And no disc in the CD-ROM drive, which is an open tray rather
         // than an absent drive: the guest finds the drive and is told
-        // `MEDIUM NOT PRESENT`. `tests/pc_at_cdrom` puts an ISO in it.
+        // `MEDIUM NOT PRESENT`. `rsemu-dev-pc/tests/pc_at_cdrom` puts an ISO in it.
         #[cfg(feature = "machine-pc-at")]
         ("pc-at", "cdrom") => &[],
         // The two-processor board takes the same sockets, for the same
@@ -1445,13 +1445,13 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // No kernel and no ramdisk. An unbound `kernel` slot is a machine
         // with nothing to boot, which the loader treats as nothing to do
         // rather than as an error — so this proves the board realizes
-        // without a 12 MiB fixture nobody could commit. `tests/pc64_linux`
+        // without a 12 MiB fixture nobody could commit. `rsemu-dev-pc/tests/pc64_linux`
         // is where a real one runs, behind `RSEMU_KERNEL`.
         #[cfg(feature = "machine-pc64")]
         ("pc64", "kernel" | "initrd") => &[],
         // The same, and an empty namespace image: the `disk` parameter
         // gives the controller its capacity, so a board with no bytes
-        // bound still has a drive on it. `tests/q35_linux` is where a real
+        // bound still has a drive on it. `rsemu-dev-pc/tests/q35_linux` is where a real
         // image goes, behind `RSEMU_DISK`.
         #[cfg(feature = "machine-q35-linux")]
         ("q35-linux", "kernel" | "initrd" | "nvme0") => &[],
@@ -1464,13 +1464,13 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // stuffed and nothing programmed into them — so this proves the
         // board realizes without a 2 MiB firmware nobody could commit — and
         // `disk` gives the NVMe controller its capacity with no bytes
-        // bound. `tests/q35_uefi` is where a real firmware and a real disk
+        // bound. `rsemu-dev-pc/tests/q35_uefi` is where a real firmware and a real disk
         // run, behind `RSEMU_OVMF_CODE` and `RSEMU_OVMF_DISK`.
         #[cfg(feature = "machine-q35-uefi")]
         ("q35-uefi", "flash0" | "flash1" | "nvme0") => &[],
         // An empty internal drive, which is what `rsemu run` and the wasm
         // front end bind when nobody names a disk: an A500 at the
-        // insert-disk screen. `tests/amiga_adf.rs` puts a disk in it.
+        // insert-disk screen. `rsemu-dev-amiga/tests/amiga_adf.rs` puts a disk in it.
         #[cfg(feature = "machine-amiga-a500")]
         ("amiga-a500", "df0") => &[],
         // An empty extended-ROM window, which is the board without one:

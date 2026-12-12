@@ -253,7 +253,7 @@ mod espressif {
 
     use super::program::{APP_MAGIC, Chip, expected, image, slot};
 
-    /// The bare-metal program `tests/esp32_board.rs` runs — UART, timer
+    /// The bare-metal program `rsemu-dev-esp32/tests/esp32_board.rs` runs — UART, timer
     /// alarms in `WAITI`, SPI DMA to the panel, then the APP CPU released
     /// and parked in `WAITI` — on `name` in `parallel`, for ten
     /// milliseconds: what it prints is what it prints in `deterministic`,
@@ -308,7 +308,7 @@ mod espressif {
 /// built by `scripts/fetch-testdata.sh rp2350`) on `board` in `parallel`:
 /// every hand-off between the cores — the FIFO, a queue, a semaphore, a
 /// mutex, `multicore_lockout` — still completes, with the two cores on two
-/// threads. How long each takes is `tests/rp2350_multicore.rs`'s business,
+/// threads. How long each takes is `rsemu-dev-rp2/tests/rp2350_multicore.rs`'s business,
 /// in `deterministic`; here a hand-off is whatever the host makes it.
 #[cfg(any(feature = "machine-rp2350a", feature = "machine-rp2350a-riscv"))]
 fn rp2350_multicore(board: &str, build: &str) {
@@ -372,7 +372,7 @@ fn pc_at_smp_runs_its_two_processors_on_two_threads() {
         .expect("this build ships the board")
         .source;
     let (mut m, _) = parallel("pc-at-smp", 2, |o| {
-        // As `tests/pc_at_smp.rs` builds it: rsemu's own BIOS, assembled
+        // As `rsemu-dev-pc/tests/pc_at_smp.rs` builds it: rsemu's own BIOS, assembled
         // for this board, and every drive empty.
         let bios = rsemu::fw::pcbios::image_for_machine("pc-at-smp.machine", source)
             .expect("the two-processor board resolves");
@@ -400,7 +400,7 @@ fn pc_at_smp_runs_its_two_processors_on_two_threads() {
 /// released by a plain `STLRB` (Linux's `queued_spin_unlock`), around an
 /// unlocked increment, beside an `STADD` on a word of its own. A byte, so
 /// that it holds in every build: a wider lock needs `ram-wide`
-/// (`tests/a64_lse_atomicity.rs` says why). Before a locked read-modify-write's store became a
+/// (`rsemu-cpu-arm/tests/a64_lse_atomicity.rs` says why). Before a locked read-modify-write's store became a
 /// compare-exchange against what it read (`Exec::store_exchange`), a release
 /// landing inside a waiter's `SWPAB` was overwritten with the lock taken and
 /// both cores spun for ever.

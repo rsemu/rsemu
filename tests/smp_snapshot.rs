@@ -4,7 +4,7 @@
 //! # The shape, and why the usual one is not enough
 //!
 //! Most snapshot tests in the tree — every device's, and the machine-level ones
-//! in `tests/pc_at_smp.rs`, `tests/q35_board.rs` and the rest — assert
+//! in `rsemu-dev-pc/tests/pc_at_smp.rs`, `rsemu-dev-pc/tests/q35_board.rs` and the rest — assert
 //!
 //! ```text
 //!   save() ── bytes ──► load() ── save() ──► the same bytes
@@ -141,7 +141,7 @@ mod riscv {
     }
 
     /// A snapshot taken on one engine, restored onto another, on a **board** —
-    /// `tests/riscv_virt_engines.rs` makes this claim for one hart.
+    /// `rsemu-dev-platform/tests/riscv_virt_engines.rs` makes this claim for one hart.
     #[cfg(all(feature = "cpu-riscv-lift", feature = "jit"))]
     #[test]
     fn a_snapshot_crosses_engines_on_a_two_hart_board() {
@@ -188,8 +188,8 @@ mod a64 {
     use super::*;
     use rsemu::dev::arm::boot::asm;
 
-    /// `machines/arm64-virt-smp.machine`'s `kernel-addr` and `release-addr`,
-    /// and `tests/a64_smp.rs`'s placement of the second core's half.
+    /// `rsemu-dev-platform/machines/arm64-virt-smp.machine`'s `kernel-addr` and `release-addr`,
+    /// and `rsemu-dev-platform/tests/a64_smp.rs`'s placement of the second core's half.
     const KERNEL_ADDR: u64 = 0x4020_0000;
     const RELEASE: u64 = 0x4000_1000;
     /// The `Image` header is part of the file and the file is loaded whole at
@@ -204,7 +204,7 @@ mod a64 {
     const COUNTER_A: u64 = 0x4000_1200;
     const COUNTER_B: u64 = 0x4000_1208;
 
-    /// `tests/a64_smp.rs`'s `Image` header, which the board's loader insists on.
+    /// `rsemu-dev-platform/tests/a64_smp.rs`'s `Image` header, which the board's loader insists on.
     fn image(words: &[u32]) -> Vec<u8> {
         let mut out = Vec::with_capacity(HEADER + words.len() * 4);
         out.extend_from_slice(&asm::b((HEADER / 4) as i32).to_le_bytes());

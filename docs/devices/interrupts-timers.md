@@ -66,7 +66,7 @@ ordinary devices with wire sinks and sources — the core knows nothing about
   controller selects one of four internal triggers with `SMCR.TS`, and what
   `ITR0`–`ITR3` are wired to is fixed per part — RM0090's "TIMx internal trigger
   connection" tables. `st.tim` therefore publishes a `trgo` output and four
-  `itrN` inputs and knows nothing about the matrix; `machines/stm32f407.machine`
+  `itrN` inputs and knows nothing about the matrix; `rsemu-dev-stm32/machines/stm32f407.machine`
   carries the twenty-four lines that make an F4's six chainable timers chainable.
   The same argument as the vector number above, and the same one `st.dma`'s
   request matrix uses.

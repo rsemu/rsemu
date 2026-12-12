@@ -1,5 +1,5 @@
 # Known gaps: cpu-arm-v6m, ARMv6-M (Cortex-M0, Cortex-M0+, SecurCore SC000)
-# in the ARMv7E-M core (src/cpu/arm/v7m/v6m.rs, and the feature-gated arms in
+# in the ARMv7E-M core (rsemu-cpu-arm/src/v7m/v6m.rs, and the feature-gated arms in
 # isa.rs, exec.rs and sys.rs).
 #
 # Like cpu-arm-v8m.txt beside it, this ledger is not keyed by the name of a
@@ -10,7 +10,7 @@
 # load; wiring it up needs a board model with a console and is not done.)
 # What measures the feature instead is
 #
-#   * the built corpus (src/cpu/arm/v7m/conformance.rs, bodies in
+#   * the built corpus (rsemu-cpu-arm/src/v7m/conformance.rs, bodies in
 #     corpus.rs): self-checking programs assembled with `clang
 #     --target=thumbv6m-none-eabi` and run on a Cortex-M0 and a Cortex-M0+
 #     -- v6m-alu, v6m-memory, v6m-branch, v6m-system, v6m-exceptions,
@@ -22,7 +22,7 @@
 #   * thumb1_on_armv6m_matches_the_aprofile_core (differential.rs): the
 #     whole sixteen-bit space executed on a Cortex-M0 and on the ARMv5TE
 #     core that passes the ARM7TDMI corpus;
-#   * src/cpu/arm/v7m/v6mtests.rs -- one test per mechanism: every v7-M-only
+#   * rsemu-cpu-arm/src/v7m/v6mtests.rs -- one test per mechanism: every v7-M-only
 #     encoding (checked against `llvm-mc -triple=thumbv6m-none-eabi`, which
 #     refuses each of them) UNDEFINED on a Cortex-M0 and executing on a
 #     Cortex-M3, the permitted 32-bit set, HardFault escalation and lockup,

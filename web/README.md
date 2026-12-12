@@ -107,7 +107,7 @@ Four layers, and it is what gates the Pages deploy:
    console or a picture — a picture being checked for four-byte pixels, opacity
    and more than one colour. The Woz Monitor gets its own transcript: it must greet with a
    backslash and answer `FF00.FF0F` with the manual's own bytes, which is the
-   same assertion `src/dev/wdc/tests.rs` and `src/wasm.rs`'s own tests make one
+   same assertion `rsemu-dev-apple/src/wdc/tests.rs` and `src/wasm.rs`'s own tests make one
    layer down. Then it drives `src/session.js` itself under a stub canvas and a
    fake clock: two seconds of loop time, ~120 whole 256×240 blits, pause actually
    stopping the machine, step advancing exactly one frame, `Z` becoming
@@ -217,7 +217,7 @@ why.
 
 This is the one board here that runs **firmware** rather than a monitor, and the
 only firmware rsemu ships or will: `fw-pcbios` assembles a 64 KiB real-mode ROM
-out of `src/fw/asm16`, with the MP, ACPI and SMBIOS tables generated from the
+out of `rsemu-fw-pcbios/src/asm16`, with the MP, ACPI and SMBIOS tables generated from the
 machine description it is about to be put in. Every legacy PC BIOS anyone could
 otherwise reach for is GPL, and running one is fine while shipping one is not
 (`ROADMAP.md` phase 6a, and §1).
@@ -246,7 +246,7 @@ framework that every entry in the catalog carries.) Roughly 520 KB of it is
 `cpu-x86`, which no cheaper x86 board avoids; about 350 KB is the chipset the
 machine file names — two 8259As, an 8254, an MC146818, an 8042, two 8237s, a
 VGA, a floppy controller, an IDE channel and a PCI host bridge, none of them
-optional, because `machines/pc-at.machine` names them all; and ~340 KB is the
+optional, because `rsemu-dev-pc/machines/pc-at.machine` names them all; and ~340 KB is the
 firmware assembler and its table generators, which enter the module only
 because something now calls them (`--features demo` without the wiring in
 `src/wasm.rs` measured 2 708 985 — a build that carried the board and could not
@@ -278,17 +278,17 @@ not what it weighs.
 
 | Not added | Cost, re-measured | Was | Why not |
 | --- | --- | --- | --- |
-| `arm64-virt` | **+452 016** (3 550 740; +121 816 gz) | +429 956 | the most expensive candidate here, and it went *up* again — the A64 core keeps growing. Wants a Debian arm64 `Image` **and** either an initramfs or an ext4 root image, none of which rsemu ships; three minutes of *native* host time to reach busybox interpreted (`docs/platforms/arm64-virt.md`), and a browser is slower than that. The ext4 root it can now mount makes the file the visitor has to find *bigger*, not smaller |
+| `arm64-virt` | **+452 016** (3 550 740; +121 816 gz) | +429 956 | the most expensive candidate here, and it went *up* again — the A64 core keeps growing. Wants a Debian arm64 `Image` **and** either an initramfs or an ext4 root image, none of which rsemu ships; three minutes of *native* host time to reach busybox interpreted (`rsemu-dev-platform/docs/platforms/arm64-virt.md`), and a browser is slower than that. The ext4 root it can now mount makes the file the visitor has to find *bigger*, not smaller |
 | `q35-uefi` | **+341 248** (3 439 972; +91 745 gz) | +223 660 | **the one row whose numbers and whose reason both moved, and both away from the page.** The board grew an NVMe controller and a `fw_cfg`, so it costs 53% more than it did — and what it bought is that OVMF now finds `FS0:` and boots a Linux kernel through its EFI stub. That makes the visitor's homework *worse*: it was one file they probably do not have (`OVMF_CODE.fd`), and the interesting path now wants three — code bank, variable bank, and an ESP image with a `bzImage` on it. The clock went the same way: 367.2 s of guest time to the `Shell>` prompt, **2 156 716 ms** to a Linux shell. `rsemu_has_console` would answer `1` — `com1` opens a port named `console` and the only excluded name is `keyboard` — so that half is settled without needing an OVMF; it is the image and the clock that rule this out, and a board whose first output is minutes away is honestly labelled "hung" |
 | `q35-linux` | **+322 447** (3 421 171; +83 656 gz) | +280 443 | reaches a shell prompt on an uploaded `bzImage`, after several hundred *guest* seconds and on a stock kernel the visitor would have to find. The second media slot is no longer the obstacle (see below); the wall clock is |
 | `riscv-virt` | **+270 386** (3 369 110; +70 182 gz) | +261 029 | wants a kernel or an SBI build, and rsemu ships neither |
-| `q35` | **+232 065** *on top of `pc-at`* (3 330 789) | +190 802 | a second POST screen. Its `bios` slot does **not** in fact default to rsemu's image, whatever `Cargo.toml` used to say: neither `builtin_bios` in `src/bin/rsemu.rs` nor `builtin_media` in `src/ffi/abi.rs` has a `q35` arm |
+| `q35` | **+232 065** *on top of `pc-at`* (3 330 789) | +190 802 | a second POST screen. Its `bios` slot does **not** in fact default to rsemu's image, whatever `Cargo.toml` used to say: neither `builtin_bios` in `src/bin/rsemu.rs` nor `builtin_media` in `rsemu-ffi/src/abi.rs` has a `q35` arm |
 | `a64-mini` | **+213 782** (3 312 506) | +165 692 | wants a firmware image, and has neither a screen nor a console without one. Up 29%, the A64 core again |
 | `xhci-pci-mini` | **+142 917** (3 241 641) | +466 147 | **a third of what this file claimed** — `pc-at` already pays for the PCI fabric. Still has no processor at all: it would realize, run, and be a black rectangle |
 | `nvme-mini` | **+78 198** (3 176 922) | +358 717 | **a fifth of what this file claimed**, same reason. Still wants a disk image, and has neither a screen nor a console to show you it read it |
 | `m68k-mini` | **+77 743** (3 176 467) | +77 182 | wants a firmware image, nothing to look at |
 | `mips-mini` | **+62 628** (3 161 352) | +60 648 | same |
-| `pc64` | **+54 294** (3 153 018) | +523 702 | **a tenth of what this file claimed**, and now the *cheapest* board on this list that could show a visitor anything — `pc-at` already carries `cpu-x86` and `dev-pc`, so `pc64` is a 16550 and `x86.linuxboot` on top. It is still refused, and now for exactly one reason rather than two: it needs a stock `bzImage` the visitor has to find, and several hundred *guest* seconds before a prompt (`docs/platforms/pc64.md`). Size stopped being an argument against it this round |
+| `pc64` | **+54 294** (3 153 018) | +523 702 | **a tenth of what this file claimed**, and now the *cheapest* board on this list that could show a visitor anything — `pc-at` already carries `cpu-x86` and `dev-pc`, so `pc64` is a 16550 and `x86.linuxboot` on top. It is still refused, and now for exactly one reason rather than two: it needs a stock `bzImage` the visitor has to find, and several hundred *guest* seconds before a prompt (`rsemu-dev-pc/docs/platforms/pc64.md`). Size stopped being an argument against it this round |
 | `z80-mini` | **+7 526** (3 106 250) | +4 578 | same — and being nearly free is still not a reason for a catalog row that cannot do anything |
 | `arm926`, `stm32f407`, `ahci-mini`, `usb-mini`, `hub-mini`, `xhci-mini` | — | — | a firmware image, or a firmware *and* a disk image, and nothing to look at either way |
 
@@ -391,7 +391,7 @@ and `No bootable device.` comes back. No font table at either end.
   --monitor wozmon` for a page that has no command line. The images are rsemu's
   own (MIT) except Wozmon, which is the 1976 listing from the *Apple-1 Operation
   Manual*, published without a copyright notice and therefore public domain —
-  `src/dev/wdc/wozmon.rs` and `docs/platforms/apple1.md` record the
+  `rsemu-dev-apple/src/wdc/wozmon.rs` and `rsemu-dev-apple/docs/platforms/apple1.md` record the
   determination. Nothing of unclear provenance is shipped, and nothing is
   fetched at build time.
 
@@ -407,7 +407,7 @@ and `No bootable device.` comes back. No font table at either end.
   does, for the same reason: a board that would not assemble without a floppy
   in it describes no machine anyone owned. It was eight until this round — the
   CLI grew `nvme0` when `q35-linux` got a namespace and this list did not, and
-  the divergence surfaced only when `q35-uefi` grew one too. (`src/ffi/abi.rs` does not do this,
+  the divergence surfaced only when `q35-uefi` grew one too. (`rsemu-ffi/src/abi.rs` does not do this,
   which is why building `pc-at` through the C ABI still fails on `vgabios`. Not
   this page's bug, but the same one.)
 * **NES** — picture, yes: 256×240 RGBA at the machine's own frame rate, scaled
@@ -547,7 +547,7 @@ and `No bootable device.` comes back. No font table at either end.
   **The battery save is kept on its own, too.** A cartridge whose header says
   it has a battery — SNES SRAM, an NES board's `$6000` work RAM, a Game Boy
   MBC's RAM — publishes that RAM as `ExportId::BATTERY_RAM`
-  (`src/core/nvram.rs`), and five exports reach it without naming a console:
+  (`rsemu-core/src/nvram.rs`), and five exports reach it without naming a console:
   `rsemu_nvram_count`, `_name`, `_len`, `_read` into the output buffer and
   `_write` from the input buffer. `src/battery.js` files it in IndexedDB under
   the **same key as the slots** — machine name plus the cartridge's SHA-256 —

@@ -1,7 +1,7 @@
 # fstool: classic HFS can be created and read, but a resource fork cannot be written
 
 **Status:** open upstream as of `fstool` 0.4.29. No workaround in rsemu — the
-gap is what stops `machines/mac-plus.machine` booting an operating system.
+gap is what stops `rsemu-dev-mac/machines/mac-plus.machine` booting an operating system.
 
 This is a specification for a change to `fstool`, which is a *separate
 repository*. It is written down here rather than committed there — rsemu's
@@ -12,7 +12,7 @@ a written spec and somebody carries it across deliberately.
 
 `mac-plus` runs Apple's ROM to the insert-disk icon, spins the drive, reads a
 track and decodes sectors — Apple's own code verifies our GCR encoding
-(`tests/mac_plus.rs::the_rom_reads_a_track_and_decodes_a_sector`). What it
+(`rsemu-dev-mac/tests/mac_plus.rs::the_rom_reads_a_track_and_decodes_a_sector`). What it
 cannot do is boot, because that needs Apple system software on an **800K**
 image and a Macintosh Plus has an IWM and an 800K drive: 1.44 MB needs the SWIM
 controller that arrived with the SE FDHD, and `mac.disk` refuses such an image

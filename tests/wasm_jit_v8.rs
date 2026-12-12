@@ -1,11 +1,11 @@
 //! The generated modules, handed to a real WebAssembly engine.
 //!
-//! `src/jit/wasm/exec.rs` is a wasm interpreter written from the *WebAssembly
+//! `rsemu-jit/src/wasm/exec.rs` is a wasm interpreter written from the *WebAssembly
 //! Core Specification*, and it is the only thing that executes these modules
 //! in-crate — so on its own it checks the code generator against **this
 //! project's reading** of §4 and §5 and nothing more. A backend whose encoder
 //! and whose executor were wrong in the same direction would pass every test
-//! in `src/jit/wasm/tests.rs`.
+//! in `rsemu-jit/src/wasm/tests.rs`.
 //!
 //! This closes that gap where a real engine is available. `node` ships V8,
 //! which implements the same specification and did not read our code:

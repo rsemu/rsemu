@@ -6,7 +6,7 @@
 //! end to end — plus four deliberately broken variants that each trip exactly
 //! one of the checks the runner makes.
 //!
-//! Semantics are taken from the instruction reference in `docs/cpu/6502.md`
+//! Semantics are taken from the instruction reference in `rsemu-cpu-mos6502/docs/cpu/6502.md`
 //! (masswerk / NESdev Obelisk): `LDA #` is two cycles, opcode fetch then operand
 //! fetch, setting N and Z from the loaded value; the implied `NOP` still reads
 //! the byte after the opcode and discards it; `STA abs` is four, the write

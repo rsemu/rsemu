@@ -5,7 +5,7 @@ board asks for), `tests/parallel_threading.rs`,
 `tests/parallel_smp_boards.rs`, `tests/parallel_multicore_boards.rs`,
 `tests/memory_model_litmus.rs` (whose `machine`
 module is the litmus half of the same argument), phase 8. Companion to
-[`memory-models.md`](memory-models.md), which is about the *ordering* rules a
+[`memory-models.md`](https://github.com/rsemu/rsemu-ir/blob/master/docs/techniques/memory-models.md), which is about the *ordering* rules a
 parallel run has to preserve; this file is about what a parallel run is allowed
 to be, and how anyone ever knows it is right.
 
@@ -29,7 +29,7 @@ records a sample of a distribution and not a value.
 
 The project's premise is not "every run is reproducible". It is **"a
 reproducible run is always available, and it is the default"**. That is what
-[`ThreadingMode`](../../src/core/sched.rs) encodes, and
+[`ThreadingMode`](https://github.com/rsemu/rsemu-core/blob/master/src/sched.rs) encodes, and
 `ThreadingMode::is_deterministic` is the one predicate everything that depends
 on reproducibility asks, rather than each caller re-deciding what "deterministic
 enough" means.
@@ -96,7 +96,7 @@ configuration rather than a fallback (§11.3).
 
 A parallel run is checked by **refutable architectural claims** instead of by a
 golden. The distinction that makes this work, and it is the same one
-`tests/riscv_amo_atomicity.rs` and `tests/a64_lse_atomicity.rs` both turn on:
+`rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs` and `rsemu-cpu-arm/tests/a64_lse_atomicity.rs` both turn on:
 
 > **A lost update is not a reordering.** It is a value that *no* interleaving of
 > the two guest programs could have produced. So any host that runs the two
@@ -280,8 +280,8 @@ to in each such device's domain, built before anything runs and from nobody
 else's position. Two harts on one crystal each read their own `mtime`; neither
 can see the other's future, no comparator fires early, and the numbers are the
 same in both threading modes because a read at one's own position is not an
-interleaving. `tests/smp_counter_resolution.rs` is the proof, with
-`tests/x86_counter_resolution.rs` for the x86 boards, and `core::sched`'s own
+interleaving. `rsemu-dev-platform/tests/smp_counter_resolution.rs` is the proof, with
+`rsemu-dev-pc/tests/x86_counter_resolution.rs` for the x86 boards, and `core::sched`'s own
 tests carry the arithmetic.
 
 Before it, every printk timestamp Linux wrote on `riscv-virt-smp` was a whole
@@ -411,7 +411,7 @@ the edge is allowed, and a device may keep doing it there. `LazyLink::target`
 answering is the sign that it may. `st.tim` (`Shared::take_input`: `TIMxEN`,
 `TIMxRST`, `TRGO` on `itr`, `ti`, `etr`) and `usb.dwc2` (`Dwc2::gate_edge`:
 `enable`, `reset`) do exactly this, and record only when `target` is `None`.
-`tests/stm32_timer_position.rs` and `tests/stm32l4_poll_timing.rs` hold both to
+`rsemu-dev-stm32/tests/stm32_timer_position.rs` and `rsemu-dev-stm32/tests/stm32l4_poll_timing.rs` hold both to
 the deterministic numbers in dispatched rounds.
 
 `target` answers `None` in every dispatched round, workers or not. With
@@ -421,7 +421,7 @@ round before any of them ran: a view in a slot is its owner's, not
 necessarily the asker's, so the link keeps no target there
 (`LazyState::dispatched`). Inline rounds therefore exercise the record path
 too, and a program reads the same counters in deterministic rounds and in
-dispatched ones with and without workers (`tests/stm32_timer_position.rs`).
+dispatched ones with and without workers (`rsemu-dev-stm32/tests/stm32_timer_position.rs`).
 What only real workers exercise is contention itself, so the tests run both:
 two workers, asserting the pool has them, and none. They do not assert
 `Scheduler::most_in_flight`: whether two `run` calls overlap in a short run
@@ -524,7 +524,7 @@ moved. None of them is lifted by a translating engine, so the interpreter is
 the only path. A byte is one host atomic in every build; the wider forms
 need `ram-wide`, and without it are what they were. On one host thread the
 word cannot move, the first attempt is the only one, and every state hash
-is unchanged. `tests/a64_lse_atomicity.rs`, `tests/x86_bus_lock.rs` and
+is unchanged. `rsemu-cpu-arm/tests/a64_lse_atomicity.rs`, `rsemu-cpu-x86/tests/x86_bus_lock.rs` and
 `tests/parallel_multicore_boards.rs` run such a lock on two threads, and
 under `parallel` Debian's arm64 installer kernel brings both processors of
 `arm64-virt-smp` up to a BusyBox shell, as its amd64 one does on
@@ -565,7 +565,7 @@ a FIFO round trip against 0.2 µs coupled. Krux reaches its disclaimer and
 Jade its "Set Up Jade" screen in `parallel` as in `deterministic`.
 
 **A real SMP kernel boots on both processors under `parallel`.** Debian's
-`arm64` installer kernel on `machines/arm64-virt-smp.machine`, `--threading
+`arm64` installer kernel on `rsemu-dev-platform/machines/arm64-virt-smp.machine`, `--threading
 parallel`, 1 GiB, with a busybox ramdisk:
 
 ```text
@@ -608,7 +608,7 @@ the atomic one lost 0
 The first number is the witness: nearly a quarter of the *plain*
 read-modify-writes were lost to the other hart landing inside them, so the two
 programs demonstrably overlapped and the zero beside it means something. This
-is `tests/riscv_amo_atomicity.rs`'s claim moved from two hand-spawned host
+is `rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs`'s claim moved from two hand-spawned host
 threads onto a board a user can run, which is a strictly stronger statement:
 the machine file, the realizer, the scheduler's dispatch, the address space and
 the RAM store are all in the picture now.
@@ -657,7 +657,7 @@ is true of the host-thread rows, so it says nothing there; what is new is that
 it stays true of the *machine* rows for a reason that will not go away on a
 weakly ordered host. Between the guest's store and the guest's load sit a whole
 interpreted instruction and the scheduler's per-access cycle accounting —
-`tests/memory_model_costs.rs` puts the host's store-buffer window at about forty
+`rsemu-cpu-x86/tests/memory_model_costs.rs` puts the host's store-buffer window at about forty
 nanoseconds, and one interpreted guest instruction is the same order. So the
 machine-level store-buffer rows are a *check that the machine still executes
 the barrier*, not a discriminator between having one and not. The AArch64 CI
@@ -708,7 +708,7 @@ Named, so that nothing here reads as finished.
   four-byte store can return a mixture of the old and the new word — a value
   all three architectures forbid outright (*Intel SDM* vol. 3 §9.1.1, ARM DDI
   0487 B2.2.1, RISC-V Unprivileged ISA §1.4).
-  `tests/smp_single_copy_atomicity.rs` catches it 117–361 times in sixty
+  `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` catches it 117–361 times in sixty
   thousand loads, and
   `tests/memory_model_litmus.rs::machine::rv::a_torn_flag_load_is_visible_through_a_whole_machine`
   now catches it through a whole board — four times in 1.6 million rounds, with
@@ -739,12 +739,12 @@ Named, so that nothing here reads as finished.
 * **The threaded-wasm leg carries only the A64 machine rows.**
   `scripts/check.sh`'s `WASM_THREADS_FEATURES` has `machine-a64-mini` and no
   RISC-V feature at all, so `machine::rv` compiles out there and
-  `tests/riscv_amo_atomicity.rs` is already empty on that target for the same
+  `rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs` is already empty on that target for the same
   reason. The A64 half of the gate is covered in a threaded browser build; the
   RISC-V half is not, and closing it is one feature name.
 * **The atomicity suites still spawn their own threads.**
-  `tests/a64_lse_atomicity.rs`, `tests/riscv_amo_atomicity.rs` and
-  `tests/smp_single_copy_atomicity.rs` construct two `Exec`s over one
+  `rsemu-cpu-arm/tests/a64_lse_atomicity.rs`, `rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs` and
+  `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` construct two `Exec`s over one
   `AddressSpace` and run them on `std::thread`s. That is a sharper instrument —
   it pins both threads in a tight loop and maximises collisions — and it is
   worth keeping for that reason; but only `tests/parallel_smp_boards.rs` makes
@@ -756,7 +756,7 @@ Named, so that nothing here reads as finished.
 * **An event a device takes on mid-round waits for the round's end.** The
   deterministic round lets the runnable whose write created the event end the
   round on it (`TickCursor::settle`,
-  [`execution-budgets.md`](execution-budgets.md#an-event-that-appears-mid-round-ends-the-round)).
+  [`execution-budgets.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/execution-budgets.md#an-event-that-appears-mid-round-ends-the-round)).
   The dispatched round does not: every runnable is already in flight towards
   the target the round was planned with, so there is no instant to pull the
   others in to that some of them have not passed. No stop view is built,
@@ -767,7 +767,7 @@ Named, so that nothing here reads as finished.
   runnable is `arm_parallel_cursors`'s own and was left alone.
 * **Coupling is the deterministic round's alone.** A processor that asked to
   be coupled (`TickCursor::couple`, `interleave` on `cpu.arm.v7m`,
-  [`execution-budgets.md`](execution-budgets.md#what-one-processor-does-to-another))
+  [`execution-budgets.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/execution-budgets.md#what-one-processor-does-to-another))
   has its inputs held back and its turns ordered only where one runnable
   executes at a time. In the dispatched round nothing waits for a turn, so
   nothing is held: what one processor does to another's interrupt line lands

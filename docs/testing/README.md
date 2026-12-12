@@ -281,7 +281,7 @@ it afterwards.) The runner prints that number per guest and
 asserts the total is non-zero: a pass count on its own cannot tell a clean run
 from a guest whose body was optimised away.
 
-The ledger is a `const` list in `src/cpu/arm/a64/conformance.rs` rather than a
+The ledger is a `const` list in `rsemu-cpu-arm/src/a64/conformance.rs` rather than a
 file under `ledgers/`, because this suite's runner lives in the crate beside
 the core it measures; it is enforced both ways round like every other one here.
 

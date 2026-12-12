@@ -5,7 +5,7 @@
 //! ≥ 2 vCPUs**"*, and until now no single board did both halves.
 //! `tests/kvm_smp.rs` runs two accelerated processors on
 //! `machines/pc-apic.machine`, whose firmware is written by that test;
-//! `tests/kvm_pc_at_boot.rs` boots `machines/pc-at.machine` on
+//! `tests/kvm_pc_at_boot.rs` boots `rsemu-dev-pc/machines/pc-at.machine` on
 //! [`rsemu::fw::pcbios`], the firmware this repository assembles, with the one
 //! processor that board declares. This file is both at once: **`pc-at`, its
 //! own firmware, POST, `INT 19h`, a boot sector off the diskette controller —
@@ -18,7 +18,7 @@
 //! with `bus = "apic"`, an I/O APIC, and the MP specification's IMCR in front
 //! of the 8259A. So the board change is **five additions and one changed id**,
 //! and this test makes
-//! them textually, from `machines/pc-at.machine` itself, so that what it costs
+//! them textually, from `rsemu-dev-pc/machines/pc-at.machine` itself, so that what it costs
 //! is *visible in the diff* rather than described:
 //!
 //! ```text
@@ -55,14 +55,14 @@
 //! [`AP_ID_MARKER`] so a failure to find one is distinguishable from a failure
 //! to start one.
 //!
-//! `tests/pc_at_tables.rs` is the same walk on the interpreter, on both a
+//! `rsemu-dev-pc/tests/pc_at_tables.rs` is the same walk on the interpreter, on both a
 //! one-processor and a two-processor board; what this file adds is that the
 //! processor the table named then executes.
 //!
 //! # What this file is now, since `pc-at-smp` ships
 //!
 //! It used to end by saying the machine file was the one piece outstanding.
-//! `machines/pc-at-smp.machine` is that board, and `tests/pc_at_smp.rs` is the
+//! `rsemu-dev-pc/machines/pc-at-smp.machine` is that board, and `rsemu-dev-pc/tests/pc_at_smp.rs` is the
 //! test of it — including the thing the patched board below still gets wrong,
 //! which is that `lapic1.regs` at `0xfef00000` is not the architectural
 //! address and an application processor reading its own APIC ID at
@@ -110,7 +110,7 @@ use rsemu::machine::{BuildOptions, Machine, build};
 // the board, plus a second processor
 // ---------------------------------------------------------------------------
 
-/// `machines/pc-at.machine`, with a second processor and its local APIC.
+/// `rsemu-dev-pc/machines/pc-at.machine`, with a second processor and its local APIC.
 ///
 /// Every anchor is asserted to have been found, because a silent
 /// `str::replace` that matched nothing would leave a one-processor board that

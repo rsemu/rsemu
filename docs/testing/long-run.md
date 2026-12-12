@@ -2,15 +2,15 @@
 
 `ROADMAP.md` §0 asks for *a bit-identical state hash across the interpreter and
 the JIT for the same guest*, and `CLAUDE.md` makes the interpreter the oracle.
-Three tests assert that on every commit — [`tests/a64_engines.rs`],
-[`tests/riscv_virt_engines.rs`] and [`tests/x86_engines.rs`] — and each of them
+Three tests assert that on every commit — [`rsemu-cpu-arm/tests/a64_engines.rs`],
+[`rsemu-dev-platform/tests/riscv_virt_engines.rs`] and [`rsemu-cpu-x86/tests/x86_engines.rs`] — and each of them
 runs **forty quanta of a six-instruction loop**.
 
 In September 2026 two defects in the A64 translating engine went through all
 three, and through a twenty-second Linux boot as well. One first parted from
 the interpreter at **15.04 s** of guest time; the other at **23.46 s**, where it
 desynchronised the guest permanently.
-[`docs/platforms/arm64-virt.md`](../platforms/arm64-virt.md) has the diagnosis.
+[`rsemu-dev-platform/docs/platforms/arm64-virt.md`](https://github.com/rsemu/rsemu-dev-platform/blob/master/docs/platforms/arm64-virt.md) has the diagnosis.
 Neither changed what an instruction computes; both changed *where a quantum
 ends*, so `State::debt` and `ELR_EL1` were the columns that parted and a short
 run could not see either. Both were found by hand, once, by somebody who
@@ -101,9 +101,9 @@ beside one another.
 | `RSEMU_LONGRUN_MS` | guest **milliseconds** to compare (20 for the A64 and RISC-V synthetics, 300 for the A64 kernel leg, 1 200 for the RISC-V one, 1 200 in CI for both). The x86 *synthetic* leg is capped at 1 200 quanta instead when this is unset — see below — and setting this lifts the cap |
 | `RSEMU_LONGRUN_SECONDS` | the same knob in whole guest seconds. Still honoured, and `_MS` wins when both are set. Every default above used to be written here — 2, 30 and 120 — and is now a hundredth of that, for the reason under *[A guest second stopped meaning what it meant](#a-guest-second-stopped-meaning-what-it-meant)* |
 | `RSEMU_LONGRUN_ENGINES` | comma-separated; default `jit,jit-host`. `interp` is the control — an interpreter against itself must always agree |
-| `RSEMU_ARM64_KERNEL`, `RSEMU_ARM64_INITRD` | the AArch64 fixture, as in `tests/a64_linux.rs` |
+| `RSEMU_ARM64_KERNEL`, `RSEMU_ARM64_INITRD` | the AArch64 fixture, as in `rsemu-dev-platform/tests/a64_linux.rs` |
 | `RSEMU_ARM64_RAM` | that board's DRAM; default 512M |
-| `RSEMU_X86_KERNEL`, `RSEMU_X86_INITRD` | the x86-64 fixture: a `bzImage` and an initramfs, as in `tests/pc64_linux.rs` |
+| `RSEMU_X86_KERNEL`, `RSEMU_X86_INITRD` | the x86-64 fixture: a `bzImage` and an initramfs, as in `rsemu-dev-pc/tests/pc64_linux.rs` |
 | `RSEMU_X86_RAM` | `pc64`'s extended memory; default 256M |
 | `RSEMU_X86_CMDLINE` | the kernel command line, replacing the one below. `nokaslr` is not optional on this board |
 | `RSEMU_X86_LONGRUN_MS` | (`check.sh`) the x86 kernel leg's own budget, in guest milliseconds; default 200 000, which was 900 guest seconds. **Not** `RSEMU_LONGRUN_MS`, for the reason under "Two kernels, two budgets". `RSEMU_X86_LONGRUN_SECONDS` is gone rather than kept: `check.sh` is its only caller |
@@ -161,7 +161,7 @@ the next round re-capped. A processor's effective rate was therefore *ten
 thousand × rounds per guest second*, and the machine file had no say in it:
 `arm64-virt` and `riscv-virt` ran their 1 GHz cores at **1/100** of the
 declared rate, `pc64` its 100 MHz one at **1/4.96**, measured with
-`--trace clock`. `docs/techniques/execution-budgets.md` is the whole argument.
+`--trace clock`. `rsemu-core/docs/techniques/execution-budgets.md` is the whole argument.
 
 So a guest second of those boards is now a hundred, and 4.96, times the guest
 work it was on this page. Every budget was divided by exactly that when the cap
@@ -227,7 +227,7 @@ a clock divergence, not as a state one).
 And the two defects this exists for were re-introduced, one at a time, in a
 scratch tree:
 
-| defect re-introduced | `tests/a64_engines.rs` | synthetic (no `TLBI`) | kernel gate |
+| defect re-introduced | `rsemu-cpu-arm/tests/a64_engines.rs` | synthetic (no `TLBI`) | kernel gate |
 | --- | --- | --- | --- |
 | the block that did not notice its own timer (`IrHost::spent`) | **passed** | **failed at quantum 17 — 0.017 s**, naming `elr_el1` `0x100c` against `0x4` | **failed at quantum 23119 — 23.119 s**, naming `elr_el1` and `spsr_el1` |
 | the declined chained boundary (`advance`'s `Stop::Declined` arm) | **passed** | passed | **failed at quantum 14097 — 14.097 s**, naming `debt` 3 against 2, `pc` and `cycles` |
@@ -242,11 +242,11 @@ only ways to get one are a `TLBI` or a guest that executes from 257 pages.
 
 ### The same, on x86
 
-The x86 leg was calibrated the same way, against `tests/x86_engines.rs` — which
+The x86 leg was calibrated the same way, against `rsemu-cpu-x86/tests/x86_engines.rs` — which
 is the per-commit test it has to be worth more than. Four defects, one at a
-time, each a line of `src/cpu/x86/engine.rs` reverted afterwards:
+time, each a line of `rsemu-cpu-x86/src/engine.rs` reverted afterwards:
 
-| defect re-introduced | `tests/x86_engines.rs` | `a_synthetic_x86_workload…` |
+| defect re-introduced | `rsemu-cpu-x86/tests/x86_engines.rs` | `a_synthetic_x86_workload…` |
 | --- | --- | --- |
 | `admit` stops refusing on `State::int_shadow`, so a block may be entered inside an `STI` shadow | **passed** — 5 tests, all green | **failed at quantum 2**, naming `int shadow` `0` interpreted against `1` translated |
 | `FLAGS` back to `Flags::Elide` | failed, 4 of 5 | **failed at quantum 1**, naming `eflags` `0x217` against `0x206` |
@@ -254,7 +254,7 @@ time, each a line of `src/cpu/x86/engine.rs` reverted afterwards:
 | `IrHost::spent` compares `>` rather than `>=`, so a block leaves one instruction late | failed, 4 of 5 | **failed at quantum 4**, naming `eip`/`rip` `0xa0c8` against `0xa0ce`, `cycles`, `open bus` and **`debt` 0 against 7** |
 
 The first row is the one this leg exists for, and it is the x86 analogue of the
-A64 table's second: `tests/x86_engines.rs` runs a loop with no `STI` in it, so
+A64 table's second: `rsemu-cpu-x86/tests/x86_engines.rs` runs a loop with no `STI` in it, so
 the interrupt shadow it would need never exists and the test is green on a core
 that enters blocks inside one. The workload here has a two-instruction `CLI`
 window every thirty-second pass precisely because `admit`'s refusal list says
@@ -272,12 +272,12 @@ names are the same ones: the program counter, the cycle count and `State::debt`.
 The `pc64` leg was calibrated against the synthetic one above, which is the test
 *it* has to be worth more than. The defect re-introduced is the first row of
 that table — `admit` stops refusing on `State::int_shadow` — because it is the
-one the synthetic leg exists for and the one `tests/x86_engines.rs` cannot see
+one the synthetic leg exists for and the one `rsemu-cpu-x86/tests/x86_engines.rs` cannot see
 at all.
 
 | | verdict |
 | --- | --- |
-| `tests/x86_engines.rs` | **passed** — 5 tests, all green, 0.43 s |
+| `rsemu-cpu-x86/tests/x86_engines.rs` | **passed** — 5 tests, all green, 0.43 s |
 | `a_synthetic_x86_workload…` | **failed at quantum 2**, 0.001005 s, naming `int shadow` `0` interpreted against `1` translated |
 | `pc64`, 30 guest seconds | passed — the decompressor runs with interrupts off and never executes an `STI` |
 | `pc64`, 400 guest seconds | passed — still in the decompressor |
@@ -303,7 +303,7 @@ that enters blocks inside an interrupt shadow.
 **2026-09-28: the x86 kernel leg earned itself.** It had been red for ten
 consecutive nights — last green 2026-09-17 — and nobody was watching. What it
 reported was a divergence at quantum 223 573, 112.052734 s of guest time, in six
-columns of `cpu0`; `docs/platforms/pc64.md` has the diagnosis and the fix, which
+columns of `cpu0`; `rsemu-dev-pc/docs/platforms/pc64.md` has the diagnosis and the fix, which
 is one arm of `cpu::x86::engine`'s stop match. Both translated engines gave the
 same wrong answer, which is the signature this page already names.
 
@@ -341,7 +341,7 @@ and parted again — at quantum 275 761, 136.03 s, on `intr` **1 interpreted
 against 0 translated**, and this time under `jit-host` **only**, with `jit`
 agreeing for the whole two hundred guest seconds. Bit-identical with the first
 fix applied and with it reverted, so it is independent of it and was simply out
-of reach while the first defect fired at 112 s. `docs/platforms/pc64.md` has it:
+of reach while the first defect fired at 112 s. `rsemu-dev-pc/docs/platforms/pc64.md` has it:
 an inlined memory access charged its bus clocks without publishing this core's
 position, and `TickCursor::set` is what delivers a lazily-advanced device's own
 event, so a block whose accesses were all inlined stood still as far as the 8254
@@ -367,7 +367,7 @@ Do not reach for a snapshot to shorten the loop on this board, either: `Machine`
 saved at quantum 223 400 and restored takes a *different* path from the run that
 made it, because `State::tlb` is derived state and is deliberately not
 serialized, so a restored core pays for walks the original had already paid for
-and the quanta end elsewhere. `docs/platforms/pc64.md` lists that under what is
+and the quanta end elsewhere. `rsemu-dev-pc/docs/platforms/pc64.md` lists that under what is
 known to be missing. Both restored machines agree with each other, so the
 divergence simply vanishes — a fast loop that proves nothing.
 
@@ -385,9 +385,9 @@ agree on every hash they are asked for.
 
 ### And on the RISC-V board
 
-Same method, against `tests/riscv_virt_engines.rs`:
+Same method, against `rsemu-dev-platform/tests/riscv_virt_engines.rs`:
 
-| defect re-introduced | `tests/riscv_virt_engines.rs` | `a_synthetic_riscv_workload…` |
+| defect re-introduced | `rsemu-dev-platform/tests/riscv_virt_engines.rs` | `a_synthetic_riscv_workload…` |
 | --- | --- | --- |
 | `IrHost::spent` compares `>` rather than `>=`, so a block leaves one instruction late | **passed** — 3 tests, all green | **failed at quantum 4 — 0.003999 s**, naming `pc` `0x80001184` against `0x80001188`, `cycles`, **`debt` 0 against 2**, `minstret` and `mcycle` |
 
@@ -445,7 +445,7 @@ the same fact the table above gives for the declined-boundary defect, arrived at
 from the other direction. `engine::leave_at` was the fix; the question has
 since moved into `admit` as `Admitted::leave`, which also covers a *chained*
 block's entry translation and a line a walk's **reads** raise rather than its
-ticks. [`docs/platforms/arm64-virt.md`](../platforms/arm64-virt.md) has the
+ticks. [`rsemu-dev-platform/docs/platforms/arm64-virt.md`](https://github.com/rsemu/rsemu-dev-platform/blob/master/docs/platforms/arm64-virt.md) has the
 long form.
 
 The instructive part is the bisect, not the fix. Five properties, each cheap to
@@ -543,7 +543,7 @@ twice:
   position and a comparator crossed there raises the wire **between two
   instructions of a lifted block** — where the interpreter would have taken the
   trap at the next one. Both cores had that divergence and both are fixed in
-  `IrHost::load`; `docs/platforms/riscv-virt.md` and `docs/platforms/pc64.md`
+  `IrHost::load`; `rsemu-dev-platform/docs/platforms/riscv-virt.md` and `rsemu-dev-pc/docs/platforms/pc64.md`
   have the diagnosis, and the regression tests live beside the engines rather
   than here because each needs a device that raises on read.
 
@@ -580,7 +580,7 @@ Every shipped x86 board is a board for software this repository does not contain
 — `pc-at` and `q35` want a firmware, `pc64` and `q35-linux` want a `bzImage` —
 and all four start in **real mode**, which `lift::World::of` refuses by
 construction. A board that spent its first hundred thousand instructions there
-would compare two interpreters and pass. `tests/x86_engines.rs` already makes
+would compare two interpreters and pass. `rsemu-cpu-x86/tests/x86_engines.rs` already makes
 that argument and builds its own machine; this leg builds the same machine plus
 the one thing that file deliberately has not got, an **asynchronous interrupt
 source**, because the seam under test is a timer edge arriving in the middle of
@@ -590,7 +590,7 @@ on both.
 
 ## The RISC-V board
 
-The old leg was `tests/riscv_virt_engines.rs`'s twelve-instruction RV64I loop
+The old leg was `rsemu-dev-platform/tests/riscv_virt_engines.rs`'s twelve-instruction RV64I loop
 pointed at this harness, and both previous rounds said so in its own doc
 comment. It is now a board: **Sv39 paging over four-kibibyte identity pages**, a
 machine-mode trap handler, the CLINT arming its own comparator, and a
@@ -655,7 +655,7 @@ needed both:
   instruction the way a PPU is"*. It keeps both now, and
   `Exec::publish_position` publishes `State::cycles` before every access that
   leaves for the address space.
-* **The CLINT is on a second crystal.** `machines/riscv-virt.machine` hangs
+* **The CLINT is on a second crystal.** `rsemu-dev-platform/machines/riscv-virt.machine` hangs
   `mtime` off `osc rtc`, and `arm_live_cursors` used to arm a live view only
   across slots sharing a root — so the CLINT's slot was skipped whatever the
   hart published. `Live` now carries a ratio built from the two domains'
@@ -725,8 +725,8 @@ RSEMU_X86_LONGRUN_SEAMS=timer,invlpg,smc,flags,int \
 RSEMU_X86_LONGRUN_SEAMS=timer cargo test --release --test engine_longrun -- x86
 ```
 
-[`tests/a64_engines.rs`]: ../../tests/a64_engines.rs
-[`tests/riscv_virt_engines.rs`]: ../../tests/riscv_virt_engines.rs
-[`tests/x86_engines.rs`]: ../../tests/x86_engines.rs
+[`rsemu-cpu-arm/tests/a64_engines.rs`]: https://github.com/rsemu/rsemu-cpu-arm/blob/master/tests/a64_engines.rs
+[`rsemu-dev-platform/tests/riscv_virt_engines.rs`]: https://github.com/rsemu/rsemu-dev-platform/blob/master/tests/riscv_virt_engines.rs
+[`rsemu-cpu-x86/tests/x86_engines.rs`]: https://github.com/rsemu/rsemu-cpu-x86/blob/master/tests/x86_engines.rs
 [`tests/longrun/mod.rs`]: ../../tests/longrun/mod.rs
 [`.github/workflows/long-run.yml`]: ../../.github/workflows/long-run.yml

@@ -2,7 +2,7 @@
 //!
 //! `scripts/fetch-testdata.sh usermode-guests` builds this for
 //! `riscv64gc-unknown-linux-musl` into the git-ignored corpus directory, and
-//! `src/usermode/proof.rs` runs the result. Nothing is downloaded and nothing
+//! `rsemu-usermode/src/proof.rs` runs the result. Nothing is downloaded and nothing
 //! is committed but this source file — the corpus rule (CLAUDE.md, Testing)
 //! applies to a compiler's output as much as to a downloaded ROM.
 //!

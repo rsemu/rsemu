@@ -1,6 +1,6 @@
 # The JIT without `mmap`: a WebAssembly backend
 
-Consumed by: `src/jit/wasm/`, `src/wasm.rs`, `web/src/jit.js`,
+Consumed by: `rsemu-jit/src/wasm/`, `src/wasm.rs`, `web/src/jit.js`,
 `web/check.mjs`, `benches/wasm_jit_embedder.rs`, `ROADMAP.md` §11.4 and §11.5,
 phase 11. Companion to [`webassembly.md`](webassembly.md), which is about
 running *rsemu* as wasm; this one is about rsemu *emitting* it.
@@ -258,7 +258,7 @@ trace is `EngineStats::instantiated` sitting below `compiled`.
 It is a trait rather than a `#[cfg(target_arch = "wasm32")]` on purpose. The
 routing — which executor, eviction telling the host, a drop releasing what is
 still resident — is then exercised by a test double on x86-64
-(`src/jit/wasm/tests.rs`, "The embedder seam"), and only the host call itself
+(`rsemu-jit/src/wasm/tests.rs`, "The embedder seam"), and only the host call itself
 is target-specific. A `cfg` would have put the one code path that matters
 somewhere a single CI job compiles.
 
@@ -269,7 +269,7 @@ generator emits. It is **not a speed path**: interpreting wasm generated from IR
 is slower than interpreting the IR, so `engine = "jit-wasm"` on a native host is
 the slowest of the four engines. What it buys is that the translation is
 *executed* on every target rather than merely encoded, which is what lets
-`tests/riscv_virt_engines.rs` assert the state hash across this backend on the
+`rsemu-dev-platform/tests/riscv_virt_engines.rs` assert the state hash across this backend on the
 x86-64 runner that gates every commit. `jit::arm64` cannot make that claim: its
 `mod executed` compiles only on an aarch64 runner, and until that job runs it,
 the strongest claim available there is "it emits the instructions the manual
@@ -478,15 +478,15 @@ one, since its `f64` is the platform's.
 
 The evidence is three layers deep:
 
-1. `src/jit/wasm/tests.rs` — the IR differential: blocks over the compiled
+1. `rsemu-jit/src/wasm/tests.rs` — the IR differential: blocks over the compiled
    opcode set, run against `Interp` and against a generated module over two
    identical hosts, compared on every observable temporary, every guest slot,
    the tick count, guest memory, the boundary count and the outcome.
-2. `src/cpu/riscv/engine.rs`'s `agree` — every fixture in that file, which is a
+2. `rsemu-cpu-riscv/src/engine.rs`'s `agree` — every fixture in that file, which is a
    dozen including faults, misaligned accesses, page-table walks, interrupts and
    self-modifying code, now runs under `Engine::JitWasm` as well as the other
    two.
-3. `tests/riscv_virt_engines.rs` — the machine-level gate: one board, four
+3. `rsemu-dev-platform/tests/riscv_virt_engines.rs` — the machine-level gate: one board, four
    engines, a state hash at ten checkpoints, plus a snapshot taken under one
    engine and carried on under another.
 4. `web/check.mjs` §1c — the same claim with a **real engine** behind the
@@ -652,6 +652,6 @@ firmware, 400 quanta after a 20-quantum warm-up, before the embedder existed:
 different fixture.
 
 One practical consequence, since this engine is in a per-commit gate:
-`tests/riscv_virt_engines.rs` costs about twelve seconds more with `jit-wasm`
+`rsemu-dev-platform/tests/riscv_virt_engines.rs` costs about twelve seconds more with `jit-wasm`
 in it than without, over a sixty-second test. That is the price of the
 determinism evidence and it is worth paying.

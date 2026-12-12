@@ -11,7 +11,7 @@
 //
 // When to write it back to storage. The RAM cannot say it changed: most of it
 // is written through the module's fast path, which no device sees
-// (`src/core/nvram.rs`). So it is compared, every `POLL_MS`, against what was
+// (`rsemu-core/src/nvram.rs`). So it is compared, every `POLL_MS`, against what was
 // last filed, and filed once it has stopped changing for one poll — a game
 // that writes a save over several frames is caught after it finishes, not in
 // the middle — or after `MAX_DIRTY_MS` if it never stops. And straight away

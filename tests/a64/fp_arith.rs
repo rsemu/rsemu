@@ -11,7 +11,7 @@
 // Each expectation below is computed **at compile time**, on the host, by
 // `rustc`'s constant evaluator — which is `rustc_apfloat`, a Rust port of
 // LLVM's `APFloat` and an IEEE-754 implementation that shares no code and no
-// authorship with `src/float`. The same expression is then computed **at run
+// authorship with `rsemu-float/src`. The same expression is then computed **at run
 // time** by the guest, where `black_box` stops the optimiser folding it, so
 // the compiler emits a real `FADD D0, D1, D2` that rsemu's soft-float
 // executes.

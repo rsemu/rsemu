@@ -2,7 +2,7 @@
 //
 // `include!`d rather than made a module, because each guest is compiled
 // standalone by `rustc --target aarch64-unknown-none` with no Cargo project
-// around it — see scripts/build-a64-tests.sh.
+// around it — see the `a64-tests` set in scripts/fetch-testdata.sh.
 //
 // Copyright (c) Karpeles Lab Inc. MIT, like the rest of rsemu. Written from
 // DDI 0487; no emulator source of any licence was consulted.

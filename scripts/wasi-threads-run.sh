@@ -51,7 +51,7 @@
 # nothing either: the same suite takes 111.6 s at one libtest thread and 113.8 s
 # at four, because the tests are allocation-bound behind one `dlmalloc` lock.
 # The threading this leg actually exercises is the threads the *tests* spawn —
-# `tests/a64_lse_atomicity.rs`, `tests/riscv_amo_atomicity.rs` and
+# `rsemu-cpu-arm/tests/a64_lse_atomicity.rs`, `rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs` and
 # `tests/parallel_threading.rs` each drive two or more guest cores on real host
 # threads, and those do run in parallel.
 #

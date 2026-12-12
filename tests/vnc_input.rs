@@ -185,7 +185,7 @@ fn a_key_pressed_in_a_client_is_read_by_the_guest() {
 
     // Set 2's `A` is 0x1C. The controller's command byte is clear out of reset,
     // so translation to set 1 is off and the guest sees the keyboard's own code
-    // — which `src/dev/pc/kbc.rs` asserts separately and this test relies on.
+    // — which `rsemu-dev-pc/src/kbc.rs` asserts separately and this test relies on.
     assert_eq!(
         peek(&machine, SENTINEL_ADDR),
         0x1c,

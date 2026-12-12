@@ -278,7 +278,7 @@ fn nrom_cartridge() -> Vec<u8> {
 /// in, so `irq_out` is `false` at the instant it snapshots and a lost `false`
 /// is not a lost anything. This file's twenty milliseconds is past the first
 /// assertion, and nothing in the fixture cartridge reads `$4015` to clear it.
-/// The fix is a `write_bool`/`read_bool` pair in `src/dev/apu/mod.rs` with the
+/// The fix is a `write_bool`/`read_bool` pair in `rsemu-dev-nes/src/apu/mod.rs` with the
 /// class-version bump and migration step that go with it, which belongs to
 /// whoever owns that device.
 const KNOWN_FAILURES: &[(&str, &str)] = &[
@@ -635,7 +635,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 /// The old build is synthesised by *removing* a device from a snapshot's shape
 /// and its chunk with it, which is exactly the file a build without that device
 /// would have written: the format has one encoding per state, so there is
-/// nothing to guess. That is the same trick `tests/snapshot_migration.rs` plays
+/// nothing to guess. That is the same trick `rsemu-dev-stm32/tests/snapshot_migration.rs` plays
 /// for a class version, and it works for the same reason.
 ///
 /// What is asserted is not merely that it fails. It fails with a **diff naming

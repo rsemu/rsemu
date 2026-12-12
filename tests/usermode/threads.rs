@@ -1,7 +1,7 @@
 //! The level-3 threading guest: an ordinary `std` Rust program with threads.
 //!
 //! `scripts/fetch-testdata.sh usermode-guests` builds this for every
-//! architecture `src/usermode/proof.rs` can run, into the git-ignored corpus
+//! architecture `rsemu-usermode/src/proof.rs` can run, into the git-ignored corpus
 //! directory. Nothing is downloaded and nothing is committed but this source
 //! file — the corpus rule (CLAUDE.md, Testing) applies to a compiler's output
 //! as much as to a downloaded ROM.

@@ -215,7 +215,7 @@ jobs:
       # two features on at once. So code gated on a *pair* of `no_std`
       # features has only ever been compiled with `std` present, and a `std`
       # -only construct in it reaches master exactly the way one did twice
-      # already (`fw-pcbios`, `cpu-arm-a64`). `src/cpu/riscv/engine.rs`
+      # already (`fw-pcbios`, `cpu-arm-a64`). `rsemu-cpu-riscv/src/engine.rs`
       # (`all(cpu-riscv-lift, jit)`) is one of thirty-four such gates.
       #
       # The pairs are derived from the tree by `scripts/feature-matrix.py` --
@@ -870,7 +870,7 @@ jobs:
       # `--test-threads=1` because three of these tests run three threads
       # apiece, and the machine rows put two guest processors on two workers
       # each; a second test competing for the same cores moves every count in
-      # the file — the same reason `tests/memory_model_costs.rs` gives.
+      # the file — the same reason `rsemu-cpu-x86/tests/memory_model_costs.rs` gives.
       #
       # RSEMU_WEAK_MEMORY_REQUIRED turns three printed counts into assertions:
       # the bare-relaxed control must reorder something, the relaxed `fetch_or`
@@ -901,7 +901,7 @@ jobs:
       # `Vec<AtomicU8>` accessed by a byte loop, so a guest spinning on a word
       # another processor is storing can observe a value that was never in
       # memory — through a whole machine, which is the level
-      # `tests/smp_single_copy_atomicity.rs` does not reach.
+      # `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` does not reach.
       #
       # A gate rather than an advisory step, and narrowly: they pass whether or
       # not they find a tear, and fail only when the run did not complete or

@@ -278,8 +278,8 @@ RUN OPTIONS:
                         if the game changed it. A file that does not fit the
                         cartridge is refused before the run, so it is never
                         overwritten. A Game Boy clock is saved after the RAM in
-                        rsemu's own layout (docs/platforms/game-boy.md) and
-                        counts only emulated time
+                        rsemu's own layout (docs/platforms/game-boy.md in
+                        rsemu-dev-gb) and counts only emulated time
     --save-dir <dir>    Keep the default battery save in <dir> instead of
                         beside the cartridge image
     --no-nvram          Neither read nor write a battery save: the cartridge
@@ -761,7 +761,7 @@ fn run(args: &[String]) -> ExitCode {
     // A PC's system firmware, if this build has one and the user named none.
     // `rsemu` ships exactly one piece of firmware and this is where it is
     // offered (`fw::pcbios`); `--bios` still wins, because the slot is the
-    // user's and always will be (`docs/platforms/pc-at.md`).
+    // user's and always will be (`rsemu-dev-pc/docs/platforms/pc-at.md`).
     // Which boards it is offered to is `catalog::has_generated_bios`'s to say,
     // for this front end, the C ABI and the browser alike.
     if !images
@@ -3511,7 +3511,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
 /// * **A machine file describes a machine, not a host.** `engine = "jit"` and
 ///   `engine = "interp"` are two implementations of the *same* processor —
 ///   same `variant`, same `CPUID`, same answers, bit for bit, which is what
-///   `tests/x86_engines.rs` asserts. A vCPU is not: it answers `CPUID` from
+///   `rsemu-cpu-x86/tests/x86_engines.rs` asserts. A vCPU is not: it answers `CPUID` from
 ///   the host's silicon (`accel::kvm::board_cpuid`), it cannot be replayed,
 ///   and its `Machine::state_hash` means nothing. Putting it in the file would
 ///   make the file's promise depend on who opened it.

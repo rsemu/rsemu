@@ -305,7 +305,7 @@ build_initramfs() {
 # same command line, and a reader has to be able to check that by eye.
 
 CMDLINE_ARM64='earlycon=pl011,0x9000000 console=ttyAMA0 rdinit=/bench'
-# `cryptomgr.notests` is on both sides for the reason docs/platforms/pc64.md
+# `cryptomgr.notests` is on both sides for the reason rsemu-dev-pc/docs/platforms/pc64.md
 # gives: the crypto self-tests are minutes of guest time that test the guest.
 CMDLINE_X86='console=ttyS0,115200 earlyprintk=ttyS0,115200 nokaslr cryptomgr.notests rdinit=/bench'
 
@@ -339,7 +339,7 @@ command_for() {
 		;;
 	x86/qemu | x86/qemu-icount)
 		# `microvm` rather than `pc`: no PCI, no ACPI, an i8259, an i8254, an
-		# MC146818 and a 16550 -- which is `machines/pc64.machine`'s device
+		# MC146818 and a 16550 -- which is `rsemu-dev-pc/machines/pc64.machine`'s device
 		# list. `auto-kernel-cmdline=off` matters, or QEMU appends arguments of
 		# its own and the two sides stop having the same command line.
 		CMD=(qemu-system-x86_64

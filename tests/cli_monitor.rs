@@ -1,7 +1,7 @@
 //! The monitor console, through the shipped binary, with the script arriving
 //! on a pipe.
 //!
-//! `src/host/monitor/tests.rs` drives the command engine directly, which is
+//! `rsemu-host/src/monitor/tests.rs` drives the command engine directly, which is
 //! most of the coverage. This file exists for the three things that only the
 //! binary can answer, and each of them has been a defect somewhere in this tree
 //! before:

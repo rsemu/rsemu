@@ -56,7 +56,7 @@ pub enum Variant { Nmos6502, Ricoh2A03 }
 A 6502 has no idle cycles. Every cycle is a read or a write, including the dummy
 reads that page crossings and read-modify-write instructions perform, and the
 dummy write that RMW instructions perform before the real one
-([`../cpu/6502.md`](../cpu/6502.md)). SingleStepTests checks that access by
+([`../cpu/6502.md`](https://github.com/rsemu/rsemu-cpu-mos6502/blob/master/docs/cpu/6502.md)). SingleStepTests checks that access by
 access, so a core that computes a result and then does its memory traffic in a
 batch cannot pass no matter how correct the result is. This is the single
 constraint most likely to force a rewrite if it is discovered late — the cycle
@@ -113,7 +113,7 @@ check its text.
 flag itself still sets, clears and pushes normally. `Nmos6502` is the original
 with working BCD. The corpus is split the same way (`nes6502/` and `6502/`), and
 choosing the wrong one produces a confident, uniform, entirely wrong failure
-across the arithmetic opcodes. `docs/cpu/6502.md` says decimal mode must be a
+across the arithmetic opcodes. `rsemu-cpu-mos6502/docs/cpu/6502.md` says decimal mode must be a
 construction property rather than a `#[cfg]`, which is exactly what makes both
 runnable from one core.
 

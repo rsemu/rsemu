@@ -1,10 +1,10 @@
 # Known failures: cpu-xtensa, the Xtensa LX6/LX7 core in the ESP32 and
-# ESP32-S3 configurations (src/cpu/xtensa).
+# ESP32-S3 configurations (rsemu-cpu-xtensa/src).
 #
 # There is no permissively licensed Xtensa conformance corpus to download, and
 # no Xtensa assembler on the build hosts, so this ledger is keyed by the names
 # of the hand-encoded, self-checking programs in
-# src/cpu/xtensa/conformance.rs. That runner enforces both halves of the rule:
+# rsemu-cpu-xtensa/src/conformance.rs. That runner enforces both halves of the rule:
 # a program that fails and is not listed here fails the run, and a program
 # listed here that passes fails it too, naming the line to delete. Every entry
 # below is a program written to what the *Xtensa ISA Reference Manual* says
@@ -16,7 +16,7 @@
 # double-precision helper instructions (their user registers,
 # F64R_LO/F64R_HI/F64S, exist and read back). The ESP32-S3's PIE vector
 # instructions, once listed here, are all decoded and executed now
-# (src/cpu/xtensa/pie); s3/pie-vectors exercises them and passes.
+# (rsemu-cpu-xtensa/src/pie); s3/pie-vectors exercises them and passes.
 #
 # ---------------------------------------------------------------------------
 # 2026-12-06: the initial landing. 18 programs; 14 pass, the 4 below fail.

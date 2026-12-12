@@ -5,7 +5,7 @@
 //! loop sleeps off whatever each ten-millisecond slice did not use, so a second
 //! of guest time costs a second of yours. That is right for a machine somebody
 //! is typing at and wrong for a capture — the EDK II boot log that
-//! `tests/q35_uefi.rs` reads is 1 400 seconds of guest time, which is 23 minutes
+//! `rsemu-dev-pc/tests/q35_uefi.rs` reads is 1 400 seconds of guest time, which is 23 minutes
 //! of wall clock through a terminal and under two minutes unpaced. `--headless`
 //! was already unpaced and printed no character port at all, so between the two
 //! of them the log was reachable only slowly.

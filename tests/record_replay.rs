@@ -70,7 +70,7 @@ use rsemu::core::sched::ThreadingMode;
 use rsemu::host::chardev::{CharPort, ports};
 use rsemu::machine::{Machine, Timeline, catalog};
 
-/// The port name `machines/apple1.machine` defaults its `console` param to.
+/// The port name `rsemu-dev-apple/machines/apple1.machine` defaults its `console` param to.
 const CONSOLE: &str = "console";
 
 /// How long each run is. Long enough for RSMON to print its banner and echo

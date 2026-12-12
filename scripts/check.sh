@@ -654,7 +654,7 @@ stage_wasm_threads() {
 #
 # Not in the default set and not in --all, because the honest version of it
 # needs a fetched Linux kernel and minutes of wall time. Two defects lived past
-# `tests/a64_engines.rs`'s forty quanta *and* past twenty seconds of that boot
+# `rsemu-cpu-arm/tests/a64_engines.rs`'s forty quanta *and* past twenty seconds of that boot
 # (docs/testing/long-run.md); the shortest thing that would have caught either
 # is this, and nothing was running it. `.github/workflows/long-run.yml` runs
 # this stage nightly, which is the answer to "an opt-in nobody opts into".
@@ -737,7 +737,7 @@ stage_long() {
 # supervisor-mode payload — and because this is the leg that was missing when
 # two defects were found latent on this core by construction rather than by a
 # guest. Both are `cpu::riscv::engine`'s and both are fixed; what this leg is
-# for is the third one nobody has thought of. `docs/platforms/riscv-virt.md` has
+# for is the third one nobody has thought of. `rsemu-dev-platform/docs/platforms/riscv-virt.md` has
 # them and what each of them showed as.
 #
 # `RSEMU_LONGRUN_MS` drives it, deliberately and unlike the x86 leg: this board
@@ -777,7 +777,7 @@ stage_long_riscv() {
 # Its own leg because it answers the same question as the rest of this stage --
 # does a translated engine still agree with the oracle -- but needs no fixture
 # and no board, so it runs wherever there is an rsemu-cpu-m68k checkout. The
-# sweep is that crate's `tests/m68k_lift_differential.rs`, which runs at a
+# sweep is that crate's `rsemu-cpu-m68k/tests/m68k_lift_differential.rs`, which runs at a
 # cheap default on every commit there; `RSEMU_CPU_M68K_DIR` says where the
 # checkout is (default: beside this one).
 #
@@ -860,7 +860,7 @@ stage_long_x86() {
   fi
   # An absent initramfs is not fatal: with no root the kernel panics, which is
   # still a complete boot and still hundreds of guest seconds of varied x86-64
-  # to compare. `machines/pc64.machine` says why an initramfs is the only root
+  # to compare. `rsemu-dev-pc/machines/pc64.machine` says why an initramfs is the only root
   # this board can be given at all.
   [ -s "$initrd" ] || initrd=""
   run "long x86 kernel boot (${ms}ms of guest time)" \

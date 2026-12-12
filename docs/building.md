@@ -50,7 +50,7 @@ cargo rustc --lib --release --features ffi --crate-type cdylib
 ```
 
 The header is [`include/rsemu.h`](../include/rsemu.h). It is **generated** from
-`src/ffi/abi.rs` and compared against it by `cargo test --features ffi`, so it
+`rsemu-ffi/src/abi.rs` and compared against it by `cargo test --features ffi`, so it
 cannot drift; regenerate it with `RSEMU_UPDATE_HEADER=1`. There is no cbindgen
 — the dependency policy has no room for one.
 
@@ -77,7 +77,7 @@ dropped.
 
 `purecrypto` is the newest of them, and it arrived for a reason the dependency
 policy did not predict. It is named there for **disk and snapshot encryption**,
-and for that it is still a seam and not a dependency: `src/core/state.rs`
+and for that it is still a seam and not a dependency: `rsemu-core/src/state.rs`
 carries the integrity and encryption fields in the container header and says, at
 the point where the encrypted path would be, that this build does not implement
 it. What actually links the crate is `dev-atecc` — a **Microchip ATECC508A/608**
@@ -94,4 +94,4 @@ listed here for a monitor TUI that has not been built and is not planned: the
 commands such a UI would carry already answer over GDB's `monitor`, and noroi's
 `std` layer is Linux-only by construction, so it could not be in the
 `--all-features` build our macOS and Windows jobs test. The reasoning is in
-[`docs/system/debug-protocols.md`](system/debug-protocols.md).
+[`rsemu-core/docs/system/debug-protocols.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/system/debug-protocols.md).

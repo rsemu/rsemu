@@ -532,7 +532,7 @@ export class Rsemu {
    * Replace battery RAM `index` with `bytes`, which must be exactly its size.
    *
    * Sound after a boot and before the first frame, or as a deliberate swap of
-   * the save followed by a reset — see `src/core/nvram.rs`.
+   * the save followed by a reset — see `rsemu-core/src/nvram.rs`.
    * @param {number} index
    * @param {Uint8Array} bytes
    */

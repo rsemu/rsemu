@@ -79,7 +79,7 @@ the measured results are in [`docs/status.md`](docs/status.md).
 - **One crate, one feature per component.** A NES build links a 6502 and
   nothing else.
 
-The reasoning behind each is in [`docs/design.md`](docs/design.md).
+The reasoning behind each is in [`rsemu-core`: `rsemu-core/docs/design.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/design.md).
 
 ## Build
 
@@ -103,10 +103,10 @@ MSRV is 1.95. WebAssembly, the C ABI, fuzzing and the dependency list are in
 | --- | --- |
 | [`docs/status.md`](docs/status.md) | conformance results per CPU core, and the machine list |
 | [`docs/boards.md`](docs/boards.md) | the boards that boot third-party software, and where each one stops |
-| [`docs/execution.md`](docs/execution.md) | interpreter, translation IR and JIT backends, hardware acceleration |
-| [`docs/design.md`](docs/design.md) | the design principles, in full |
+| [`rsemu-core`: `rsemu-core/docs/execution.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/execution.md) | interpreter, translation IR and JIT backends, hardware acceleration |
+| [`rsemu-core`: `rsemu-core/docs/design.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/design.md) | the design principles, in full |
 | [`docs/building.md`](docs/building.md) | gates, fuzzing, WebAssembly, the C ABI, dependencies |
-| [`docs/README.md`](docs/README.md) | the index of primary sources, and a page per CPU, device and board |
+| [`docs/README.md`](docs/README.md) | the index of primary sources, and of where each CPU, device and board page lives: in the crate that implements it |
 | [`ROADMAP.md`](ROADMAP.md) | the architecture, the machine description language, the phase plan |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | read before your first patch |
 
@@ -134,7 +134,7 @@ coreboot and QEMU's firmware are not.
 and conformance corpora are fetched by `scripts/fetch-testdata.sh` into an
 ignored directory and gated behind an environment variable — running a GPL
 binary as an emulated guest is ordinary use, while redistributing one from this
-repository would not be. The one firmware here is `src/fw/pcbios`, which is
+repository would not be. The one firmware here is `rsemu-fw-pcbios/src/pcbios`, which is
 ours.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before your first patch, and

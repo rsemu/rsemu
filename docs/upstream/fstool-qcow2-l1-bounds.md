@@ -41,7 +41,7 @@ rather than by any unusual API call.
 
 ## Reproducing it
 
-The bytes are `fuzz/corpus/blk_image/qcow2-l1-size-zero` in the `rsemu-dev-storage`
+The bytes are `rsemu-dev-storage/fuzz/corpus/blk_image/qcow2-l1-size-zero` in the `rsemu-dev-storage`
 repository —
 the libFuzzer artifact as found, kept verbatim. Its first nineteen bytes are the
 fuzz target's own prologue (flags, then the opcode stream, which contains a

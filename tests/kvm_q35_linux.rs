@@ -1,7 +1,7 @@
 //! **A stock Linux kernel booting to a shell on host silicon, and reading its
 //! own disk.**
 //!
-//! [`tests/q35_linux.rs`](q35_linux.rs) is this board interpreted: a Gentoo
+//! [`rsemu-dev-pc/tests/q35_linux.rs`](q35_linux.rs) is this board interpreted: a Gentoo
 //! 6.6.67 `bzImage` reaches userspace and reads off its NVMe namespace in
 //! **2,826 seconds of guest time and about sixteen minutes of wall clock**.
 //! This is the same board, the same machine file, the same kernel, the same
@@ -81,7 +81,7 @@
 //! Two changes, one level below `accel/` and one inside it, removed both:
 //!
 //! * [`ThreadingMode::Accel`](rsemu::core::sched::ThreadingMode::Accel) is
-//!   implemented in `src/core/sched.rs`. A round's elapsed virtual time is
+//!   implemented in `rsemu-core/src/sched.rs`. A round's elapsed virtual time is
 //!   read off the injected [`HostClock`](rsemu::core::sched::HostClock)
 //!   instead of being taken from what the runnables claimed, which is §4.2's
 //!   *"virtual time is slaved to the host clock"*. That is what makes the
@@ -112,7 +112,7 @@
 //!
 //! # Do the two engines agree?
 //!
-//! `tests/riscv_virt_engines.rs` runs one guest under all three engines and
+//! `rsemu-dev-platform/tests/riscv_virt_engines.rs` runs one guest under all three engines and
 //! asserts an identical `Machine::state_hash` at every checkpoint — the whole
 //! machine, not a console — and that is the standard. (It does *not* diff
 //! console output; an earlier version of this comment said it diffed 265 lines
@@ -149,7 +149,7 @@
 //!   the 636 lines of stack that go with them, which is *its* artefact: the
 //!   guest's own watchdog notices that its interpreter is slow.
 //!
-//! To reproduce, run this test and `tests/q35_linux.rs` with
+//! To reproduce, run this test and `rsemu-dev-pc/tests/q35_linux.rs` with
 //! `RSEMU_KERNEL_MS=3000000` on the interpreted one — no
 //! `RSEMU_KERNEL_CMDLINE` on either, which is the point — and diff the `  | `
 //! lines with the printk timestamp stripped.
@@ -204,7 +204,7 @@ const DEFAULT_MS: u64 = 200_000;
 
 /// The command line an accelerated run gets.
 ///
-/// **`machines/q35-linux.machine`'s own default, word for word**, repeated
+/// **`rsemu-dev-pc/machines/q35-linux.machine`'s own default, word for word**, repeated
 /// here only because a machine-file parameter can only be replaced whole. It
 /// used to carry a fourth word, `no_timer_check`, and this file's module
 /// documentation is about why it does not any more.

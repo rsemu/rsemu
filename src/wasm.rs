@@ -2049,7 +2049,7 @@ pub extern "C" fn rsemu_jit_note(ctx: u32, kind: u32, arg: i64) -> i32 {
 // Two questions need one guest, and neither can be answered from inside the
 // crate:
 //
-//   1. **Determinism.** `tests/riscv_virt_engines.rs` asserts one state hash
+//   1. **Determinism.** `rsemu-dev-platform/tests/riscv_virt_engines.rs` asserts one state hash
 //      across `interp`, `jit`, `jit-host` and `jit-wasm` — but only ever with
 //      `jit::wasm::exec` behind the last one, because a native test has no
 //      embedder. A browser run is a *fourth* execution of the same blocks and
@@ -2750,7 +2750,7 @@ mod tests {
 
     /// A 1.44 MB diskette whose boot sector prints one `B` and stops.
     ///
-    /// Hand-encoded rather than assembled, because `src/fw/asm16` is the
+    /// Hand-encoded rather than assembled, because `rsemu-fw-pcbios/src/asm16` is the
     /// *firmware's* assembler and this is the guest — a fixture built with the
     /// code under test would agree with itself. Nine bytes of real mode: an
     /// `INT 10h` teletype call, a halt, and a jump to itself. `B` because the

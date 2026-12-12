@@ -1,11 +1,11 @@
 # Known gaps: cpu-arm-v8m, Armv8-M Mainline (Cortex-M33) in the ARMv7E-M core
-# (src/cpu/arm/v7m/v8m.rs, and the feature-gated arms in isa.rs and exec.rs).
+# (rsemu-cpu-arm/src/v7m/v8m.rs, and the feature-gated arms in isa.rs and exec.rs).
 #
 # Like cpu-arm-v7m-fp.txt beside it, this ledger is not keyed by the name of a
 # test in a downloaded suite: there is no permissively licensed Armv8-M
 # conformance corpus to download. What measures the feature instead is
 #
-#   * src/cpu/arm/v7m/v8mtests.rs -- one test per mechanism: every new
+#   * rsemu-cpu-arm/src/v7m/v8mtests.rs -- one test per mechanism: every new
 #     encoding against `arm-none-eabi-objdump`'s listing of it, each of them
 #     UNDEFINED on a Cortex-M4, STKOF on an instruction and on exception
 #     entry, the EXC_RETURN values, PMSAv8 permissions and overlap, TT, and

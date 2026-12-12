@@ -79,7 +79,7 @@ const PORT_A_VALUE: u8 = 0x02;
 /// The firmware: a reset vector, a far jump, and eight real-mode
 /// instructions.
 ///
-/// Hand-assembled, like `tests/pc_apic.rs`'s, because the point is to run
+/// Hand-assembled, like `rsemu-dev-pc/tests/pc_apic.rs`'s, because the point is to run
 /// *real* x86 bytes out of the board's own socket rather than to trust a
 /// helper.
 fn firmware() -> Vec<u8> {

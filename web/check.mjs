@@ -252,7 +252,7 @@ if (!sitePath) {
 // 1c. The WebAssembly JIT, under this engine
 // ---------------------------------------------------------------------------
 //
-// `src/jit/wasm/` lowers an IR block to a complete `WebAssembly.Module`.
+// `rsemu-jit/src/wasm/` lowers an IR block to a complete `WebAssembly.Module`.
 // Everywhere else in the tree the only thing that runs one is
 // `jit::wasm::exec`, a wasm interpreter written from the core specification —
 // so every other test in this project proves the modules are *correct* and
@@ -1026,7 +1026,7 @@ if (pcat && pcbios) {
 // And the one that is the whole point: Woz's monitor of 1976, answering in the
 // browser build. The bytes it prints are the ones the Apple-1 Operation
 // Manual's own listing holds at $FF00 — nobody at rsemu chose them — and
-// `src/dev/wdc/tests.rs` asserts the same transcript one layer down.
+// `rsemu-dev-apple/src/wdc/tests.rs` asserts the same transcript one layer down.
 const beneater = machines.find((m) => m.name === "beneater-6502");
 const wozmon = beneater?.builtins.find((b) => b.name === "wozmon");
 if (beneater && wozmon) {

@@ -5,13 +5,13 @@
 //!
 //! `CLAUDE.md`, *CPU cores*: "the interpreter is the oracle". `ROADMAP.md` §0
 //! asks for a bit-identical state hash across the interpreter and the JIT for
-//! the same guest. `tests/a64_engines.rs`, `tests/riscv_virt_engines.rs` and
-//! `tests/x86_engines.rs` all assert that — over forty quanta of a
+//! the same guest. `rsemu-cpu-arm/tests/a64_engines.rs`, `rsemu-dev-platform/tests/riscv_virt_engines.rs` and
+//! `rsemu-cpu-x86/tests/x86_engines.rs` all assert that — over forty quanta of a
 //! six-instruction loop, which is what a test that runs on every commit can
 //! afford.
 //!
 //! Two real defects in the A64 translating engine were found in September 2026
-//! (`docs/platforms/arm64-virt.md`, "Twenty seconds was not far enough"). One
+//! (`rsemu-dev-platform/docs/platforms/arm64-virt.md`, "Twenty seconds was not far enough"). One
 //! first appeared at **15.04 s** of guest time and the other at **23.46 s**;
 //! both moved *where a quantum ends* rather than what an instruction computes,
 //! so `State::debt` was the column that parted. Neither is reachable in forty

@@ -26,7 +26,7 @@
 //! * **Both processors execute**, on one oscillator, in the same round — each
 //!   keeps a private counter and both of them move.
 //! * **`AMOADD` loses nothing** across two real harts on a real board. That is
-//!   `tests/riscv_amo_atomicity.rs`'s claim, moved from two hand-spawned host
+//!   `rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs`'s claim, moved from two hand-spawned host
 //!   threads onto the machine a user actually runs; it is a strictly stronger
 //!   statement, because everything between the guest instruction and the RAM
 //!   is now in the picture.
@@ -42,7 +42,7 @@
 //!
 //! Not a memory-model gate. A lost `AMOADD` update is a value no interleaving
 //! could have produced, so any host that runs the two harts at once shows it
-//! (`tests/riscv_amo_atomicity.rs` argues that at length). A missing *barrier*
+//! (`rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs` argues that at length). A missing *barrier*
 //! is not like that: an x86-64 host hides the reordering before and after the
 //! fix, so nothing here can gate ordering, and `tests/memory_model_litmus.rs`
 //! remains where that is measured.
@@ -84,7 +84,7 @@ const SHARED: u64 = RAM;
 /// word the architecture promises nothing about.
 ///
 /// This is the witness, and it is here for the reason
-/// `tests/riscv_amo_atomicity.rs` gives: an equality that holds because the
+/// `rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs` gives: an equality that holds because the
 /// two harts never collided proves nothing at all. A run in which this reaches
 /// its full `2N` is a run whose atomic result is not evidence, and the tests
 /// below say so out loud rather than passing quietly.
@@ -103,7 +103,7 @@ const N: i32 = 20_000;
 //
 // Encodings from *The RISC-V Instruction Set Manual, Volume I: Unprivileged
 // ISA* (RV32I/RV64I base and the "A" standard extension) and volume II for
-// `mhartid`. The helpers mirror `tests/riscv_amo_atomicity.rs`'s, deliberately:
+// `mhartid`. The helpers mirror `rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs`'s, deliberately:
 // the two files assert the same architectural promise at two different levels,
 // and the programs should be legibly the same program.
 
@@ -357,7 +357,7 @@ fn both_harts_on_one_crystal_execute() {
     );
 }
 
-/// The claim `tests/riscv_amo_atomicity.rs` makes about two hand-spawned host
+/// The claim `rsemu-cpu-riscv/tests/riscv_amo_atomicity.rs` makes about two hand-spawned host
 /// threads, made here about a whole machine.
 ///
 /// A lost update is a value no interleaving of the two programs could have

@@ -40,7 +40,7 @@ The `rsemu` umbrella on crates.io is still the 0.0.x line, and 0.0.33 was the la
 
 - [Board status](https://github.com/rsemu/rsemu/blob/master/docs/boards.md): every board that boots third-party software, the media it needs, and where it stops
 - [Conformance results](https://github.com/rsemu/rsemu/blob/master/docs/status.md): measured results per CPU core, and the machine list
-- [Machine files](https://github.com/rsemu/rsemu/tree/master/machines): the shipped `.machine` descriptions; copy one and edit it, and pass the path to `rsemu run`
+- Machine files: the shipped `.machine` descriptions live in the `machines/` directory of the crate that registers each board; copy one and edit it, and pass the path to `rsemu run` (`rsemu machines` lists every one your build carries): [dev-amiga](https://github.com/rsemu/rsemu-dev-amiga/tree/master/machines), [dev-apple](https://github.com/rsemu/rsemu-dev-apple/tree/master/machines), [dev-bcm2835](https://github.com/rsemu/rsemu-dev-bcm2835/tree/master/machines), [dev-display](https://github.com/rsemu/rsemu-dev-display/tree/master/machines), [dev-esp32](https://github.com/rsemu/rsemu-dev-esp32/tree/master/machines), [dev-gb](https://github.com/rsemu/rsemu-dev-gb/tree/master/machines), [dev-k210](https://github.com/rsemu/rsemu-dev-k210/tree/master/machines), [dev-mac](https://github.com/rsemu/rsemu-dev-mac/tree/master/machines), [dev-nes](https://github.com/rsemu/rsemu-dev-nes/tree/master/machines), [dev-nrf52](https://github.com/rsemu/rsemu-dev-nrf52/tree/master/machines), [dev-pc](https://github.com/rsemu/rsemu-dev-pc/tree/master/machines), [dev-platform](https://github.com/rsemu/rsemu-dev-platform/tree/master/machines), [dev-rcar](https://github.com/rsemu/rsemu-dev-rcar/tree/master/machines), [dev-rp2](https://github.com/rsemu/rsemu-dev-rp2/tree/master/machines), [dev-samd51](https://github.com/rsemu/rsemu-dev-samd51/tree/master/machines), [dev-secure](https://github.com/rsemu/rsemu-dev-secure/tree/master/machines), [dev-sms](https://github.com/rsemu/rsemu-dev-sms/tree/master/machines), [dev-snes](https://github.com/rsemu/rsemu-dev-snes/tree/master/machines), [dev-stm32](https://github.com/rsemu/rsemu-dev-stm32/tree/master/machines), [dev-usb](https://github.com/rsemu/rsemu-dev-usb/tree/master/machines), [cpu-m68k](https://github.com/rsemu/rsemu-cpu-m68k/tree/master/machines), [cpu-mips](https://github.com/rsemu/rsemu-cpu-mips/tree/master/machines), [cpu-z80](https://github.com/rsemu/rsemu-cpu-z80/tree/master/machines)
 - [CLI source](https://github.com/rsemu/rsemu/blob/master/src/bin/rsemu.rs): the `USAGE` text at the top is the authoritative flag list (`rsemu --help` prints it)
 
 ## Embedding
@@ -50,19 +50,19 @@ The `rsemu` umbrella on crates.io is still the 0.0.x line, and 0.0.33 was the la
 - [Machine description language](https://github.com/rsemu/rsemu/blob/master/ROADMAP.md#5-the-machine-description-language): `machine`, `param`, `osc`, `space`, `object`, `map`, `wire`, `include`, `extends`, `template`, loops
 - [rsemu-ffi on docs.rs](https://docs.rs/rsemu-ffi): the C ABI (`rsemu_config_new`, `rsemu_machine_new`, `rsemu_machine_run_ns`, ...), and its header [include/rsemu.h](https://github.com/rsemu/rsemu/blob/master/include/rsemu.h)
 - [rsemu-host on docs.rs](https://docs.rs/rsemu-host): the gdb stub, monitor, VNC server, `minifb` window and PNG writer, all driven through the catalog's hooks
-- [Execution engines](https://github.com/rsemu/rsemu/blob/master/docs/execution.md): the interpreter, translation IR, JIT backends and KVM
+- [Execution engines](https://github.com/rsemu/rsemu-core/blob/master/docs/execution.md): the interpreter, translation IR, JIT backends and KVM
 
 ## User-mode (level 3)
 
 - [rsemu-usermode on docs.rs](https://docs.rs/rsemu-usermode): `UserMemory`, `ThreadSet`, `GuestClock`, `Journal`; the crate docs list the per-core register conventions
 - [ExitingCore](https://docs.rs/rsemu-core/latest/rsemu_core/exec/trait.ExitingCore.html): `run_to_exit(budget) -> Run`, `ExitMask::USER`, and `ExitReason::{SYSCALL, FAULT, BREAKPOINT, HALT}`. It is implemented by the RISC-V `Hart`, ARM `a64::Cpu`, `aprofile::Arm` and `v7m::ArmV7m`, `X86`, `M68k`, the MIPS, SH-4A and Xtensa `Cpu`, and the KVM `Vcpu`. It is not implemented by the 6502, 65C816, Z80, SM83 or SPC700
-- [User-mode ABI notes](https://github.com/rsemu/rsemu/blob/master/docs/system/usermode-abi.md): what the consumer owns, and the real binaries proven on RISC-V, AArch64 and x86-64
+- [User-mode ABI notes](https://github.com/rsemu/rsemu-core/blob/master/docs/system/usermode-abi.md): what the consumer owns, and the real binaries proven on RISC-V, AArch64 and x86-64
 
 ## Writing devices and contributing
 
 - [CLAUDE.md](https://github.com/rsemu/rsemu/blob/master/CLAUDE.md): the design rules (provenance, crate shape, dependencies, `no_std`, `unsafe`, concurrency, determinism, devices, commit messages). Read it before writing any code
 - [CONTRIBUTING.md](https://github.com/rsemu/rsemu/blob/master/CONTRIBUTING.md): before your first patch
-- [Design principles](https://github.com/rsemu/rsemu/blob/master/docs/design.md): the reasoning behind determinism, the clock forest and the `no_std` core
+- [Design principles](https://github.com/rsemu/rsemu-core/blob/master/docs/design.md): the reasoning behind determinism, the clock forest and the `no_std` core
 - [Documentation index](https://github.com/rsemu/rsemu/blob/master/docs/README.md): the primary sources (datasheets, manuals), and a page per CPU, device and board
 - [rsemu-dev](https://github.com/rsemu/rsemu-dev): `clone-all.sh` checks out every crate side by side and patches them together. Family code is changed in its own crate's repository, not in `rsemu`
 

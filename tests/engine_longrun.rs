@@ -1,14 +1,14 @@
 //! The long run: the interpreter and a translated engine, side by side, for as
 //! much guest time as the caller will pay for.
 //!
-//! `tests/a64_engines.rs`, `tests/riscv_virt_engines.rs` and
-//! `tests/x86_engines.rs` each run forty quanta of a six-instruction loop and
+//! `rsemu-cpu-arm/tests/a64_engines.rs`, `rsemu-dev-platform/tests/riscv_virt_engines.rs` and
+//! `rsemu-cpu-x86/tests/x86_engines.rs` each run forty quanta of a six-instruction loop and
 //! compare state hashes at ten checkpoints. That is the right shape for a test
 //! on every commit and it is not a gate: two defects in the A64 translating
 //! engine survived it, and survived a *twenty-second* Linux boot as well. One
 //! first parted from the interpreter at **15.04 s** of guest time and the other
 //! at **23.46 s**, where it desynchronised the guest permanently
-//! (`docs/platforms/arm64-virt.md`). Both were found by hand.
+//! (`rsemu-dev-platform/docs/platforms/arm64-virt.md`). Both were found by hand.
 //!
 //! [`longrun`] is the automation, and this file is what it is pointed at.
 //!
@@ -81,11 +81,11 @@
 //! `master` it was written against, over twenty guest seconds, and that is the
 //! honest result: what it *does* catch is in `docs/testing/long-run.md`'s
 //! calibration table, and one of the four defects re-introduced there is
-//! invisible to `tests/x86_engines.rs`.
+//! invisible to `rsemu-cpu-x86/tests/x86_engines.rs`.
 //!
 //! There is an x86 leg of the kernel gate now, and it is the last module in
 //! this file: `pc64` with a stock `bzImage` in its slot, both engines, quantum
-//! by quantum. `docs/platforms/pc64.md` had already recorded nine hundred
+//! by quantum. `rsemu-dev-pc/docs/platforms/pc64.md` had already recorded nine hundred
 //! guest seconds of that board booting on either engine — what was missing was
 //! anybody comparing the two anywhere but at the end. Measured on the Debian
 //! installer kernel `scripts/fetch-testdata.sh x86-linux` fetches: 900 guest
@@ -124,7 +124,7 @@ mod a64 {
     ///
     /// Deliberately not `arm64-virt`: this one has no console, no interrupt
     /// controller and no virtio, so the core's generic timer drives the core's
-    /// own `IRQ` directly (as `machines/a64-mini.machine` explains) and 8 MiB
+    /// own `IRQ` directly (as `rsemu-dev-platform/machines/a64-mini.machine` explains) and 8 MiB
     /// of RAM keeps [`Machine::state_hash`] cheap enough to take often.
     ///
     /// The clock numbers are `arm64-virt`'s, because the guest's timer period
@@ -453,7 +453,7 @@ mod a64_tests {
     /// wrong answer because the edge is computed in the frontend's host, above
     /// both code generators.
     ///
-    /// `docs/testing/long-run.md` and `docs/platforms/arm64-virt.md` have the
+    /// `docs/testing/long-run.md` and `rsemu-dev-platform/docs/platforms/arm64-virt.md` have the
     /// long form.
     #[test]
     fn a_tlbi_in_the_loop_agrees_across_the_engines() {
@@ -673,7 +673,7 @@ mod riscv {
 
     /// The CLINT's `mtime`, and the hart's comparator beside it.
     ///
-    /// `machines/riscv-virt.machine` maps the chip at 0x02000000, and the
+    /// `rsemu-dev-platform/machines/riscv-virt.machine` maps the chip at 0x02000000, and the
     /// offsets are the SiFive CLINT layout every `virt`-shaped board uses:
     /// `msip` at 0, `mtimecmp` at 0x4000, `mtime` at 0xbff8.
     const CLINT_MTIME: u64 = 0x0200_bff8;
@@ -1345,7 +1345,7 @@ mod riscv {
     /// half's own gate and does not need a board.
     ///
     /// **Cause 2 — the CLINT is on another crystal. Fixed.**
-    /// `machines/riscv-virt.machine` hangs `mtime` off `osc rtc`, a separate
+    /// `rsemu-dev-platform/machines/riscv-virt.machine` hangs `mtime` off `osc rtc`, a separate
     /// oscillator tree from `osc core`, and `arm_live_cursors` used to arm a
     /// live view only across slots that share a root — so the CLINT's slot was
     /// skipped whatever the hart published. Instrumented on this very test at
@@ -1915,7 +1915,7 @@ mod x86 {
     /// a `bzImage` — and all four start in **real mode**, which
     /// `cpu::x86::lift::World::of` refuses by construction. A board that spent
     /// its first hundred thousand instructions there would compare two
-    /// interpreters and pass, which is the argument `tests/x86_engines.rs`
+    /// interpreters and pass, which is the argument `rsemu-cpu-x86/tests/x86_engines.rs`
     /// already makes for building its own machine.
     ///
     /// This is that machine plus the one thing it deliberately has not got: an
@@ -1970,7 +1970,7 @@ machine "x86-longrun" {
     /// The global descriptor table. Three entries: null, a 64-bit code segment
     /// at `0x08` and a data segment at `0x10`.
     ///
-    /// It has to be real, unlike `tests/x86_engines.rs`'s, because an interrupt
+    /// It has to be real, unlike `rsemu-cpu-x86/tests/x86_engines.rs`'s, because an interrupt
     /// in long mode **loads `CS` from the gate's selector** — the one thing on
     /// this board that reads a descriptor out of memory.
     const GDT: u64 = 0x0800;
@@ -2004,7 +2004,7 @@ machine "x86-longrun" {
     ///
     /// Deliberately not a large page like the rest: `INVLPG` has to be able to
     /// throw away the code page's translation on its own, and a walk that
-    /// re-establishes it must be a real four-level one. `tests/x86_engines.rs`
+    /// re-establishes it must be a real four-level one. `rsemu-cpu-x86/tests/x86_engines.rs`
     /// maps everything with two 2 MiB pages because nothing there invalidates.
     const PT0: u64 = 0x30_3000;
 
@@ -2401,7 +2401,7 @@ machine "x86-longrun" {
     ///
     /// `build` realizes and resets, and a cold reset zeroes RAM, so everything
     /// written into memory happens afterwards — the order
-    /// `tests/x86_engines.rs` documents and for the same reason.
+    /// `rsemu-cpu-x86/tests/x86_engines.rs` documents and for the same reason.
     pub(crate) fn board(engine: &str, tag: &str, stress: Stress) -> (Machine, Arc<X86>) {
         let cpus: Arc<Captured<X86>> = Arc::new(Captured::new());
         let kept = Arc::clone(&cpus);
@@ -2728,7 +2728,7 @@ mod pc64 {
     /// board — it has no system-control device — so there is nothing else to
     /// keep apart.
     ///
-    /// `nokaslr` is not optional and `machines/pc64.machine` says why at
+    /// `nokaslr` is not optional and `rsemu-dev-pc/machines/pc64.machine` says why at
     /// length: this board has no firmware, so nothing has ever loaded a count
     /// into the 8254, and a kernel that draws randomisation entropy from the
     /// read-back command's null-count bit spins in the decompressor forever.

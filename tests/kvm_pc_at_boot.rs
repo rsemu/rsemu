@@ -2,7 +2,7 @@
 //!
 //! `ROADMAP.md` phase 7's gate opens *"the phase-6 machines boot under KVM"*,
 //! and phase 6a's machine is `pc-at` on [`rsemu::fw::pcbios`] — assembled here,
-//! nothing downloaded and nothing vendored. `tests/pc_at_boot.rs` is that boot
+//! nothing downloaded and nothing vendored. `rsemu-dev-pc/tests/pc_at_boot.rs` is that boot
 //! under the interpreter, step by step. This is the same board with the same
 //! firmware and the same diskette, with [`AccelCpus`] replacing what is
 //! underneath its processor, and it asserts the two engines reach the **same
@@ -10,7 +10,7 @@
 //!
 //! 1. the processor fetches `0xfffffff0` on the host's own silicon and runs
 //!    POST — which means every port write, every MMIO access and every ROM
-//!    fetch it makes is routed back into `machines/pc-at.machine`'s own device
+//!    fetch it makes is routed back into `rsemu-dev-pc/machines/pc-at.machine`'s own device
 //!    models;
 //! 2. POST fills the BIOS Data Area from the CMOS and the hardware, and the
 //!    equipment word, the base-memory size and the video mode come out

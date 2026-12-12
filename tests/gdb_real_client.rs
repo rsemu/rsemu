@@ -176,7 +176,7 @@ impl Server {
     /// The board is built on the session thread rather than handed in, because
     /// a `Machine` is not `Send` and because the debugger and the machine
     /// share a thread on purpose — that sharing is what makes "attaching stops
-    /// the world" true without a barrier (`src/host/gdb/mod.rs`).
+    /// the world" true without a barrier (`rsemu-host/src/gdb/mod.rs`).
     fn start<F: FnOnce() -> Machine + Send + 'static>(build: F) -> Server {
         let server = GdbServer::bind(":0").expect("bind an ephemeral port");
         let addr = server.local_addr().expect("local_addr");
@@ -916,7 +916,7 @@ fn a_real_gdb_sees_a_sixty_four_bit_register_file() {
 /// The AArch64 board: a clock, a megabyte of RAM and a core, and nothing else.
 ///
 /// Built from a string rather than taken from `machines/`, for the reason
-/// `tests/a64_engines.rs` gives: `arm64-virt` wants a kernel image and
+/// `rsemu-cpu-arm/tests/a64_engines.rs` gives: `arm64-virt` wants a kernel image and
 /// `a64-mini` wants a firmware, and a debugger test should not be a boot test.
 /// The reset vector is zero, which is also where the program is, so `$pc` is
 /// `0` the instant GDB attaches.

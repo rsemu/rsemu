@@ -136,13 +136,13 @@ readonly BUSYBOX_DEB_SHA="1a41dc2cb6c45f2d9a3dd1dcd027d888400c8f51e958a9b9b9fd29
 readonly BUSYBOX_DEB_SNAPSHOT="06ae0fe7afc78c92404777da475eda8b492da647"
 readonly BUSYBOX_MEMBER="./usr/bin/busybox"
 
-# The arm64 half of the same two fixtures, for machines/arm64-virt.machine.
+# The arm64 half of the same two fixtures, for rsemu-dev-platform/machines/arm64-virt.machine.
 # Debian's installer kernel is a flat AArch64 `Image` -- not a vmlinuz and not
 # an EFI zboot image -- which is exactly what `arm.loader` wants; the busybox
 # is the same package built for arm64. Both are GPL-2.0: FETCH-ONLY.
 readonly ARM64_LINUX_IMAGE_URL="https://deb.debian.org/debian/dists/trixie/main/installer-arm64/current/images/netboot/debian-installer/arm64/linux"
 
-# And the x86-64 half, for machines/pc64.machine and the x86 leg of the engine
+# And the x86-64 half, for rsemu-dev-pc/machines/pc64.machine and the x86 leg of the engine
 # long run. Debian's installer kernel is an ordinary `bzImage` -- a setup header
 # with `HdrS` at offset 0x202 -- which is exactly what `dev::linuxboot` wants,
 # and it boots on `pc64` to `Run /init as init process` with the busybox
@@ -230,7 +230,7 @@ readonly BUSYBOX_X86_SHA="6e123e7f3202a8c1e9b1f94d8941580a25135382b99e8d3e34fb85
 # `x86DSK01`..`x86DSK05` carry the 114 archive volumes the installer unpacks
 # onto a hard disk. rsemu-dev-pc's `tests/pc_at_boot.rs` boots the first on
 # rsemu's own BIOS, which is the ROADMAP.md phase 6a gate, and its
-# `tests/pc_at_freedos.rs` drives
+# `rsemu-dev-pc/tests/pc_at_freedos.rs` drives
 # the installer through all six onto an IDE drive and boots what it wrote.
 #
 # The whole archive is 21 MiB and only the 1.44 MB set is kept: the 720 KiB
@@ -1003,7 +1003,7 @@ fetch_wozmon() {
 		note "      RSEMU_APPLE1_ROM=${target} cargo test --all-features woz"
 		note "      rsemu run apple1 --rom ${target}"
 		note ""
-		note "  docs/platforms/apple1.md has the long form."
+		note "  rsemu-dev-apple's docs/platforms/apple1.md has the long form."
 		return 0
 	fi
 
@@ -1093,8 +1093,8 @@ ${OPENSBI_DEB}
 https://github.com/riscv-software-src/opensbi
 
 Licence: BSD-2-Clause. Permissive, so it may be read as well as run — which is
-unusual among the things in this directory and is why docs/platforms/riscv-virt.md
-names it as the firmware for this board.
+unusual among the things in this directory and is why rsemu-dev-platform's
+docs/platforms/riscv-virt.md names it as the firmware for this board.
 
 fw_jump.bin runs at 0x80000000 and hands control to 0x80200000 in S-mode. To
 boot a kernel as well, concatenate: fw_jump.bin padded to 2 MiB, then a RISC-V
@@ -1165,7 +1165,7 @@ Copied from the local qemu firmware package rather than downloaded; nothing
 here is committed.
 
 Consumed by RSEMU_RISCV_FLASH0 and RSEMU_RISCV_FLASH1 in rsemu-dev-platform's src/riscv/tests.rs.
-docs/platforms/riscv-virt.md has the whole command line and says where it gets
+Its docs/platforms/riscv-virt.md has the whole command line and says where it gets
 to." >"${1}/PROVENANCE-edk2.txt"
 }
 
@@ -1236,7 +1236,7 @@ committed.
 
 Consumed by RSEMU_OVMF_CODE and RSEMU_OVMF_VARS in rsemu-dev-pc's
 tests/q35_uefi.rs.
-docs/platforms/q35-uefi.md has the whole command line and says where it gets
+Its docs/platforms/q35-uefi.md has the whole command line and says where it gets
 to." >"${1}/PROVENANCE-ovmf.txt"
 }
 
@@ -1259,7 +1259,7 @@ ovmf_hint() {
 # every distribution checked that is a **RELEASE** build: `DEBUG()` is compiled
 # out of it, so it never touches `PcdDebugIoPort` and the board's `pc.debugcon`
 # has nothing to take. That is the image speaking rather than the board, and
-# `tests/q35_uefi.rs` reports it and passes — but it means the fetchable
+# `rsemu-dev-pc/tests/q35_uefi.rs` reports it and passes — but it means the fetchable
 # firmware cannot exercise the debug console at all.
 #
 # What can is the 4 MiB pair that ships with the *qemu* firmware package —
@@ -1439,7 +1439,7 @@ ${2} -- the EDK II UEFI Shell, BSD-2-Clause-Patent, copied from a local
 firmware package rather than downloaded. Nothing here is committed.
 
 Consumed by RSEMU_OVMF_DISK in rsemu-dev-pc's tests/q35_uefi.rs.
-docs/platforms/q35-uefi.md has the whole command line and says where it gets
+Its docs/platforms/q35-uefi.md has the whole command line and says where it gets
 to." >"${1}/PROVENANCE-esp.txt"
 }
 
@@ -1502,7 +1502,7 @@ Consumed by RSEMU_RISCV_PAYLOAD in rsemu-dev-platform's src/riscv/tests.rs."
 }
 
 # ---------------------------------------------------------------------------
-# arm64: a kernel and a root filesystem for machines/arm64-virt.machine
+# arm64: a kernel and a root filesystem for rsemu-dev-platform/machines/arm64-virt.machine
 # ---------------------------------------------------------------------------
 
 fetch_arm64_linux() {
@@ -2082,7 +2082,7 @@ fetch_initramfs_virtio() {
 
 # The same archive, built around an x86-64 busybox, for the `pc64` board.
 #
-# `pc64` has no firmware and no disk (docs/platforms/pc64.md), so an initramfs
+# `pc64` has no firmware and no disk (rsemu-dev-pc/docs/platforms/pc64.md), so an initramfs
 # is the only root a kernel on it can be given -- and without one it panics for
 # want of one, which is a complete boot but not a userspace. The kernel itself
 # is *not* fetched: a bzImage is whatever the person running the test points
@@ -2142,7 +2142,7 @@ initramfs_x86_hint() {
 	note "              --test pc64_linux -- --nocapture"
 	note ""
 	note "  The same archive on q35-linux, which has a PCI bus and an NVMe disk"
-	note "  under it (docs/platforms/q35-linux.md says why nolapic is needed):"
+	note "  under it (rsemu-dev-pc's docs/platforms/q35-linux.md says why nolapic is needed):"
 	note "      cd ${CRATES_ROOT}/rsemu-dev-pc && \\"
 	note "      RSEMU_KERNEL=/boot/vmlinuz \\"
 	note "      RSEMU_INITRD=${dest}/${archive} \\"
@@ -3329,7 +3329,7 @@ readonly RP2350_SDK_REV="a1438dff1d38bd9c65dbd693f0e5db4b9ae91779"   # 2.2.0
 # pico-examples (BSD-3-Clause), at the tag that goes with that SDK: Raspberry
 # Pi's own programs for the part, all of which are built for `pico2` into
 # `build-examples/` (and `build-examples-riscv/`) for rsemu-dev-rp2's
-# tests/rp2350_examples.rs and tests/rp2350_riscv_examples.rs to run.
+# rsemu-dev-rp2/tests/rp2350_examples.rs and rsemu-dev-rp2/tests/rp2350_riscv_examples.rs to run.
 readonly RP2350_EXAMPLES_REPO="https://github.com/raspberrypi/pico-examples"
 readonly RP2350_EXAMPLES_REV="4c3a3dc0196dd426fddd709616d0da984e027bab"   # sdk-2.2.0
 readonly RP2350_ROM_URL="https://github.com/raspberrypi/pico-bootrom-rp2350/releases/download"
@@ -3740,7 +3740,7 @@ Options:
   --force             re-fetch even if a verified copy is present
   --wozmon-url URL    wozmon only: where to fetch a 256-byte monitor image
                       from. There is no default and there will not be one;
-                      see docs/platforms/apple1.md.
+                      see rsemu-dev-apple's docs/platforms/apple1.md.
   --variant V         sst-65x02 only: nes6502 (default), 6502, or all
   --opcodes LIST      sst-65x02 and sst-65816: fetch just these opcode files,
                       e.g. --opcodes a9,ad,b1. Pairs with RSEMU_SST_OPCODES.

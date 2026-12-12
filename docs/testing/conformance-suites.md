@@ -51,7 +51,7 @@ anything**; this table records a point in time.
 | [retrio/gb-test-roms](https://github.com/retrio/gb-test-roms) (blargg) | Game Boy CPU, timing, sound | **No licence file** ⛔ | **No.** Provenance unclear — run only |
 | blargg's NES test ROMs | NES CPU, PPU, APU | Freely circulated, licence unclear ⛔ | **No.** Run only |
 | `nestest` + reference log | 6502 trace comparison — the fastest way to first-boot a 6502 | Licence unclear ⛔ | **No.** Run only |
-| Woz Monitor (Apple-1 Operation Manual, 1976) | The Apple 1's 256-byte monitor | **Public domain** ✅ — published pre-1978 with no copyright notice; see [`../platforms/apple1.md`](../platforms/apple1.md) | Yes |
+| Woz Monitor (Apple-1 Operation Manual, 1976) | The Apple 1's 256-byte monitor | **Public domain** ✅ — published pre-1978 with no copyright notice; see [`../platforms/apple1.md`](https://github.com/rsemu/rsemu-dev-apple/blob/master/docs/platforms/apple1.md) | Yes |
 | [Ben Eater's Wozmon port](https://eater.net/6502) (`wozmon.s`, `wozmon.bin`) | The same monitor on a 65C51 ACIA | **CC-BY** ✅ — eater.net/6502 releases all video code under Creative Commons Attribution | Yes, **with attribution**: credit Ben Eater, name the licence, note any modification |
 | [AccuracyCoin](https://github.com/100thCoin/AccuracyCoin) | 141 NES accuracy tests on one NROM cart, with per-test error codes | **MIT** ✅ (© 2025 Chris Siebert — verified upstream; the copy in `../gones` predates the licence file) | Yes, with attribution |
 | `zexall` / `zexdoc` | Z80 exerciser | Verify before use ⚠️ | Verify first |
@@ -66,7 +66,7 @@ granularity. Even so, size argues for downloading them.
 
 ### Floating point has no fetchable corpus, and why
 
-`src/float` is checked against IEEE 754-2019 directly (directed vectors, and an
+`rsemu-float/src` is checked against IEEE 754-2019 directly (directed vectors, and an
 exact-integer proof that each result is the correctly rounded one), against the
 host FPU where the host is an oracle, and against binary64 for the x87 path at
 `PC = 53`. There is no downloaded corpus behind any of that, and the reason is
@@ -91,7 +91,7 @@ uses. Three things stop it being a `fetch-testdata.sh` entry today:
 
 The shape it would take when it is wanted: build the generator **outside** this
 repository, dump its vector files into `$RSEMU_TESTDATA/testfloat/`, and add an
-env-gated runner that reads them. Nothing about `src/float` would change.
+env-gated runner that reads them. Nothing about `rsemu-float/src` would change.
 
 ### AArch64 has no fetchable instruction corpus either, and why
 
@@ -144,7 +144,7 @@ repeated here — they drifted once already.
 | Game Boy / SMS | `mooneye-test-suite` acceptance, blargg GB, `zexall` |
 | RISC-V `virt` | `riscv-tests`, `riscv-arch-test` (in-tree runner, Sail as the reference — no RISCOF), Linux boot to shell |
 | PC | `test386.asm`, SingleStepTests 8088, then real-OS boots (FreeDOS → Win 3.11 → Win 95 → Linux → Win XP) |
-| SMP emulation | `kvm-unit-tests` atomics/barriers, plus memory-model litmus tests ([`../techniques/memory-models.md`](../techniques/memory-models.md)) |
+| SMP emulation | `kvm-unit-tests` atomics/barriers, plus memory-model litmus tests ([`../techniques/memory-models.md`](https://github.com/rsemu/rsemu-ir/blob/master/docs/techniques/memory-models.md)) |
 
 ## The AArch64 exception: a corpus we generate
 
@@ -159,7 +159,7 @@ So `scripts/fetch-testdata.sh a64-tests` **builds** a suite instead. The guests
 are `tests/a64/*.rs` — ours, MIT — compiled by `rustc --target
 aarch64-unknown-none`, which needs no C toolchain because that target's linker
 is the `rust-lld` inside the Rust toolchain. Each runs to a `BRK #0` and
-reports through `x0`–`x3`; `src/cpu/arm/a64/conformance.rs` is the runner.
+reports through `x0`–`x3`; `rsemu-cpu-arm/src/a64/conformance.rs` is the runner.
 
 Generating a corpus removes the *licensing* problem completely and does not by
 itself remove the *evidence* problem, so several of the guests take their
@@ -168,7 +168,7 @@ expected values from somewhere that is not this project:
 - **`rustc`'s constant evaluator as a floating-point oracle.** Each expectation
   in `fp_arith.rs` and `fp_convert.rs` is computed on the host at compile time
   by `rustc_apfloat` — a port of LLVM's `APFloat`, sharing no code with
-  `src/float` — and computed again at run time by the guest, where
+  `rsemu-float/src` — and computed again at run time by the guest, where
   `core::hint::black_box` forces real `FADD`/`FCVTZS` instructions. IEEE 754
   §5.1 makes those operations correctly rounded and therefore unique, so a
   disagreement means one of two independent implementations is wrong.

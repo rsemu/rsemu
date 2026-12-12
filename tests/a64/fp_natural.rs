@@ -25,7 +25,7 @@
 // It proves two things at once:
 //
 // 1. the arithmetic still agrees with `rustc`'s constant evaluator
-//    (`rustc_apfloat`, which shares no code with `src/float`), case by case;
+//    (`rustc_apfloat`, which shares no code with `rsemu-float/src`), case by case;
 // 2. the *encodings* LLVM picks for ordinary code all execute — and nobody
 //    here picked them. At the commit that added this file they were `MOVI`
 //    (scalar and vector), `LD1`, `ST1` of a single lane, `UMOV`, `ADDV`,
@@ -136,7 +136,7 @@ static WORDS: [i32; N] = words();
 // ---------------------------------------------------------------------------
 // The kernels. Each is a `const fn`, so the host evaluates it and the guest
 // runs the same text — a difference between the two answers is a difference
-// between `rustc_apfloat` and `src/float`.
+// between `rustc_apfloat` and `rsemu-float/src`.
 // ---------------------------------------------------------------------------
 
 /// Horner's rule with literal coefficients. Every one of them is a constant

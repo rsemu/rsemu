@@ -4,7 +4,7 @@ Consumed by: `core/clock` (`ClockControl`, `ClockForest::set_ratings`),
 `core/sched` (`Scheduler::apply_clock_requests`), `core/device`
 (`Device::attach_clock_control`), `machine/builtin` (the `clock` class),
 `dev/stm32/rcc`, and any future PLL. Companion to
-[`execution-budgets.md`](execution-budgets.md), which is about how much a round
+[`execution-budgets.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/execution-budgets.md), which is about how much a round
 hands out; this file is about what happens when the *rate* the round is
 measured in changes underneath it.
 
@@ -69,7 +69,7 @@ of the time model, and under `ThreadingMode::Parallel` a real data race.
    applied, so the result is a function of *what* was asked for and of the
    instruction that asked, not of the order two devices wrote their registers
    in. `where_a_re_rating_lands_does_not_depend_on_other_devices` (in
-   `core/sched/tests.rs`) and `tests/stm32_clock_change_instant.rs` are the
+   `core/sched/tests.rs`) and `rsemu-dev-stm32/tests/stm32_clock_change_instant.rs` are the
    tests.
 3. **Counters are continuous.** `ClockForest::set_ratings` materializes every
    counter in each changed subtree *before* any rating moves, so ticks counted

@@ -1,8 +1,9 @@
 # The boards that boot software this project did not write
 
 A long, dated account, board by board: what boots, on what, and what is still
-in the way. Each board also has its own page under [`platforms/`](platforms/),
-and [`README.md`](README.md) has the comparison table.
+in the way. Each board also has its own page, in its family crate, and
+[`README.md`](README.md) says where each page lives and has the comparison
+table.
 
 There are seventeen, on four architectures — counting a board and its
 two-processor twin as one, which is what they are: an `-smp` file is the same
@@ -17,7 +18,7 @@ though the single-processor `pc-at` installs FreeDOS 1.3 onto a hard disk and
 boots off it.
 [`docs/README.md`](README.md) has a table comparing them and a page per
 board behind it, and those pages record **where each one stops** rather than
-where it gets to. That is the useful half: `docs/platforms/q35-linux.md` has
+where it gets to. That is the useful half: `rsemu-dev-pc/docs/platforms/q35-linux.md` has
 driven three rounds of work, and two of
 the four obstacles it named turned out to be *refuted* rather than fixed — their
 real causes were somewhere else entirely — which is a thing a success report
@@ -45,7 +46,7 @@ disk as well. **EDK2/UEFI boots to its shell** — `UEFI Interactive Shell v2.2`
 at a `Shell>` prompt — out of two CFI NOR flash banks the board maps and the
 generated device tree describes, and a variable written in one run is read back
 in the next. Where each stops is written down in
-`docs/platforms/riscv-virt.md` rather than rounded up.
+`rsemu-dev-platform/docs/platforms/riscv-virt.md` rather than rounded up.
 
 `riscv-virt-smp` is that board with a **second hart**, and the same kernel
 reports `smp: Brought up 1 node, 2 CPUs` on it and then **runs userspace on
@@ -77,7 +78,7 @@ release build.
 
 It has a **disk** now, too — two `virtio` MMIO windows, the same transport and
 the same device models the RISC-V board uses, moved out from under `dev/riscv/`
-into `src/dev/virtio` so that both boards reach them. Give it a root image and
+into `rsemu-dev-platform/src/virtio` so that both boards reach them. Give it a root image and
 the kernel loads its own `virtio_mmio`, `virtio_blk` and `ext4` modules,
 **mounts `/dev/vda` as an ext4 root** and runs the shell out of it — which is
 the difference between a machine that boots and a machine you can put a
@@ -114,7 +115,7 @@ interpreters on two host threads running `lock xadd` land **40,000 of 40,000**,
 against 34,271 with the bus lock removed. Both are hermetic tests.
 
 **Two residuals, recorded rather than papered over**, and
-[`docs/techniques/memory-models.md`](techniques/memory-models.md) measures
+[`rsemu-ir/docs/techniques/memory-models.md`](https://github.com/rsemu/rsemu-ir/blob/master/docs/techniques/memory-models.md) measures
 both rather than asserting them.
 
 *Single-copy atomicity is not kept.* `RamStore` is a `Vec<AtomicU8>` and every
@@ -122,7 +123,7 @@ access to it is a byte loop, so a naturally aligned four-byte load racing a
 naturally aligned four-byte store can come back a mixture of the old and the new
 word — a value all three architectures forbid (*Intel SDM* vol. 3 §9.1.1, ARM
 DDI 0487 B2.2.1, RISC-V Unprivileged ISA §1.4).
-`tests/smp_single_copy_atomicity.rs` catches it 117–361 times in sixty thousand
+`rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` catches it 117–361 times in sixty thousand
 loads, and catches the read half of a `LOCK XADD` torn the same way with the bus
 lock held throughout — so locked-against-*plain* is one case of a wider gap
 rather than the whole of it.
@@ -137,7 +138,7 @@ Linux guest leans on the prefix and executes `MFENCE` exactly once in a boot.
 None of that was harmless to omit merely because guest and host share an
 architecture: a barrier is the guest asking for something stronger than its own
 baseline, and an x86 host's store buffer performs exactly the store-then-load
-reordering an x86 guest's `MFENCE` paid to remove. `tests/memory_model_costs.rs`
+reordering an x86 guest's `MFENCE` paid to remove. `rsemu-cpu-x86/tests/memory_model_costs.rs`
 produces the outcome `MFENCE` forbids tens to hundreds of times in 200 000
 rounds, and never once when about forty nanoseconds separate the store from the
 load. What is *not* covered is `LDAR`/`STLR` on a64, which still issue an
@@ -177,7 +178,7 @@ is the whole argument: what the mode promises, what a machine file may say, what
 a run with no state hash is checked by instead, and a named list of what still
 does not work.
 
-`docs/platforms/arm64-virt.md` has the ledger, and it is long: PSCI
+`rsemu-dev-platform/docs/platforms/arm64-virt.md` has the ledger, and it is long: PSCI
 `CPU_SUSPEND` is refused rather than implemented (`CPU_ON`, `CPU_OFF` and
 `AFFINITY_INFO` are real, and are how the second core comes up); no RTC, so
 `date` starts at the epoch; `GICC_CTLR.EOImode` unimplemented;
@@ -210,12 +211,12 @@ caveat above applies to it as much as to the others.
 
 **No third-party firmware is shipped and none will be** — but there is now one
 of our own. `rsemu run pc-at --hd0 disk.img` boots with nothing supplied,
-because `src/fw/pcbios` is a minimal legacy BIOS written here: POST, the BIOS
+because `rsemu-fw-pcbios/src/pcbios` is a minimal legacy BIOS written here: POST, the BIOS
 Data Area, option-ROM dispatch, `INT 10h`/`11h`/`12h`/`13h`/`15h`/`16h`/`19h`/
 `1Ah`, and a bootstrap that reads the first sector and jumps to it. It exists
 because FreeDOS, Windows 95 and Windows XP all need a *legacy* BIOS and every
 one anybody could reach for is GPL. There is no assembler in this repository
-and Rust cannot target 16-bit x86, so the ROM is **emitted**: `src/fw/asm16` is
+and Rust cannot target 16-bit x86, so the ROM is **emitted**: `rsemu-fw-pcbios/src/asm16` is
 a 16-bit x86 assembler in Rust and the firmware is a Rust program that calls
 it, which makes `cargo build` the whole build. On that firmware `pc-at`
 **installs FreeDOS 1.3 onto a hard disk and boots off it** — the board sizes
@@ -232,7 +233,7 @@ through the VNC input seam as set-2 scan codes on the 8042's port, and every
 answer is read off the guest's own text page; nothing is vendored, and the
 diskettes are fetched. What that took is written down, including the three
 `INT 13h` defects it found — the boot order, the EDD subset and the diskette's
-change line (`docs/platforms/pc-at.md`).
+change line (`rsemu-dev-pc/docs/platforms/pc-at.md`).
 
 The boot off that disk loads **JemmEx**, the memory manager `FDCONFIG.SYS`
 names, and so it runs in **virtual-8086 mode under paging**: five drivers load
@@ -255,7 +256,7 @@ register tables — and **VBE 2.0** sits on top: nine linear modes from 640×480
 1024×768 at 8, 16 and 32 bits a pixel, whose `PhysBasePtr` the BIOS reads out of
 the display adapter's **BAR0** through its own PCI interface. The extension
 registers the linear mode hides behind are *ours*, specified in
-[`docs/devices/pc-video.md`](devices/pc-video.md), and deliberately not
+[`rsemu-dev-pc/docs/devices/pc-video.md`](https://github.com/rsemu/rsemu-dev-pc/blob/master/docs/devices/pc-video.md), and deliberately not
 Bochs' DISPI ports, whose only specification is a GPL program's source. `4F04h`,
 `4F06h`, `4F07h` and `4F08h` answer `AH=01h` rather than pretending.
 
@@ -267,7 +268,7 @@ rather than a flag on it, because a CD-ROM is a different command set and not a
 variant of `READ SECTOR(S)`; what the two share is the *cable*, which is now a
 trait rather than a type. The **disc itself has no bus in it**, so one model
 hangs off an IDE cable and off an **AHCI** port without either knowing about the
-other. `src/fw/pcbios` boots from one: **El Torito 1.0** — the boot record
+other. `rsemu-fw-pcbios/src/pcbios` boots from one: **El Torito 1.0** — the boot record
 volume descriptor at logical block 17, the catalog's validation entry and its
 `55h AAh` key, media type 0 (no emulation) and types 1, 2 and 3 (diskette
 emulation, where the image becomes `INT 13h` drive 00h and the board's own
@@ -342,7 +343,7 @@ one flag bit to get there — `EFLAGS.ID`, which has no job other than letting
 software discover `CPUID`, and which only ever mattered to the processor that
 boots second, because a Start-Up leaves that one in real mode and the code
 waiting for it there asks.
-`docs/platforms/q35-linux.md` has the hunt.
+`rsemu-dev-pc/docs/platforms/q35-linux.md` has the hunt.
 
 `q35-uefi` is the same chipset with the ROM socket replaced by **two banks of
 parallel NOR flash** below 4 GiB, which is the layout every split OVMF build is
@@ -372,7 +373,7 @@ It also **describes itself** now, through **`fw_cfg`** at `0x510`. Under UEFI
 nothing scans for an RSDP — the kernel takes it from the EFI configuration
 table, which holds whatever the *firmware* installed, and an OVMF build has
 exactly one source for that. So `q35.fwcfg` hands over the same tables
-`src/dev/q35/acpi.rs` generates from the realized machine, packaged the way
+`rsemu-dev-pc/src/q35/acpi.rs` generates from the realized machine, packaged the way
 `QemuFwCfgAcpi.c` expects: a blob whose pointer fields are offsets, an RSDP, and
 a 128-byte-command loader script that allocates, relocates and checksums. Eight
 tables get installed, and the kernel that used to print `ACPI MADT or MP tables
@@ -385,7 +386,7 @@ Every byte of all of it is read off the **16550 at `0x3f8`**, which is this
 board's only console: it has no video adapter, because EDK II's `QemuVideoDxe`
 binds three PCI identifications and none of them is ours, and no `0x402` debug
 port. The whole boot is 2,156,716 ms of guest time — minutes of host time — and
-`docs/platforms/q35-uefi.md` is the ledger of what is still in the way.
+`rsemu-dev-pc/docs/platforms/q35-uefi.md` is the ledger of what is still in the way.
 
 `stm32f407` is a microcontroller rather than a computer: an **STM32F407VGT6**,
 the part on ST's own STM32F4 Discovery board — a Cortex-M4F out of flash aliased
@@ -424,7 +425,7 @@ transfer error exactly as the silicon does.
 
 `stm32f427` is the same board grown into its bigger sibling: an
 **STM32F427VIT6**, the Trezor Model T's part, derived from `stm32f407` by
-`scripts/gen-stm32f4-machines.py` so the two cannot drift apart. It reads
+`rsemu-dev-stm32/scripts/gen-stm32f4-machines.py` so the two cannot drift apart. It reads
 IDCODE `0x419`, has SRAM3 above SRAM2 and 2 MiB of flash in two banks, and has
 the FMC where the F407 had the FSMC — with an **ST7789V on its first chip
 select**, driven over the 8080 parallel bus. The panel's `D/CX` is the FMC's
@@ -467,7 +468,7 @@ the U585s add SAES with its hardware keys and the PKA. `stm32u5g9-tz` is the
 larger die the Trezor Safe 7's images name, TrustZone on: 4 MiB of flash,
 SRAM5 and SRAM6 behind their MPCBBs, and the graphics blocks — the LTDC, the
 DSI Host, the GFXMMU's virtual buffers, the DMA2D and the JPEG codec, with
-the GPU2D as registers only. `docs/platforms/stm32u5.md` lists what is not
+the GPU2D as registers only. `rsemu-dev-stm32/docs/platforms/stm32u5.md` lists what is not
 there yet.
 
 `snes-ntsc` and `snes-pal` are the **Super Nintendo**: a 65C816 core that
@@ -476,7 +477,7 @@ HDMA, timers and joypads, the S-PPU in all eight modes, and the audio unit —
 an SPC700 that passes its own 256 000 vectors and the S-DSP's eight voices
 and echo. Its 64-byte boot ROM is Nintendo's, so it is not here: the audio
 unit boots a clean-room one that speaks the same upload protocol.
-`rsemu run snes-ntsc --media cart=game.sfc`; `docs/platforms/snes.md` lists
+`rsemu run snes-ntsc --media cart=game.sfc`; `rsemu-dev-snes/docs/platforms/snes.md` lists
 what is not there yet, the enhancement chips first.
 
 `stm32wb55` and `stm32wb35` are the dual-core wireless parts: an **STM32WB55RG**
@@ -486,7 +487,7 @@ silicon, so here it is a model of that stack behind the IPCC mailbox: firmware
 boots CPU2, initialises BLE, builds its GATT database and advertises, and gets
 every answer in ST's formats — with no radio, so nothing is ever on the air.
 The test is ST's own STM32WB HAL plus a mailbox client of ours, fetched and
-built by `scripts/fetch-testdata.sh stm32wb-ble`. `docs/platforms/stm32wb.md`
+built by `scripts/fetch-testdata.sh stm32wb-ble`. `rsemu-dev-stm32/docs/platforms/stm32wb.md`
 has the account.
 
 `stm32l476` is the first of the low-power L4 line: an **STM32L476RG**, the
@@ -494,23 +495,23 @@ NUCLEO-L476RG's part, a Cortex-M4F that boots on its 4 MHz MSI and runs up to
 80 MHz off the PLL, with USART2 on the terminal, RCC gating every peripheral
 clock and acting as the reset controller. It was written from ST's CMSIS
 header first and checked against RM0351 and the datasheet afterwards, so
-`docs/platforms/stm32l4.md` carries a table the other pages do not: each
+`rsemu-dev-stm32/docs/platforms/stm32l4.md` carries a table the other pages do not: each
 thing the manual settled, with the line it was settled by, and a short list
 of what was not checked.
 `rsemu run stm32l476 --media firmware=app.bin`.
 
 `stm32c011` is the other end of the range: an **STM32C011F6**, a Cortex-M0+
 on a 48 MHz RC with no PLL, 32 KiB of flash and 6 KiB of SRAM. It also ships
-as a `template` (`machines/stm32c011-chip.machine`) so a board can carry it
+as a `template` (`rsemu-dev-stm32/machines/stm32c011-chip.machine`) so a board can carry it
 beside another chip — two clock roots, two address spaces, one shared I2C bus
-— and `machines/tests/stm32c011-pair.machine` does exactly that, with one chip
+— and `rsemu-dev-stm32/machines/tests/stm32c011-pair.machine` does exactly that, with one chip
 reading and writing the other over I2C. A blank C011 boots ST's I2C system
 bootloader, modelled from AN4221 and AN2606 rather than from a ROM, so the
-other chip can install its firmware the way a product's main MCU does. `machines/tests/stm32l4s5-gpu.machine` puts it
+other chip can install its firmware the way a product's main MCU does. `rsemu-dev-stm32/machines/tests/stm32l4s5-gpu.machine` puts it
 beside an STM32L4S5 instead, the Coldcard Q's pairing: the L4S5 bit-bangs I2C
 to it through an `i2c.bridge` and both drive one ST7789 over shared SPI
 lines.
-`docs/platforms/stm32c0.md` has the account. `rsemu run stm32c011 --media firmware=app.bin`.
+`rsemu-dev-stm32/docs/platforms/stm32c0.md` has the account. `rsemu run stm32c011 --media firmware=app.bin`.
 
 `stm32f042` is an **STM32F042K6**, a Cortex-M0 at up to 48 MHz with 32 KiB
 of flash, 6 KiB of SRAM and a crystal-less USB full-speed device: the
@@ -519,8 +520,8 @@ Ledger Nano S's MCU. Its RCC and flash interface are the F0's own classes
 whose register file is the F0's. USART2 is the console and USART1 is end
 `a` of the uart link `iso7816`, the Smartcard line an ST31H320 takes the
 other end of. The chip also ships as a `template`
-(`machines/stm32f042-chip.machine`) for a board that pairs the two.
-`docs/platforms/stm32f0.md` has the account. `rsemu run stm32f042 --media firmware=app.bin`.
+(`rsemu-dev-stm32/machines/stm32f042-chip.machine`) for a board that pairs the two.
+`rsemu-dev-stm32/docs/platforms/stm32f0.md` has the account. `rsemu run stm32f042 --media firmware=app.bin`.
 
 `st31h320` is a secure microcontroller rather than a general-purpose one: an
 **ST31H320**, an Arm SecurCore SC000 at about 27.5 MHz with 320 KiB of flash,
@@ -530,8 +531,8 @@ core, as on silicon. Its boot ROM is mostly unreadable, so the entry points
 firmware jumps into hold a `b .`, and the core performs that work in Rust.
 User code runs with no vendor image at all. IO0 is the uart link `iso7816`,
 the same link the STM32 USART takes in Smartcard mode, and the chip also
-ships as a `template` (`machines/st31h320-chip.machine`) for a board that
-pairs it with a host MCU. `docs/platforms/st31h320.md` has the account.
+ships as a `template` (`rsemu-dev-secure/machines/st31h320-chip.machine`) for a board that
+pairs it with a host MCU. `rsemu-dev-secure/docs/platforms/st31h320.md` has the account.
 `rsemu run st31h320 --media st31-flash=flash.bin`.
 `k210` is a **Kendryte K210**, the chip under the Maix modules and the
 M5StickV that Krux runs on: two RV64GC harts whose privileged architecture is
@@ -541,7 +542,7 @@ SPI3's XIP window too), starts both harts and answers Kboot's `printf`, a
 SYSCTL that re-rates the clock tree as firmware programs the PLLs, the FPIOA
 pin mux, and a Maix Dock's ST7789 on SPI0 with D/CX on a GPIOHS pin. The chip
 alone is `k210-soc`, which `k210`, `m5stickv` and `maix-amigo` extend.
-`docs/platforms/k210.md` has the account.
+`rsemu-dev-k210/docs/platforms/k210.md` has the account.
 `rsemu run k210 --media firmware=maixpy.bin`.
 `m5stickv` is **M5Stack's StickV**: the K210 with its 1.14" 135x240 ST7789
 IPS panel, the AXP192 PMU on I2C0 and the A and B buttons (host keys `a` and
@@ -620,7 +621,7 @@ modelled as absent — an FPU instruction is a `NOCP` UsageFault, there is no
 CCM RAM, PWR has no voltage scaling, and `DBGMCU_IDCODE` reads `0x411`. It is
 the class of MCU in the Trezor Model One and OneKey's Classic line, so USB OTG
 FS (as a device) and SPI1 (for an OLED) are on it.
-`docs/platforms/stm32f205.md` has the account.
+`rsemu-dev-stm32/docs/platforms/stm32f205.md` has the account.
 `rsemu run stm32f205 --media firmware=app.bin`.
 
 `stm32l496` is its sibling from the other half of RM0351, generated from the
@@ -708,7 +709,7 @@ finds the IDE drive and then stops, and here it **boots Workbench 3.1 off a
 SCSI disk** — and off the IDE port too, because a real A4000T has both. Where
 the chip is, which way round its byte lanes are, which byte of `DSP` starts it
 and how a selection spells an address were all settled by recording what the
-ROM touches; `docs/platforms/amiga.md`, "A4000T", has the traces.
+ROM touches; `rsemu-dev-amiga/docs/platforms/amiga.md`, "A4000T", has the traces.
 
 `mac-plus` is the newest, and the first Apple machine here: a **Macintosh
 Plus**, a 68000 at 7.8336 MHz with the `ROMOVERLAY` overlay that puts the ROM
@@ -735,7 +736,7 @@ sound chip at all, and `--vnc` gets a **mouse** whose pointer goes where it is
 put: two quadrature pulse trains an axis, X1 and Y1 on the SCC's carrier
 detects and X2 and Y2 on the VIA's port B. What it does **not** do is boot,
 and the only thing missing is Apple system software on an 800K image — ledger
-item 1. `docs/platforms/mac-plus.md` has the ledger and the black-box traces
+item 1. `rsemu-dev-mac/docs/platforms/mac-plus.md` has the ledger and the black-box traces
 that got it this far: the one that found the ROM drawing that icon through a
 pointer near the top of the four-megabyte window, which is how it was settled
 that main memory *repeats*; the clock chip's whole undocumented command
@@ -784,7 +785,7 @@ VIA, which has to *complete* on a machine that has no bus-error timeout at all;
 the separator must sync on the `$A1` mark and not the `$C2` one, which is not
 unique at an arbitrary cell offset; and it must take the **first** of a field's
 three sync bytes, or every CRC on the disk reads as bad.
-`docs/platforms/mac-classic.md` has every trace, every quotation with its page,
+`rsemu-dev-mac/docs/platforms/mac-classic.md` has every trace, every quotation with its page,
 the four things inferred rather than quoted, and the instruments that found
 them.
 
@@ -798,7 +799,7 @@ somebody who owns none of it. What the goldens assert is *our rendering*: a hash
 of the picture Denise produced, at a fixed virtual instant, plus that nothing
 faulted. No Amiga emulator's source was opened for any of it — not UAE, not
 WinUAE, not vAmiga, not AROS's own tree — and
-[`docs/platforms/amiga.md`](platforms/amiga.md) cites the *Amiga Hardware
+[`rsemu-dev-amiga/docs/platforms/amiga.md`](https://github.com/rsemu/rsemu-dev-amiga/blob/master/docs/platforms/amiga.md) cites the *Amiga Hardware
 Reference Manual* chapter by chapter for what it does instead, including the
 handful of behaviours inferred from what the firmware itself demanded.
 
@@ -835,7 +836,7 @@ ATA drive — the same drive object the PC/AT hangs off its IDE cable, with the
 same command set behind it. That reuse is the point of the work rather than a
 side effect: an AHCI port carries an ATA command, so the drive grew a *taskfile*
 seam — the command block as a struct, loaded into the same registers and
-dispatched by the same code a port write reaches — and `src/dev/pc/ide.rs` did
+dispatched by the same code a port write reaches — and `rsemu-dev-pc/src/ide.rs` did
 not change by one line.
 
 `usb-mini` is the third way to a disk and the one that reuses the most: a **USB
@@ -929,7 +930,7 @@ processors are threads**: `pc-at-smp` answers `qfThreadInfo` with two, each with
 register file, address space and watchpoints. And a **debugger's write into
 guest code invalidates the compiled blocks over it**, so a patch you set through
 gdb is the code that runs — on x86 and RISC-V; `cpu.arm.a64` is the documented
-exception and `docs/system/debug-protocols.md` says so.
+exception and `rsemu-core/docs/system/debug-protocols.md` says so.
 
 Beside it there is a **monitor console** — `rsemu monitor apple1` — which
 answers the questions a debugger has no packet for: the device tree and one
@@ -943,7 +944,7 @@ session that types `run 2s` lands on the same state hash as
 `rsemu run apple1 --for 2s --headless`, and `tests/cli_monitor.rs` asserts it.
 Every read it makes sets `MemAttrs::debug`, so fifteen commands' worth of
 inspection leave that hash where they found it — the other half of the same
-test. [`docs/system/monitor.md`](system/monitor.md).
+test. [`rsemu-core/docs/system/monitor.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/system/monitor.md).
 
 There is also a **browser build** at <https://rsemu.github.io/rsemu/>.
 
@@ -1017,4 +1018,4 @@ Without the `trace` feature every hook has an empty body and the whole thing
 costs zero; with it compiled in, the numbers — including the callgrind and
 wall-clock pair that decided the MMIO hook was safe to put on a guest access
 path at all — are in
-[`docs/testing/tracing.md`](testing/tracing.md).
+[`rsemu-host/docs/testing/tracing.md`](https://github.com/rsemu/rsemu-host/blob/master/docs/testing/tracing.md).

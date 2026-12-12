@@ -2,8 +2,8 @@
 //! and exactly where it stops.
 //!
 //! `ROADMAP.md` phase 7 opens *"the phase-6 machines boot under KVM"*, and
-//! phase 6a's gate is FreeDOS reaching a shell on `machines/pc-at.machine`
-//! with [`rsemu::fw::pcbios`] in the socket. `tests/pc_at_boot.rs`'s
+//! phase 6a's gate is FreeDOS reaching a shell on `rsemu-dev-pc/machines/pc-at.machine`
+//! with [`rsemu::fw::pcbios`] in the socket. `rsemu-dev-pc/tests/pc_at_boot.rs`'s
 //! `freedos_boots_on_rsemus_own_firmware` is that boot on the interpreter, and
 //! it reaches the FreeDOS 1.3 installer's *"Do you want to proceed [Y,N]?"* in
 //! sixty virtual seconds. This is **the same board, the same firmware and the
@@ -143,7 +143,7 @@ fn peek16(m: &Machine, addr: u64) -> u16 {
 }
 
 /// The colour text page, as lines of characters — the same reader
-/// `tests/pc_at_boot.rs` uses, so the two tests are looking at one thing.
+/// `rsemu-dev-pc/tests/pc_at_boot.rs` uses, so the two tests are looking at one thing.
 fn text_page(m: &Machine) -> Vec<String> {
     text_page_of(m.space("mem").expect("the memory space"))
 }
@@ -332,7 +332,7 @@ fn freedos_reaches_its_prompt_under_kvm() {
     println!("kvm freedos: booting {path} ({} bytes)", image.len());
     image.resize(FLOPPY_LEN, 0);
 
-    // The same sixty virtual seconds `tests/pc_at_boot.rs` measured for the
+    // The same sixty virtual seconds `rsemu-dev-pc/tests/pc_at_boot.rs` measured for the
     // interpreted boot, run in tenth-of-a-second spans so that reaching the
     // shell early ends the test rather than being waited out. A span shorter
     // than the scheduler quantum would advance the clock without running

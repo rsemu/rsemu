@@ -36,7 +36,7 @@ and documented on MDN. Two constraints drive the whole design:
 
 - **No `mmap` means no native code path.** The JIT emits wasm modules instead;
   synchronous `new WebAssembly.Module()` is permitted inside a worker. That
-  backend now exists — `src/jit/wasm`, `engine = "jit-wasm"` — and
+  backend now exists — `rsemu-jit/src/wasm`, `engine = "jit-wasm"` — and
   [`wasm-jit.md`](wasm-jit.md) is its design note. Everything in the three
   points below is revisited there against what was actually built; two of them
   changed.
@@ -128,7 +128,7 @@ All five pass now, and the stage's skip list went from ten rows to four.
 
 #### There is no `wasm-atomics` module and there does not need to be
 
-`src/core/sync.rs` named one as an EXTENSION POINT and `ROADMAP.md` §4.7's table
+`rsemu-core/src/sync.rs` named one as an EXTENSION POINT and `ROADMAP.md` §4.7's table
 still lists the name. What the name describes is real; a separate module was
 not. On a threaded wasm target `std::sync::Mutex` **is** `memory.atomic.wait32`
 and `std::thread::spawn` **is** `wasi:thread-spawn`, so `core::sync`'s

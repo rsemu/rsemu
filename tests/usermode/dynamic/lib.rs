@@ -2,7 +2,7 @@
 //!
 //! `scripts/fetch-testdata.sh usermode-guests` builds this into the
 //! git-ignored corpus directory alongside [`main.rs`](main), stages it under
-//! `/lib/libgreet.so`, and `src/usermode/proof.rs` runs the pair under a
+//! `/lib/libgreet.so`, and `rsemu-usermode/src/proof.rs` runs the pair under a
 //! **real** dynamic loader taken from the host.
 //!
 //! It is `#![no_std]` and links no libc, which is the point rather than

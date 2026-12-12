@@ -1,13 +1,13 @@
 // The browser half of rsemu's WebAssembly JIT backend.
 //
-// `src/jit/wasm/` turns an IR block into a complete `WebAssembly.Module`. On
+// `rsemu-jit/src/wasm/` turns an IR block into a complete `WebAssembly.Module`. On
 // every other host the only thing that can run one is `jit::wasm::exec`, a
 // wasm interpreter written from the core specification — correct, and slower
 // than interpreting the IR, because it is a wasm interpreter running wasm
 // generated from IR. Here there is a real engine, and this file is how it gets
 // the modules.
 //
-// Read `docs/techniques/wasm-jit.md` for the design and `src/jit/wasm/abi.rs`
+// Read `docs/techniques/wasm-jit.md` for the design and `rsemu-jit/src/wasm/abi.rs`
 // for the contract. Two things are worth stating up front, because they are
 // what makes this file as short as it is.
 //
@@ -15,7 +15,7 @@
 // does — a guest slot read, a load, a store, a tick, an instruction boundary,
 // a fault — is a wasm import, and all four of them go straight back into rsemu
 // through its own exports. What those do lives in `Thunks` in
-// `src/jit/wasm/rt.rs`, which is a transcription of `ir::interp`. That is the
+// `rsemu-jit/src/wasm/rt.rs`, which is a transcription of `ir::interp`. That is the
 // only reason a browser run can be asserted to hash identically to an
 // interpreted one: there is one implementation of the IR's meaning and the
 // browser does not get its own.
@@ -95,7 +95,7 @@ export function jitImports(exports) {
 
       /**
        * Enter the block `handle` names.
-       * @returns {bigint} a status from `src/jit/wasm/abi.rs`, or -1 for
+       * @returns {bigint} a status from `rsemu-jit/src/wasm/abi.rs`, or -1 for
        *   "this did not run", which rsemu answers by using the reference
        *   executor instead
        */

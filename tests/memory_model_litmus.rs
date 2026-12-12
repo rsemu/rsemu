@@ -3,7 +3,7 @@
 //!
 //! `cpu::arm::a64`, `cpu::riscv` and `cpu::x86` retired every data barrier as
 //! a no-op until this file existed. The argument for changing that is in
-//! `core::sync` and `docs/techniques/memory-models.md`: a guest instruction's
+//! `core::sync` and `rsemu-ir/docs/techniques/memory-models.md`: a guest instruction's
 //! accesses do leave in program order — the emulator never reorders them — but
 //! each becomes a **relaxed host atomic**, so the host's own model applies
 //! underneath, and a barrier is the guest asking for something its own
@@ -75,7 +75,7 @@
 //! The last row is the same statement about the emulator's *cost*, and it is
 //! still **0** even now that the dirty bit no longer drains anything: a guest
 //! store and the guest load after it are separated by a whole interpreted
-//! instruction, and `tests/memory_model_costs.rs` puts the host's window at
+//! instruction, and `rsemu-cpu-x86/tests/memory_model_costs.rs` puts the host's window at
 //! about forty nanoseconds. So the interpreter's own overhead closes it
 //! without help. That is not a reason to keep the guest barrier a no-op — it
 //! is a reason the omission cost nothing *so far*, on *one* host, and it is
@@ -162,7 +162,7 @@
 //! to them.
 //!
 //! `std::thread` rather than `core::sync::Pool`, for the reason
-//! `tests/smp_single_copy_atomicity.rs` gives: a test whose whole purpose is to
+//! `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` gives: a test whose whole purpose is to
 //! make two cores collide has to be able to say what a thread is.
 //!
 //! # …and the same litmus against a whole machine
@@ -197,7 +197,7 @@ use rsemu::core::space::{BusLock, RamStore};
 use rsemu::core::sync as rsync;
 use rsemu::core::sync::LockRank;
 
-/// Rounds per run: the same 200 000 `tests/memory_model_costs.rs` uses, so the
+/// Rounds per run: the same 200 000 `rsemu-cpu-x86/tests/memory_model_costs.rs` uses, so the
 /// counts here and there are comparable — in a release build.
 ///
 /// A tenth of that under `debug_assertions`, because two of these run 200 000
@@ -545,7 +545,7 @@ fn the_dirty_bitmap_is_no_longer_a_barrier_on_a_locked_host() {
         // `ThroughRamStore` is deliberately *not* required. It is the same
         // access with the store's bounds check, page lookup and dirty-bit
         // arithmetic in front of it, and that work narrows the window on its
-        // own — `tests/memory_model_costs.rs` puts the close at about forty
+        // own — `rsemu-cpu-x86/tests/memory_model_costs.rs` puts the close at about forty
         // nanoseconds on the author's host. Requiring it would be gating on
         // how fast a runner executes `RamStore::write_u8`.
         assert!(
@@ -675,7 +675,7 @@ mod guest {
     ///
     /// The first `step` performs the power-on reset, which discards any
     /// register file written before it — so it is spent here, exactly as
-    /// `tests/smp_single_copy_atomicity.rs` does, and only then is the core
+    /// `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` does, and only then is the core
     /// placed.
     fn core(space: &Arc<AddressSpace>, entry: u64) -> Arc<X86> {
         let cpu = Arc::new(X86::new(
@@ -805,7 +805,7 @@ mod guest {
     ///
     /// On an x86-64 host this is **also** zero, and that is the measurement
     /// rather than the fix: a whole interpreted instruction separates the store
-    /// from the load, and `tests/memory_model_costs.rs` puts the host's
+    /// from the load, and `rsemu-cpu-x86/tests/memory_model_costs.rs` puts the host's
     /// store-buffer window at about forty nanoseconds — well inside it. It used
     /// to be zero for a second reason as well, the locked `fetch_or` in
     /// `RamStore::mark_dirty`; that one is gone and this row did not move,
@@ -834,7 +834,7 @@ mod guest {
     /// produce, that mode cannot produce.
     ///
     /// Randomised rather than strictly alternating for the reason
-    /// `tests/smp_single_copy_atomicity.rs` records: a fixed one-for-one
+    /// `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` records: a fixed one-for-one
     /// schedule phase-locks and stops overlapping the two programs at all. The
     /// generator is a fixed-seed LCG, so this stays a deterministic test of the
     /// deterministic mode.
@@ -915,7 +915,7 @@ mod guest {
 ///
 /// Note what is *not* claimed: the unfenced arm is printed. A whole interpreted
 /// guest instruction separates the store from the load, and
-/// `tests/memory_model_costs.rs` measures that window closing at tens of
+/// `rsemu-cpu-x86/tests/memory_model_costs.rs` measures that window closing at tens of
 /// nanoseconds — so an unfenced arm reading zero is an ordinary outcome and
 /// means the emulator's own overhead covered the window on this run, not that
 /// the guest got the ordering it asked for.
@@ -2135,7 +2135,7 @@ mod machine {
         ///
         /// Not a new defect: `docs/techniques/parallel-execution.md` lists it
         /// first under "what does not work yet" and
-        /// `tests/smp_single_copy_atomicity.rs` measures it — a `Vec<AtomicU8>`
+        /// `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` measures it — a `Vec<AtomicU8>`
         /// accessed by a byte loop, so a four-byte load racing a four-byte
         /// store returns a mixture of the two words, which *Intel SDM* vol. 3
         /// §9.1.1, ARM DDI 0487 B2.2.1 and *RISC-V Unprivileged ISA* §1.4 each

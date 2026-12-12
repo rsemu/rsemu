@@ -5,4 +5,4 @@
 #
 # Empty on purpose: all 512 files (5 080 400 vectors) pass at the pinned
 # corpus commit, registers, memory and the full pin-level bus trace included.
-# docs/cpu/65816.md has the rules the corpus pinned down along the way.
+# rsemu-cpu-w65c816/docs/cpu/65816.md has the rules the corpus pinned down along the way.

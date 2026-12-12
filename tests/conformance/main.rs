@@ -21,7 +21,7 @@
 //!
 //! # Why SingleStepTests is run twice
 //!
-//! `src/cpu/mos6502/conformance.rs` runs the same corpus against the same core
+//! `rsemu-cpu-mos6502/src/conformance.rs` runs the same corpus against the same core
 //! behind `RSEMU_65X02_DIR`, and keeping both was a decision rather than an
 //! oversight. They are not the same measurement:
 //!
@@ -882,33 +882,33 @@ const LEDGERS: &[(&str, bool)] = &[
     ("accuracycoin", false),
     // Same shape as `cpu-arm-v7m-fp` below: there is no permissively licensed
     // ARMv7-A A32 corpus, so the A-profile core's ARMv6/ARMv7 additions are
-    // measured by `src/cpu/arm/aprofile/tests_v7.rs` and this is the list of
+    // measured by `rsemu-cpu-arm/src/aprofile/tests_v7.rs` and this is the list of
     // what they deliberately leave out.
     ("cpu-arm-aprofile-a32", true),
     // ARMv6-M (Cortex-M0/M0+/SC000) in the ARMv7E-M core: no
     // permissively licensed v6-M corpus exists, so this is the list of what
-    // `src/cpu/arm/v7m/v6mtests.rs`, the clang-built v6-M corpus and the
+    // `rsemu-cpu-arm/src/v7m/v6mtests.rs`, the clang-built v6-M corpus and the
     // LLVM encoding cross-check deliberately leave out.
     ("cpu-arm-v6m", true),
     // The ARMv7-M part presets whose manuals are not public -- the SC300
     // today: what `Config::SC300` declines, measured by
-    // `src/cpu/arm/v7m/tests.rs` and the ARMv7-M suite it shares with the
+    // `rsemu-cpu-arm/src/v7m/tests.rs` and the ARMv7-M suite it shares with the
     // Cortex-M3.
     ("cpu-arm-v7m", true),
     // No downloadable VFP corpus exists to key this one to a run: the ARMv7E-M
     // floating-point unit is measured by its in-tree ledger table, its
     // differential against the A64 core's wrapper and the `clang`-built corpus,
-    // all of which live in `src/cpu/arm/v7m`. The file is here because it is a
+    // all of which live in `rsemu-cpu-arm/src/v7m`. The file is here because it is a
     // known-gaps list in the same format and under the same rule — it only ever
     // shrinks — and the parser check below is what keeps it honest.
     ("cpu-arm-v7m-fp", true),
     // The Armv8-M Mainline (Cortex-M33) additions to the same core: no
     // permissively licensed v8-M corpus exists either, so this is the list of
-    // what `src/cpu/arm/v7m/v8mtests.rs` and the built corpus deliberately
+    // what `rsemu-cpu-arm/src/v7m/v8mtests.rs` and the built corpus deliberately
     // leave out -- TrustZone first.
     ("cpu-arm-v8m", true),
     // The Xtensa core: no Xtensa corpus exists to download, so this is keyed
-    // by the hand-encoded programs in `src/cpu/xtensa/conformance.rs`, whose
+    // by the hand-encoded programs in `rsemu-cpu-xtensa/src/conformance.rs`, whose
     // runner reads this file and enforces both halves of the shrink-only rule.
     ("cpu-xtensa", true),
     ("riscv-arch-test", true),

@@ -12,7 +12,7 @@
 // accumulate", or "which NaN survived", so every value below is transcribed
 // from DDI 0487 and cited where it is not obvious. These are *directed tests
 // that happen to run in a guest* — the crate's unit tests assert the same
-// rules against `src/float` directly, and what this file adds is that the
+// rules against `rsemu-float/src` directly, and what this file adds is that the
 // rules survive the whole path: a real `MSR FPCR`, a real instruction fetch,
 // a real `MRS FPSR`.
 //

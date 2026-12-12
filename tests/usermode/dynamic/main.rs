@@ -5,7 +5,7 @@
 //! [`lib.rs`](lib) and points its `PT_INTERP` at `/lib/ld-linux-aarch64.so.1`,
 //! which the script stages from a cross sysroot on the host. The loader that
 //! then runs is a **real** one, doing real relocation processing;
-//! `src/usermode/proof.rs` supplies only what an operating system supplies —
+//! `rsemu-usermode/src/proof.rs` supplies only what an operating system supplies —
 //! the two images at the bases it chose, and an auxiliary vector that
 //! describes each of them to the other.
 //!
@@ -21,7 +21,7 @@
 //! Written against the raw kernel ABI rather than a libc, so `svc`/`ecall`/
 //! `syscall` is written out. The x86-64 arm exists so the same program can be
 //! built for the host and run under `strace`, which is how every level-3
-//! syscall in this tree was settled (`docs/system/usermode-abi.md`).
+//! syscall in this tree was settled (`rsemu-core/docs/system/usermode-abi.md`).
 
 #![no_std]
 #![no_main]

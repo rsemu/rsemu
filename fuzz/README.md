@@ -108,7 +108,7 @@ Then, in order:
    one day in three with identical code. A sentinel a harness asserts on has
    to be *derived from the input* so that it cannot be in it; a constant is
    only a matter of time. `rsemu-core`'s
-   `fuzz/corpus/state_decoder/sentinel-path.snap` is the input that did it.
+   `rsemu-core/fuzz/corpus/state_decoder/sentinel-path.snap` is the input that did it.
 2. **Turn it into a unit test** in the module that owns the code, beside the
    rest of its tests (`CLAUDE.md`, Testing). The fuzz corpus is not a
    regression suite; a `#[test]` is.

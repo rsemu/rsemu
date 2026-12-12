@@ -376,7 +376,7 @@ fn a_machine_with_no_sound_chip_says_so() {
 ///
 /// **No byte of any real ROM**: the program is hand-assembled here from the
 /// MC68000 user manual's instruction formats, exactly as rsemu-dev-amiga's
-/// `tests/amiga_a500_board.rs` builds its own, and the register offsets are
+/// `rsemu-dev-amiga/tests/amiga_a500_board.rs` builds its own, and the register offsets are
 /// the *Amiga Hardware Reference Manual*'s Appendix B.
 ///
 /// It runs out of the ROM's **own** window at `$F80000` rather than out of the
@@ -407,7 +407,7 @@ fn a_machine_with_no_sound_chip_says_so() {
 /// figure. The assertions below are about *level and side* rather than pitch,
 /// because this file is about the host stream; that every word of every block
 /// reaches the channel once and in order is rsemu-dev-amiga's
-/// `tests/amiga_a500_audio_dma.rs`'s claim.
+/// `rsemu-dev-amiga/tests/amiga_a500_audio_dma.rs`'s claim.
 #[cfg(feature = "machine-amiga-a500")]
 fn amiga_tone_rom() -> Vec<u8> {
     const CODE: &[u16] = &[
@@ -606,7 +606,7 @@ fn dominant_hz(a: &[i16], rate: f64) -> f64 {
 ///   rate: **601.5 Hz**. Ten periods in 370 samples is also why the chime is
 ///   seamless across a frame boundary, which is the design the buffer's length
 ///   implies. That number is a measurement of Apple's ROM through this path
-///   rather than a figure from a document, and `docs/platforms/mac-plus.md`
+///   rather than a figure from a document, and `rsemu-dev-mac/docs/platforms/mac-plus.md`
 ///   says how it was taken.
 /// * **It is loud.** The buffer's bytes reach `$06` and `$FA` around a rest of
 ///   `$80` and the ROM chimes at volume 7, so it is very nearly full scale.
