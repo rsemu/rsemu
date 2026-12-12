@@ -375,9 +375,9 @@ fn a_machine_with_no_sound_chip_says_so() {
 /// A Kickstart-shaped image whose "firmware" plays a square wave on channel 0.
 ///
 /// **No byte of any real ROM**: the program is hand-assembled here from the
-/// MC68000 user manual's instruction formats, exactly as `amiga_a500_board.rs`
-/// builds its own, and the register offsets are the *Amiga Hardware Reference
-/// Manual*'s Appendix B.
+/// MC68000 user manual's instruction formats, exactly as rsemu-dev-amiga's
+/// `tests/amiga_a500_board.rs` builds its own, and the register offsets are
+/// the *Amiga Hardware Reference Manual*'s Appendix B.
 ///
 /// It runs out of the ROM's **own** window at `$F80000` rather than out of the
 /// overlay, because the first thing it does is take the overlay away: chip RAM
@@ -406,8 +406,8 @@ fn a_machine_with_no_sound_chip_says_so() {
 /// A recorded file's strongest spectral component is 2.22 kHz, which is that
 /// figure. The assertions below are about *level and side* rather than pitch,
 /// because this file is about the host stream; that every word of every block
-/// reaches the channel once and in order is `tests/amiga_a500_audio_dma.rs`'s
-/// claim.
+/// reaches the channel once and in order is rsemu-dev-amiga's
+/// `tests/amiga_a500_audio_dma.rs`'s claim.
 #[cfg(feature = "machine-amiga-a500")]
 fn amiga_tone_rom() -> Vec<u8> {
     const CODE: &[u16] = &[
