@@ -22,6 +22,8 @@ categories    = ["emulators", "no-std", "virtualization"]
 # The test suites, benchmarks, fuzzers, docs, web front end and project notes
 # stay in the repository; so do the in-tree unit-test files, which are only
 # ever declared under `cfg(test)` and so are never compiled by a dependent.
+# `llms.txt` and `llms-full.txt` are not excluded, on purpose: they are the
+# guide for LLMs and agents, and a dependent's copy of the crate should carry it.
 exclude = [
     "/.github",
     "/benches",

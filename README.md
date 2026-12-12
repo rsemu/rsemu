@@ -110,6 +110,11 @@ MSRV is 1.95. WebAssembly, the C ABI, fuzzing and the dependency list are in
 | [`ROADMAP.md`](ROADMAP.md) | the architecture, the machine description language, the phase plan |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | read before your first patch |
 
+**For LLMs and agents:** [`llms.txt`](llms.txt) is the index, and
+[`llms-full.txt`](llms-full.txt) is one self-contained guide with compiled
+examples: picking a crate, embedding a board, snapshots, record/replay,
+user-mode execution and writing a device.
+
 ## License and provenance
 
 MIT — see [LICENSE](LICENSE).

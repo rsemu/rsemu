@@ -1,0 +1,589 @@
+# rsemu: the guide for LLMs and agents
+
+> rsemu is a multi-architecture machine emulator in pure Rust, MIT-licensed, built bottom-up on a generic framework. This file is self-contained. Every Rust example in it was compiled and run against the 0.2 crates on crates.io. The index version is https://raw.githubusercontent.com/rsemu/rsemu/master/llms.txt.
+
+## 1. What rsemu is, and is not
+
+- **A system emulator.** It covers consoles (NES, SNES, Game Boy, Master System), computers (Apple 1, Amiga, Macintosh Plus/Classic, PC/AT, Q35), Linux `virt` boards (RISC-V, AArch64) and microcontroller boards (STM32, nRF52, SAMD51, RP2350, ESP32, K210, BCM2835).
+- **Described, not compiled in.** A machine is a `.machine` file: oscillators, address spaces, device objects, a memory map and wires. The shipped files are compiled into the family crates, and a path on disk works too.
+- **Deterministic.** Time is integer ratios of crystals, with no floats in the time path. The same inputs give the same `state_hash()` on every host, wasm included. That property is what makes snapshots, record/replay and golden tests work.
+- **`no_std + alloc` core.** It builds for `wasm32-unknown-unknown`, and `unsafe` is confined to seven named subsystems.
+- **Not** a QEMU wrapper, and not derived from any GPL emulator: it is written from datasheets and manuals. It ships **no guest images**, so you bring ROMs, BIOS images, kernels and disks. The exceptions are the Apple 1 and Ben Eater 6502 boards, which carry rsemu's own monitor ROM, and `pc-at`, which gets a BIOS generated in Rust.
+- **Not** an OS. `rsemu-usermode` runs a guest program with no kernel and hands each syscall back to you. The syscall table, ELF loader and file descriptors are your code.
+
+## 2. The crates
+
+All crates are at 0.2 on crates.io, one repository each under https://github.com/rsemu, with docs at `https://docs.rs/<crate>`.
+
+| Crate | Contents |
+| --- | --- |
+| `rsemu-core` | the framework: address spaces (`space`), the clock forest (`clock`), scheduler (`sched`), wires, the `Device` trait, props, snapshots (`state`), record/replay (`record`), the exit seam (`exec`), the `.machine` language and `machine::{Catalog, Machine}`, and the host seams (`host::{chardev, display, audio, input}`) |
+| `rsemu-float`, `rsemu-ir`, `rsemu-jit`, `rsemu-bus` | soft float; the translation IR; the JIT backends and translation cache; bus models (I2C, SPI, UART, PCI, USB, ...) |
+| `rsemu-cpu-*` | `mos6502`, `w65c816`, `z80`, `sm83`, `spc700`, `mips`, `sh4a`, `xtensa`, `m68k`, `riscv`, `x86`, `arm` |
+| `rsemu-usermode` | level-3 execution: `UserMemory`, `ThreadSet`, `GuestClock`, `Journal` |
+| `rsemu-accel` | KVM, on Linux x86-64 only |
+| `rsemu-fw-pcbios` | the PC BIOS, generated in Rust |
+| `rsemu-dev-{platform,storage,display,periph,usb,secure}` | shared devices |
+| `rsemu-dev-{nes,snes,gb,sms,apple,amiga,mac,pc,stm32,rp2,esp32,k210,samd51,nrf52,bcm2835,rcar}` | board families: their devices, `.machine` files and frontend hooks |
+| `rsemu-host` | frontends: gdb stub, monitor, VNC, `minifb` window, PNG capture, media loaders |
+| `rsemu-ffi` | the C ABI |
+| `rsemu` | the umbrella: the CLI binary, the wasm frontend, the composed catalog, and every family re-exported at its old path (`rsemu::cpu::riscv`, `rsemu::dev::stm32`, ...) |
+
+**Features.** Every component is a Cargo feature, and the name is the same in every crate: `cpu-riscv`, `dev-nes`, `machine-stm32f407`, and so on. A feature that names another crate's component turns that crate on. `std` is a default feature. With `default-features = false` you get `no_std + alloc`.
+
+**Picking a dependency.** For a library, depend on `rsemu-core` plus the one family crate whose board you run, with the board's `machine-*` feature. That feature pulls in the CPU and shared-device crates the board needs, and nothing else. Use the `rsemu` umbrella when you want every board at once, or the CLI.
+
+```toml
+[dependencies]
+rsemu-core      = { version = "0.2", features = ["std"] }
+rsemu-dev-apple = { version = "0.2", features = ["std", "machine-apple1"] }
+rsemu-dev-nes   = { version = "0.2", features = ["std", "machine-nes"] }
+```
+
+Some other board features are `rsemu-dev-stm32/machine-stm32f407`, `rsemu-dev-pc/machine-pc-at` and `machine-q35-linux`, `rsemu-dev-platform/machine-riscv-virt` and `machine-arm64-virt`, `rsemu-dev-gb/machine-gameboy`, `rsemu-dev-sms/machine-sms`, `rsemu-dev-snes/machine-snes`, `rsemu-dev-amiga/machine-amiga-a500`, `rsemu-dev-mac/machine-mac-plus`, `rsemu-dev-rp2/machine-rp2350a`, `rsemu-dev-esp32/machine-esp32`, `rsemu-dev-k210/machine-k210` and `rsemu-dev-bcm2835/machine-raspi0`.
+
+The `rsemu` crate on crates.io is still the 0.0.x line, and 0.0.33 was the last release built as a single crate. On `master` it is the umbrella over the 0.2 crates.
+
+## 3. The CLI
+
+```sh
+cargo install rsemu                  # default features: every board and frontend
+rsemu machines                       # the boards in this build, with their media flags
+rsemu run apple1                     # interactive: the terminal is the Apple 1's console
+rsemu run nes-ntsc --cart game.nes --window
+rsemu run pc-at --floppy freedos.img --vnc :5900
+rsemu run q35-linux --media kernel=bzImage --accel kvm     # Linux x86-64 host with /dev/kvm
+rsemu run nes-ntsc --cart game.nes --for 5s --screenshot out.png     # headless, PNG at the end
+rsemu run ./my.machine -p ram=8K     # your own description, a `param` overridden
+rsemu run apple1 --capture console=out.txt --for 10s -p pace=false
+rsemu debug apple1                   # held stopped until GDB attaches on :1234
+rsemu monitor apple1                 # monitor console: device tree, memory, clocks, rewind
+rsemu devices                        # registered device classes
+rsemu describe apple1.pia            # one class: properties, defaults
+rsemu convert board.machine          # text <-> JSON
+```
+
+The media flags are `--cart`, `--rom`, `--disk`, `--bios`, `--vgabios`, `--floppy`, `--floppy2`, `--hd0`, `--hd1`, `--scsi0`, `--cd0`, `--cdrom`, `--flash0`, `--flash1` and `--initrd`. Any other slot is `--media <slot>=<file>`. `--drive <slot>=<file>[,ro|,new=<size>]` backs a slot with a writable image (raw, qcow2, ...). The other run flags are:
+
+| Flag | Meaning |
+| --- | --- |
+| `--for <duration>` | how much virtual time to run |
+| `--console <port>` | attach the terminal to a character port |
+| `--headless` | attach no terminal |
+| `--capture <port>[=<file>]` | drain a character port to stdout or a file |
+| `--screenshot <png>` | write the display when the run ends; needs `display-png` |
+| `--record-audio <wav>` | write the sound when the run ends |
+| `--record-input` / `--replay-input <file>` | record or replay every input |
+| `--gdb <addr>` | serve GDB on that address |
+| `--vnc <addr>` | serve the display over VNC |
+| `--window` | show the display in a native window |
+| `--trace <channel>[=<file>]` | write counters; needs `trace` |
+| `--spin-detect` | report a processor spinning on an unchanging load |
+| `--threading deterministic\|parallel[:N]` | how guest execution uses host threads |
+| `--accel kvm` | run on the host CPU |
+| `-q` | print less |
+
+`rsemu --help` prints the full text. A build with fewer boards is `cargo build --no-default-features --features cli,machine-apple1`.
+
+## 4. Embedding: a board from a catalog
+
+`Catalog` is what one build can emulate: the device registry, the validator's class table, snapshot migrations, boards and frontend hooks. Each family adds its part with `register`, and registering twice is a no-op. `catalog.build(name, media)` is the short form of the code below. The long form exposes `BuildOptions`, which carries `param` overrides, a recorder and display hooks.
+
+This example boots the Apple 1 on rsemu's built-in monitor ROM, types at it, and takes a snapshot:
+
+```rust
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::chardev::ports;
+use rsemu_core::machine::{self, Catalog};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // 1. A catalog holding exactly the families this program links.
+    let mut catalog = Catalog::new();
+    rsemu_dev_apple::register(&mut catalog)?; // registers the 6502 family too
+
+    // 2. Build options wired to the catalog, plus media and `param` overrides.
+    //    The Apple 1 needs a ROM in its `rom` slot; the catalog carries
+    //    rsemu's own monitor (RSMON) as a built-in image for it.
+    let rom = catalog
+        .builtins("apple1")
+        .iter()
+        .find(|image| image.slot == "rom")
+        .ok_or("no built-in ROM")?;
+    let options = catalog
+        .build_options()
+        .with_media("rom", rom.bytes)
+        .with_param("pace", "false"); // release characters at once, not at 60 Hz
+
+    // 3. Build the board from its description. `build` is the same pipeline
+    //    `Catalog::build(name, media)` runs, with the options exposed.
+    let entry = catalog.machine("apple1").ok_or("no apple1 in the catalog")?;
+    let mut m = machine::build(entry.name, entry.source, catalog.registry(), &options)?;
+
+    // 4. The far end of the board's terminal: a character port named by the
+    //    machine file (`param console = "console"`).
+    let console = ports::open(&options.realize.hosts, "console")?;
+    console.feed(b"FF00\r");
+
+    // 5. Run for virtual time. Nothing here reads the wall clock.
+    m.run_for(GlobalTime::from_nanos(500_000_000))?;
+    print!("{}", String::from_utf8_lossy(&console.drain()).replace('\r', "\n"));
+
+    // 6. Snapshot, hash, restore.
+    let hash = m.state_hash()?;
+    let snapshot = m.save()?;
+    m.run_for(GlobalTime::from_nanos(100_000_000))?;
+    m.load(&snapshot)?;
+    assert_eq!(m.state_hash()?, hash);
+    println!("\nstate hash {hash:#018x}, snapshot {} bytes", snapshot.len());
+    Ok(())
+}
+```
+
+Output:
+
+```text
+RSMON
+>FF00
+FF00: D8 A2 FF 9A A9 7F 8D 12
+>
+state hash 0xa0e05da69bd92e50, snapshot 4871 bytes
+```
+
+Points to know:
+
+- `catalog.build("nes-ntsc", &[("cart", &bytes)])` returns `(Machine, Arc<HostObjects>)`. A slot the description names but you leave unbound is an error. `catalog.machines()` lists `CatalogEntry { name, summary, media, source }`, and `media` holds the slot names.
+- To run your own description, pass its text: `machine::build("my", &text, catalog.registry(), &catalog.build_options())`. Errors print as `file:line:col` with a caret.
+- `Machine` also has `run_until`, `run_quantum`, `reset(ResetKind)`, `space(name)`, `device(path)`, `now()`, `load_with` and `nondeterministic_state_hash`. `state_hash` is refused in `parallel` threading.
+- The far end of a character port is `ports::open(&hosts, name)`. It returns `Arc<CharPort>`, with `feed(&[u8])`, `drain() -> Vec<u8>` and `pending_output()`. Call `ports::names(&hosts)` to list the ports.
+- Guest memory is reached by address, never as a `&mut [u8]`: `m.space("cpubus").unwrap().read(addr, Width::U8, MemAttrs::DEBUG)`. Use `MemAttrs::DEBUG` from tooling, so the read has no side effects.
+
+## 5. Embedding: the framebuffer
+
+Display hooks come from the families. Install them on the options **before** the build, then take the scanout **once** after it:
+
+```rust
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::display::{Surface, install_hooks, take_scanout};
+use rsemu_core::machine::{self, Catalog};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let path = std::env::args().nth(1).ok_or("usage: nesframe <cart.nes>")?;
+    let cart = std::fs::read(path)?;
+
+    let mut catalog = Catalog::new();
+    rsemu_dev_nes::register(&mut catalog)?;
+
+    // Display hooks intercept the family's video device at build time so the
+    // built machine leaves a scanout handle behind. Install before building.
+    let mut options = catalog.build_options().with_media("cart", cart);
+    install_hooks(catalog.hooks().display(), &mut options)?;
+    let entry = catalog.machine("nes-ntsc").ok_or("no nes-ntsc")?;
+    let mut m = machine::build(entry.name, entry.source, catalog.registry(), &options)?;
+
+    // Take the scanout once per build; a second take finds nothing.
+    let scanout = take_scanout(catalog.hooks().display(), &options.realize.hosts, &m)
+        .ok_or("this machine has no display")?;
+    let mut frame = Surface::for_scanout(scanout.as_ref());
+
+    m.run_for(GlobalTime::from_nanos(1_000_000_000))?; // one second of guest time
+    scanout.capture(&mut frame);
+    println!(
+        "{}x{}, {} bytes, frame {}",
+        frame.width(),
+        frame.height(),
+        frame.pixels().len(),
+        scanout.frame_counter()
+    );
+    Ok(())
+}
+```
+
+On an NROM cartridge this prints `256x240, 245760 bytes, frame 60`. `Surface` has `format()`, `stride()`, `pixels()` and `as_ptr()`. The audio hooks (`catalog.hooks().audio()`) and input hooks (`input()`, `pads()`) follow the same pattern. `rsemu-host` builds on these hooks for its window, VNC server and PNG writer.
+
+## 6. Record and replay
+
+Every non-deterministic input reaches the machine through a `Recorder`. Put one in `options.realize.recorder` **before** the build. The build then seals the host-object table onto it, so the board's console and pads are wired to the recorder without you naming them. A board with an input that cannot be recorded refuses to build.
+
+```rust
+use std::sync::Arc;
+
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::chardev::ports;
+use rsemu_core::machine::{self, BuildOptions, Catalog, Machine};
+use rsemu_core::record::{InputLog, Recorder};
+
+/// Build the Apple 1 with `recorder` attached before realize, so the build
+/// seals every input door the board opens (its console) onto the recorder.
+fn build(catalog: &Catalog, recorder: Arc<Recorder>) -> rsemu_core::Result<(Machine, BuildOptions)> {
+    let rom = catalog.builtins("apple1")[0].bytes;
+    let mut options = catalog
+        .build_options()
+        .with_media("rom", rom)
+        .with_param("pace", "false");
+    options.realize.recorder = Some(recorder);
+    let entry = catalog.machine("apple1").expect("registered above");
+    let m = machine::build(entry.name, entry.source, catalog.registry(), &options)?;
+    Ok((m, options))
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut catalog = Catalog::new();
+    rsemu_dev_apple::register(&mut catalog)?;
+    let step = GlobalTime::from_nanos(100_000_000);
+
+    // Record: host input is *posted* to the recorder, which stamps it with the
+    // virtual instant it is delivered at.
+    let recorder = Arc::new(Recorder::recording());
+    let (mut m, _options) = build(&catalog, Arc::clone(&recorder))?;
+    let channel = ports::channel("console");
+    m.run_for(step)?;
+    recorder.post(&channel, b"FF00\r")?;
+    m.run_for(step)?;
+    recorder.post(&channel, b"FF08.FF0F\r")?;
+    m.run_for(step)?;
+    let recorded_hash = m.state_hash()?;
+    let log_bytes = recorder.log().encode()?; // what --record-input writes
+
+    // Replay: a fresh build driven from the log; live input is ignored.
+    let log = InputLog::decode(&log_bytes)?;
+    assert_eq!(log.len(), 2, "both inputs were logged");
+    let (mut m, _options) = build(&catalog, Arc::new(Recorder::replaying(log)))?;
+    for _ in 0..3 {
+        m.run_for(step)?;
+    }
+    assert_eq!(m.state_hash()?, recorded_hash);
+    println!("replayed bit for bit: {recorded_hash:#018x}");
+    Ok(())
+}
+```
+
+Record/replay and `state_hash` require deterministic threading, which is the default. A replay into a differently shaped board fails with a diff.
+
+## 7. User-mode execution (level 3)
+
+`rsemu_core::exec::ExitingCore` is a core that runs until something in its exit mask happens. `ExitMask::USER` makes `SYSCALL` and `FAULT` leave the core instead of vectoring into a guest kernel. After a `SYSCALL` the core's PC is already *past* the instruction, so you write the result register and resume. To retry the call, use `set_pc(exit.pc)`. `rsemu-usermode` adds a device-free memory map (`UserMemory`), tick-quantum thread scheduling (`ThreadSet`), virtual time (`GuestClock`) and a record/replay funnel for syscall answers (`Journal`).
+
+The cores that implement `ExitingCore` are:
+
+- `rsemu_cpu_riscv::Hart`
+- `rsemu_cpu_arm::a64::Cpu`, `rsemu_cpu_arm::aprofile::Arm` and `rsemu_cpu_arm::v7m::ArmV7m`
+- `rsemu_cpu_x86::X86`
+- `rsemu_cpu_m68k::M68k`
+- the MIPS, SH-4A and Xtensa `Cpu` types
+- the KVM `Vcpu` in `rsemu-accel`
+
+The 6502, 65C816, Z80, SM83 and SPC700 do not implement it. Real Linux binaries have been run this way on RISC-V and AArch64, statically and dynamically linked, and statically linked on x86-64. The register conventions for each core are in the `rsemu-usermode` crate docs.
+
+```toml
+[dependencies]
+rsemu-core      = { version = "0.2", features = ["std"] }
+rsemu-usermode  = { version = "0.2", features = ["std", "usermode"] }
+rsemu-cpu-riscv = { version = "0.2", features = ["std", "cpu-riscv"] }
+```
+
+```rust
+use std::sync::Arc;
+
+use rsemu_core::exec::{ExitMask, ExitReason, ExitingCore};
+use rsemu_cpu_riscv::csr::Priv;
+use rsemu_cpu_riscv::{Config, Hart};
+use rsemu_usermode::{GuestClock, Prot, ThreadSet, UserMemory};
+
+const TEXT: u64 = 0x1_0000;
+const DATA: u64 = 0x2_0000;
+const STACK_TOP: u64 = 0x8000_0000;
+// Linux RV64 syscall numbers: the consumer's knowledge, not rsemu's.
+const SYS_WRITE: u64 = 64;
+const SYS_EXIT: u64 = 93;
+
+/// `li rd, value` as a `lui`/`addi` pair (RISC-V unprivileged spec, I/U-type).
+fn li(rd: u32, value: u64) -> [u32; 2] {
+    let lo = (value & 0xfff) as i32;
+    let lo = if lo & 0x800 != 0 { lo - 0x1000 } else { lo };
+    let hi = ((value as i64 - i64::from(lo)) >> 12) as u32 & 0xf_ffff;
+    let lui = (hi << 12) | (rd << 7) | 0b011_0111;
+    let addi = ((lo as u32) << 20) | (rd << 15) | (rd << 7) | 0b001_0011;
+    [lui, addi]
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let msg = b"hello from level 3\n";
+    let mut code = Vec::new();
+    for (rd, v) in [(10, 1), (11, DATA), (12, msg.len() as u64), (17, SYS_WRITE)] {
+        code.extend(li(rd, v));
+    }
+    code.push(0x0000_0073); // ecall
+    code.extend(li(10, 0));
+    code.extend(li(17, SYS_EXIT));
+    code.push(0x0000_0073); // ecall
+    let code: Vec<u8> = code.iter().flat_map(|w| w.to_le_bytes()).collect();
+
+    // A memory map with no devices in it: 48-bit guest address space.
+    let mem = Arc::new(UserMemory::new(48));
+    mem.map_at(TEXT, 0x1000, Prot::RX, "text")?;
+    mem.map_at(DATA, 0x1000, Prot::READ, "rodata")?;
+    mem.map_at(STACK_TOP - 0x4000, 0x4000, Prot::RW, "[stack]")?;
+    mem.init_bytes(TEXT, &code)?;
+    mem.init_bytes(DATA, msg)?;
+
+    // A hart in user mode over that map. No PMP entries: nothing to program them.
+    let hart = Arc::new(Hart::new(Config { pmp_count: 0, ..Config::rv64gc() }));
+    hart.attach_space(Arc::clone(mem.space()));
+    hart.set_pc(TEXT);
+    hart.set_sp(STACK_TOP - 0x100);
+    let mut csrs = hart.csrs();
+    csrs.priv_mode = Priv::User;
+    hart.set_csrs(csrs);
+    hart.set_exit_mask(ExitMask::USER); // syscalls and faults leave the core
+
+    let threads = ThreadSet::new(Arc::new(GuestClock::new()));
+    let id = threads.insert(Arc::clone(&hart) as Arc<dyn ExitingCore>);
+    while let Some(stop) = threads.run_next() {
+        let Some(exit) = stop.exit else { continue }; // quantum ended
+        match exit.reason {
+            ExitReason::SYSCALL => match hart.x(17) {
+                SYS_WRITE => {
+                    let mut buf = vec![0; hart.x(12) as usize];
+                    mem.read_bytes(hart.x(11), &mut buf)?;
+                    print!("{}", String::from_utf8_lossy(&buf));
+                    hart.set_x(10, buf.len() as u64); // result register; pc is already past the ecall
+                }
+                SYS_EXIT => {
+                    println!("exit({})", hart.x(10));
+                    threads.remove(id);
+                }
+                n => return Err(format!("unhandled syscall {n}").into()),
+            },
+            other => return Err(format!("{other:?} at {:#x}", exit.pc).into()),
+        }
+    }
+    Ok(())
+}
+```
+
+It prints `hello from level 3` and then `exit(0)`. To drive a single core without `ThreadSet`, call `core.run_to_exit(budget)`. It returns `Run { consumed, exit: Option<Exit> }`, and `Exit` carries `reason`, `pc`, `len`, `access`, `detail` and `address`.
+
+## 8. Writing a device
+
+A device is a `DeviceClass` (a static: name, state version, properties, constructor) plus a type implementing `Device`. If it takes part in the memory map or the wire graph, it also implements `machine::Instance`. The rules from CLAUDE.md are:
+
+- **Two-phase construction.** `new(props)` validates and allocates. `realize(ctx)` performs every outward action, such as opening a host port or posting an event. Nothing observable happens before realize.
+- **`MemAttrs::debug`.** A debug access (debugger, monitor, snapshot) must not pop a FIFO, clear a status bit or advance a pointer.
+- **`save`/`load`.** Every stateful device has the pair and a round-trip test that asserts an identical state hash. Bump `version` and register a migration when the layout changes.
+- **`Send + Sync`, no `std::sync`, no wall clock, no threads.** Inside an rsemu crate, use `alloc::sync::Arc`, `core::sync::atomic` and `rsemu_core::sync::{Mutex, LockRank}`. Time comes from the scheduler (register an event), never from the host.
+- **Registration is explicit.** Write `register(&mut Registry)`, `bind(&mut Bindings)` and `schema() -> ClassSchema`, and hand all three to `Catalog::add_classes` inside your family's `Catalog::family(key, ...)`.
+
+This example is a counter register that advances on each guest read. A debug read only peeks.
+
+```rust
+//! A minimal memory-mapped device: a 32-bit counter that advances each time
+//! the guest reads it. Debug reads (gdb, the monitor, snapshots) must not.
+extern crate alloc;
+
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicU32, Ordering};
+
+use rsemu_core::device::{Device, DeviceClass, RealizeCtx, ResetKind};
+use rsemu_core::machine::validate::ClassSchema;
+use rsemu_core::machine::{Bindings, Catalog, CatalogEntry, Instance};
+use rsemu_core::props::Props;
+use rsemu_core::space::{MemAttrs, MemOps, MemResult, Region, RegionRef};
+use rsemu_core::state::{ChunkReader, ChunkWriter, Sink, Source};
+use rsemu_core::value::Width;
+use rsemu_core::{Registry, Result};
+
+const CLASS_NAME: &str = "example.counter";
+
+#[derive(Debug, Default)]
+struct Regs {
+    count: AtomicU32,
+}
+
+impl MemOps for Regs {
+    fn read(&self, _offset: u64, dst: &mut [u8], attrs: MemAttrs) -> MemResult {
+        // MemAttrs::debug: a side-effect-free peek.
+        let v = if attrs.debug {
+            self.count.load(Ordering::Relaxed)
+        } else {
+            self.count.fetch_add(1, Ordering::Relaxed)
+        };
+        let bytes = v.to_le_bytes();
+        let n = dst.len().min(4);
+        dst[..n].copy_from_slice(&bytes[..n]);
+        Ok(())
+    }
+
+    fn write(&self, _offset: u64, _src: &[u8], _attrs: MemAttrs) -> MemResult {
+        Ok(()) // read-only register; writes are ignored
+    }
+}
+
+#[derive(Debug)]
+pub struct Counter {
+    regs: Arc<Regs>,
+    region: RegionRef,
+}
+
+impl Counter {
+    /// Phase one: validate properties and allocate. Nothing outward happens here.
+    pub fn new(props: &Props) -> Result<Counter> {
+        props.reader().finish()?; // no properties: refuse unknown ones
+        let regs = Arc::new(Regs::default());
+        let region: RegionRef = Arc::new(Region::io(
+            CLASS_NAME,
+            4,
+            Arc::clone(&regs) as Arc<dyn MemOps>,
+        ));
+        Ok(Counter { regs, region })
+    }
+}
+
+pub static CLASS: DeviceClass = DeviceClass {
+    name: CLASS_NAME,
+    version: 1, // bump with a migration when the saved layout changes
+    summary: "a counter that advances on every non-debug read",
+    properties: &[],
+    construct: |props| Ok(Box::new(Counter::new(props)?)),
+};
+
+impl Device for Counter {
+    fn class(&self) -> &'static DeviceClass {
+        &CLASS
+    }
+    /// Phase two: outward actions (opening host ports, posting events) go here.
+    fn realize(&self, _ctx: &mut RealizeCtx<'_>) -> Result<()> {
+        Ok(())
+    }
+    fn reset(&self, _kind: ResetKind) {
+        self.regs.count.store(0, Ordering::Relaxed);
+    }
+    fn region(&self, name: &str) -> Option<RegionRef> {
+        matches!(name, "" | "regs").then(|| Arc::clone(&self.region))
+    }
+    fn save(&self, w: &mut ChunkWriter<'_>) -> Result<()> {
+        w.write_u32(self.regs.count.load(Ordering::Relaxed))
+    }
+    fn load(&self, r: &mut ChunkReader<'_>) -> Result<()> {
+        self.regs.count.store(r.read_u32()?, Ordering::Relaxed);
+        Ok(())
+    }
+}
+
+impl Instance for Counter {}
+
+fn register(registry: &mut Registry) -> Result<()> {
+    registry.add(&CLASS)
+}
+fn bind(bindings: &mut Bindings) -> Result<()> {
+    bindings.bind(CLASS_NAME, |props| Ok(Arc::new(Counter::new(props)?)))
+}
+fn schema() -> ClassSchema {
+    ClassSchema::new(CLASS_NAME).region("").region("regs")
+}
+
+static DEMO: CatalogEntry = CatalogEntry {
+    name: "counter-demo",
+    summary: "4 KiB of RAM and one counter",
+    media: &[],
+    source: r#"machine "counter-demo" {
+        space bus { width = 16 }
+        object ram "ram" { size = 0x1000 }
+        object ctr "example.counter" { }
+        map bus 0x0000 size 0x1000 = ram
+        map bus 0x8000 size 4 = ctr
+    }"#,
+};
+
+fn main() -> Result<()> {
+    let mut catalog = Catalog::new();
+    catalog.family("example", |c| {
+        c.add_classes(register, bind, [schema()])?;
+        c.add_machine(&DEMO)
+    })?;
+    let (mut m, _hosts) = catalog.build("counter-demo", &[])?;
+
+    let bus = m.space("bus").expect("declared in the description");
+    assert_eq!(bus.read(0x8000, Width::U32, MemAttrs::DEFAULT)?, 0);
+    assert_eq!(bus.read(0x8000, Width::U32, MemAttrs::DEFAULT)?, 1);
+    assert_eq!(bus.read(0x8000, Width::U32, MemAttrs::DEBUG)?, 2); // peek
+    assert_eq!(bus.read(0x8000, Width::U32, MemAttrs::DEBUG)?, 2); // still 2
+
+    // The save/load round trip every stateful device ships a test for.
+    let before = m.state_hash()?;
+    let snapshot = m.save()?;
+    bus.read(0x8000, Width::U32, MemAttrs::DEFAULT)?;
+    assert_ne!(m.state_hash()?, before);
+    m.load(&snapshot)?;
+    assert_eq!(m.state_hash()?, before);
+    println!("counter device ok, state hash {before:#018x}");
+    Ok(())
+}
+```
+
+Properties are read with `props.reader()`, then `r.or("name", default)?` or `r.require::<T>("name")?`, then `r.finish()?`, which rejects unknown keys. List them in `DeviceClass::properties` as `PropertySpec`, and in the schema as `PropSchema`. In the rsemu repositories, put the tests in a `#[cfg(test)] mod tests` at the bottom of the file (or in a `tests.rs` beside it), and cite the datasheet section a register's behaviour comes from.
+
+## 9. The `.machine` language in brief
+
+```text
+machine "apple1" {
+  param ram = 4K                          # overridable: -p ram=8K / .with_param("ram", "8K")
+  osc master = 315000000/22 Hz            # rational, never rounded
+  osc video = 60 Hz                       # a second clock tree
+  space cpubus { width = 16, unassigned = open-bus }
+  object wram "ram" { size = ram }        # instance `wram` of class `ram`
+  object cpu "cpu.mos6502" { clock = master / 14, space = cpubus, engine = "interp", decimal = true }
+  object pia "apple1.pia" { clock = video, port = "console" }
+  object rom "apple1.rom" { rom = "rom" } # a media slot, bound by the caller
+  map cpubus 0x0000 size ram   = wram
+  map cpubus 0xd010 size 0x10  = mirror(pia)
+  map cpubus 0xff00 size 0x100 = rom
+}
+```
+
+The block above is an abridged copy of `machines/apple1.machine`. The language also has `wire a.out -> b.in`, `include "x.machine"`, `machine "b" extends "a" { ... }` with `drop object x` and `replace object y "class" { ... }` inside it, `template`, `for i in 0..4 { ... }`, `threading` and `quantum`. The built-in classes are `ram`, `rom`, `clock`, `gnd`/`vcc` and the `wire.and`/`or`/`not` gates. ROADMAP.md §5 has the reference, and `rsemu describe <class>` shows any class's properties.
+
+## 10. `no_std` and WebAssembly
+
+- `default-features = false` on any rsemu crate gives `no_std + alloc`, and CI builds it on every commit. `std` code lives in the host frontends, the JIT and accel crates, and the block and network backends.
+- The browser module has no `wasm-bindgen`. Build it with `cargo rustc --crate-type cdylib --target wasm32-unknown-unknown --no-default-features --features wasm --release`, or with `--features demo` for the demo page's machines. The demo runs at https://rsemu.github.io/rsemu/.
+- `wasm32-wasip1-threads` with the `wasm-threads` feature is the stable threaded target. The non-threaded `wasm32-unknown-unknown` build is supported, not a fallback.
+- The C library is `cargo rustc --lib --release --features ffi --crate-type staticlib` (or `cdylib`), with the header `include/rsemu.h`.
+
+## 11. The umbrella crate
+
+With the `rsemu` crate, every family the features enable is composed for you. This builds against `rsemu` on `master` with `default-features = false, features = ["std", "machine-apple1"]`:
+
+```rust
+use rsemu::core::clock::GlobalTime;
+use rsemu::host::chardev::ports;
+use rsemu::machine::catalog;
+
+fn main() -> rsemu::Result<()> {
+    // Every family this build's features enabled, composed into one Catalog.
+    let catalog = catalog::compose()?;
+    for entry in catalog.machines() {
+        println!("{:<16} {}", entry.name, entry.summary);
+    }
+
+    let rom = catalog::builtins("apple1")[0].bytes;
+    let (mut m, hosts) = catalog.build("apple1", &[("rom", rom)])?;
+    let console = ports::open(&hosts, "console")?;
+    console.feed(b"FF00\r");
+    m.run_for(GlobalTime::from_nanos(2_000_000_000))?;
+    print!("{}", String::from_utf8_lossy(&console.drain()).replace('\r', "\n"));
+    println!("\n{}", rsemu::VERSION);
+    Ok(())
+}
+```
+
+`rsemu::machine::catalog` also has `build_catalog(name, media)`, `build_catalog_with_hosts`, `machines()`, `registry()` and `build_options()`.
+
+## 12. Rules for agents working on rsemu itself
+
+Read https://github.com/rsemu/rsemu/blob/master/CLAUDE.md before writing code. The rules that matter most are:
+
+- **Provenance.** Never open QEMU, Unicorn, Bochs, MAME, DOSBox or any GPL/LGPL/AGPL source, not even to look. Work from datasheets and manuals. Permissive code (MIT/BSD/Apache) is fine with attribution, and TianoCore EDK II is BSD-2-Clause-Patent and readable.
+- **Family code lives in its own crate's repository**, such as `rsemu-dev-stm32`, not under `rsemu/src`. Use `rsemu-dev/clone-all.sh` to check them out side by side.
+- **Types and arithmetic.** Guest addresses and sizes are `u64`, never `usize`. Guest arithmetic uses explicit `wrapping_*` or `checked_*`. Use no `HashMap` iteration in guest-visible state, and no floats in the time path.
+- **Commits** follow Conventional Commits (`feat(cpu-arm): ...`, `fix(space): ...`). Never mark a change as breaking yourself.

@@ -3,6 +3,7 @@
 //! The crate is organised as one always-compiled emulation [`core`], with every
 //! other component behind its own Cargo feature. See `ROADMAP.md` for the
 //! architecture and `CLAUDE.md` for the rules this code is written under.
+//! An LLM or agent should start at `llms.txt`, which ships with the crate.
 //!
 //! # Status
 //!

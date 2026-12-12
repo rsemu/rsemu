@@ -1,0 +1,78 @@
+# rsemu
+
+> rsemu is a multi-architecture machine emulator in pure Rust, MIT-licensed. Machines are described in `.machine` files instead of being compiled in. The framework (address spaces, clock domains, wires, devices, scheduler, snapshots) comes first, and CPU cores, buses and boards are components on top of it. Runs are deterministic: the same inputs give the same state hash on every host, wasm included. It ships as 44 crates under github.com/rsemu (0.2 on crates.io), plus the `rsemu` umbrella: the CLI, the browser frontend, and re-exports of every family behind Cargo features.
+
+**What it is:** a system emulator. It runs NES, SNES, Game Boy, Master System, Apple 1, Amiga, Macintosh Plus/Classic, PC/AT and Q35 PCs, RISC-V and AArch64 `virt` Linux machines, and STM32, nRF52, SAMD51, RP2350, ESP32, K210 and Raspberry Pi Zero boards. Its CPU cores are 6502, 65C816, Z80, SM83, SPC700, x86 (8086 to x86-64), 680x0, MIPS R3000A, SH-4A, Xtensa, RV64GC and ARM (v5TE to v7-A, v6-M/v7-M/v8-M, AArch64). It also offers a user-mode ("level 3") seam: a guest program can run with no guest kernel while your Rust code services its syscalls.
+
+**What it is not:** it is not a QEMU fork or wrapper, and it is not derived from any GPL emulator. It ships no ROMs, BIOS images or guest kernels: you supply the media (the Apple 1 and Ben Eater boards carry rsemu's own monitor ROM, and `pc-at` has a generated BIOS). It has no syscall table, ELF loader or process model. Those belong to the consumer of `rsemu-usermode`.
+
+**Choosing a dependency.** To embed, depend on `rsemu-core` plus the one family crate whose boards you run, with that board's `machine-*` feature. Every component is a feature with the same name in every crate. `std` is a default feature, and `default-features = false` gives the `no_std + alloc` build.
+
+| Job | Depend on |
+| --- | --- |
+| Framework only: build machines from `.machine` text, write devices | `rsemu-core` |
+| NES / SNES / Game Boy / Master System | `rsemu-dev-nes` (`machine-nes`), `rsemu-dev-snes` (`machine-snes`), `rsemu-dev-gb` (`machine-gameboy`), `rsemu-dev-sms` (`machine-sms`) |
+| Apple 1, Ben Eater 6502 | `rsemu-dev-apple` (`machine-apple1`, `machine-beneater`) |
+| PC/AT, Q35 | `rsemu-dev-pc` (`machine-pc-at`, `machine-q35-linux`, ...) |
+| RISC-V / AArch64 `virt` boards | `rsemu-dev-platform` (`machine-riscv-virt`, `machine-arm64-virt`) |
+| Microcontroller boards | `rsemu-dev-stm32` (`machine-stm32f407`, ...), `rsemu-dev-nrf52`, `rsemu-dev-samd51`, `rsemu-dev-rp2`, `rsemu-dev-esp32`, `rsemu-dev-k210`, `rsemu-dev-bcm2835` |
+| Amiga, Macintosh | `rsemu-dev-amiga` (`machine-amiga-a500`, ...), `rsemu-dev-mac` (`machine-mac-plus`, ...) |
+| One CPU core on its own | `rsemu-cpu-{mos6502,w65c816,z80,sm83,spc700,mips,sh4a,xtensa,m68k,riscv,x86,arm}` |
+| Run a guest program with no kernel (level 3) | `rsemu-usermode` plus a CPU crate |
+| gdb stub, monitor console, VNC, native window, PNG capture | `rsemu-host` (`gdb`, `monitor`, `vnc`, `window`, `display-png`) |
+| KVM acceleration (Linux x86-64) | `rsemu-accel` |
+| C ABI | `rsemu-ffi` |
+| Every board at once, the composed catalog, the CLI | `rsemu` with features (`rsemu::machine::catalog::compose()`) |
+
+The `rsemu` umbrella on crates.io is still the 0.0.x line, and 0.0.33 was the last release built as one crate. On `master` it re-exports the 0.2 family crates at the old paths (`rsemu::core`, `rsemu::machine`, `rsemu::cpu::*`, `rsemu::dev::*`). A family crate registers itself into a `rsemu_core::machine::Catalog` with `rsemu_dev_x::register(&mut catalog)?`. `catalog.build(name, &[(slot, bytes)])` then returns `(Machine, Arc<HostObjects>)`. Drive the machine with `run_for(GlobalTime)`, and use `save`/`load`/`state_hash` for snapshots.
+
+**CLI:** `cargo install rsemu` installs the CLI. Then `rsemu machines` lists the boards in your build, `rsemu run <machine|file.machine> [--cart|--rom|--disk|--bios|--hd0|--media <slot>=<file>] [-p name=value] [--for 1s]` runs one, and `rsemu debug <machine>` starts it stopped under GDB on :1234. `rsemu monitor <machine>` opens the monitor console. `rsemu devices` and `rsemu describe <class>` list the device classes, and `rsemu convert <machine>` translates between the text and JSON forms. The run flags include `--console`, `--headless`, `--capture <port>[=<file>]`, `--screenshot <png>`, `--record-audio <wav>`, `--record-input`/`--replay-input <log>`, `--gdb`, `--vnc`, `--window`, `--trace`, `--threading` and `--accel kvm`.
+
+**Rules for code written against or inside rsemu:** read CLAUDE.md first. Never read QEMU or any GPL/LGPL emulator source. TianoCore EDK II is permitted. Guest addresses are `u64`. Nothing under `core`/`cpu`/`dev`/`machine` names `std::sync` or the wall clock. Devices are `Send + Sync`, use two-phase `new`/`realize`, ship a `save`/`load` round-trip test, and honour `MemAttrs::debug`.
+
+## Start here
+
+- [llms-full.txt](https://raw.githubusercontent.com/rsemu/rsemu/master/llms-full.txt): one self-contained guide with compiled, runnable Rust examples covering a catalog board, a console, snapshots, the framebuffer, record/replay, user-mode execution and a custom device
+- [README](https://github.com/rsemu/rsemu/blob/master/README.md): what runs, how to build, and the provenance policy
+- [Browser demo](https://rsemu.github.io/rsemu/): rsemu compiled to wasm, running NES, Game Boy, Apple 1 and PC/AT in a tab
+
+## Using the CLI
+
+- [Board status](https://github.com/rsemu/rsemu/blob/master/docs/boards.md): every board that boots third-party software, the media it needs, and where it stops
+- [Conformance results](https://github.com/rsemu/rsemu/blob/master/docs/status.md): measured results per CPU core, and the machine list
+- [Machine files](https://github.com/rsemu/rsemu/tree/master/machines): the shipped `.machine` descriptions; copy one and edit it, and pass the path to `rsemu run`
+- [CLI source](https://github.com/rsemu/rsemu/blob/master/src/bin/rsemu.rs): the `USAGE` text at the top is the authoritative flag list (`rsemu --help` prints it)
+
+## Embedding
+
+- [rsemu-core on docs.rs](https://docs.rs/rsemu-core): `machine::{Catalog, Machine, BuildOptions, build}`, `clock::GlobalTime`, `host::chardev::ports`, `host::display::{install_hooks, take_scanout, Surface}`, `record::{Recorder, InputLog}`
+- [Split design](https://github.com/rsemu/rsemu/blob/master/docs/split/design.md): the crate map (§1.2, §1.3), the dependency DAG, the composable `Catalog` (§2.1) and two downstream examples (§6)
+- [Machine description language](https://github.com/rsemu/rsemu/blob/master/ROADMAP.md#5-the-machine-description-language): `machine`, `param`, `osc`, `space`, `object`, `map`, `wire`, `include`, `extends`, `template`, loops
+- [rsemu-ffi on docs.rs](https://docs.rs/rsemu-ffi): the C ABI (`rsemu_config_new`, `rsemu_machine_new`, `rsemu_machine_run_ns`, ...), and its header [include/rsemu.h](https://github.com/rsemu/rsemu/blob/master/include/rsemu.h)
+- [rsemu-host on docs.rs](https://docs.rs/rsemu-host): the gdb stub, monitor, VNC server, `minifb` window and PNG writer, all driven through the catalog's hooks
+- [Execution engines](https://github.com/rsemu/rsemu/blob/master/docs/execution.md): the interpreter, translation IR, JIT backends and KVM
+
+## User-mode (level 3)
+
+- [rsemu-usermode on docs.rs](https://docs.rs/rsemu-usermode): `UserMemory`, `ThreadSet`, `GuestClock`, `Journal`; the crate docs list the per-core register conventions
+- [ExitingCore](https://docs.rs/rsemu-core/latest/rsemu_core/exec/trait.ExitingCore.html): `run_to_exit(budget) -> Run`, `ExitMask::USER`, and `ExitReason::{SYSCALL, FAULT, BREAKPOINT, HALT}`. It is implemented by the RISC-V `Hart`, ARM `a64::Cpu`, `aprofile::Arm` and `v7m::ArmV7m`, `X86`, `M68k`, the MIPS, SH-4A and Xtensa `Cpu`, and the KVM `Vcpu`. It is not implemented by the 6502, 65C816, Z80, SM83 or SPC700
+- [User-mode ABI notes](https://github.com/rsemu/rsemu/blob/master/docs/system/usermode-abi.md): what the consumer owns, and the real binaries proven on RISC-V, AArch64 and x86-64
+
+## Writing devices and contributing
+
+- [CLAUDE.md](https://github.com/rsemu/rsemu/blob/master/CLAUDE.md): the design rules (provenance, crate shape, dependencies, `no_std`, `unsafe`, concurrency, determinism, devices, commit messages). Read it before writing any code
+- [CONTRIBUTING.md](https://github.com/rsemu/rsemu/blob/master/CONTRIBUTING.md): before your first patch
+- [Design principles](https://github.com/rsemu/rsemu/blob/master/docs/design.md): the reasoning behind determinism, the clock forest and the `no_std` core
+- [Documentation index](https://github.com/rsemu/rsemu/blob/master/docs/README.md): the primary sources (datasheets, manuals), and a page per CPU, device and board
+- [rsemu-dev](https://github.com/rsemu/rsemu-dev): `clone-all.sh` checks out every crate side by side and patches them together. Family code is changed in its own crate's repository, not in `rsemu`
+
+## no_std and WebAssembly
+
+- [Building](https://github.com/rsemu/rsemu/blob/master/docs/building.md): the gate script, fuzzing, the wasm module (`--target wasm32-unknown-unknown --no-default-features --features wasm`) and the C library (`--features ffi --crate-type staticlib`)
+- [Browser frontend](https://github.com/rsemu/rsemu/blob/master/web/README.md): the `demo` feature and the page that loads it
+
+## Optional
+
+- [ROADMAP.md](https://github.com/rsemu/rsemu/blob/master/ROADMAP.md): the full architecture and phase plan
+- [CHANGELOG.md](https://github.com/rsemu/rsemu/blob/master/CHANGELOG.md): release history up to the split
+- [GitHub organisation](https://github.com/rsemu): one repository per crate
