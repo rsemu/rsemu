@@ -7,6 +7,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.34](https://github.com/rsemu/rsemu/compare/v0.0.33...v0.0.34) - 2026-12-12
+
+### Fixed
+
+- *(fuzz)* visit the quantum statement in machine_parser
+
+### Other
+
+- point at the shared fetch-testdata.sh
+- drop the fetch script and the fixtures only it compiled
+- leave the FreeDOS and m68k long runs to their crates
+- hand the family docs to their crates, and point moved paths at their homes
+- drop the machine files the family crates carry
+- move the CPU-core and generic-platform tests to their crates
+- move the device, panel, console, gdb and VNC tests to their crates
+- move the SAMD51, nRF52, ESP32, K210, raspi0 and arm926 tests to their crates
+- trim the aarch64 JIT workflow to the engine tests still here
+- *(scripts)* point the scripts at the crates that own the paths they name
+- add llms.txt and llms-full.txt for agents embedding rsemu
+- *(stm32)* move the STM32 tests, benches and generators to rsemu-dev-stm32
+- *(scripts)* drop the scripts the family crates carry
+- *(bench)* move the core, dispatch and Linux-boot benches into their crates
+- *(fuzz)* move the family fuzz targets into their crates
+- move the PC, q35 and pc64 tests and the x86 boot benchmark to rsemu-dev-pc
+- move the Macintosh tests and boot benchmark to rsemu-dev-mac
+- move the Amiga tests to rsemu-dev-amiga
+- *(cpu-arm)* gate MODES to the AArch64 tests that sweep it
+- *(rp2)* move the RP2350 tests and bench to rsemu-dev-rp2
+- *(split)* the brief for moving tests, benches and fuzz into the crates
+- wrap the feature lists the forwarding grew, and ship only src
+- say every family has left this repository
+- drop the external dependencies only the moved code used
+- drop the dev-dependencies only the moved unit tests used
+- tztests.s and its generator follow rsemu-cpu-arm
+- rsemu-ffi is its own crate
+- rsemu-dev-nes is its own crate
+- rsemu-host is its own crate
+- rsemu-dev-apple is its own crate
+- rsemu-dev-snes is its own crate
+- rsemu-dev-sms is its own crate
+- rsemu-dev-gb is its own crate
+- rsemu-dev-mac is its own crate
+- rsemu-dev-amiga is its own crate
+- rsemu-dev-pc is its own crate
+- rsemu-dev-rcar is its own crate
+- rsemu-dev-bcm2835 is its own crate
+- rsemu-dev-nrf52 is its own crate
+- rsemu-dev-samd51 is its own crate
+- rsemu-dev-k210 is its own crate
+- rsemu-dev-esp32 is its own crate
+- rsemu-dev-rp2 is its own crate
+- rsemu-dev-stm32 is its own crate
+- rsemu-dev-secure is its own crate
+- rsemu-dev-usb is its own crate
+- rsemu-dev-periph is its own crate
+- rsemu-dev-display is its own crate
+- rsemu-accel is its own crate
+- rsemu-dev-platform is its own crate
+- rsemu-dev-storage is its own crate
+- rsemu-fw-pcbios is its own crate
+- rsemu-usermode is its own crate
+- rsemu-cpu-arm is its own crate
+- rsemu-cpu-x86 is its own crate
+- rsemu-cpu-riscv is its own crate
+- rsemu-cpu-m68k is its own crate
+- rsemu-cpu-xtensa is its own crate
+- rsemu-cpu-sh4a is its own crate
+- rsemu-cpu-mips is its own crate
+- rsemu-cpu-spc700 is its own crate
+- rsemu-cpu-sm83 is its own crate
+- rsemu-cpu-z80 is its own crate
+- rsemu-cpu-w65c816 is its own crate
+- rsemu-cpu-mos6502 is its own crate
+- rsemu-bus is its own crate
+- rsemu-jit is its own crate
+- rsemu-ir is its own crate
+- rsemu-float is its own crate
+- *(record)* re-record the frozen Apple 1 session for rsemu-core 0.2's input stamping
+- say rsemu-core has left this repository
+- let the dependency policy admit the split crates
+- rsemu-core is its own crate
+- freeze family code in the monolith now that the split crates are the library
+
 ## [0.0.33](https://github.com/rsemu/rsemu/compare/v0.0.32...v0.0.33) - 2026-12-10
 
 ### Added
