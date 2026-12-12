@@ -192,7 +192,7 @@ What is not on offer is silently writing sixteen gigabytes into a snapshot.
 naming `reference`: a sparse container keeps its guest-visible size in a header
 field a stranger wrote, so without that limit `snapshot=capture` on a
 two-kilobyte qcow2 declaring 2^46 bytes is a 64 TiB allocation — which is how
-`fuzz/fuzz_targets/blk_image.rs` found it.
+`rsemu-dev-storage/fuzz/fuzz_targets/blk_image.rs` found it.
 Closing the remaining gap — the guest that writes to the image *after* the
 snapshot — is a copy-on-write overlay, and per §7.1 that is `fstool` work.
 
@@ -312,7 +312,7 @@ otherwise become unbounded work inside one guest instruction if the controller's
 own data transfers kept feeding its doorbells, so one entry into the engine
 executes at most as many commands as the queues can hold between them — a bound
 a legitimate driver cannot reach, because reaching it means the data was the
-doorbell. `fuzz/fuzz_targets/nvme_mmio.rs` drives arbitrary bytes through both.
+doorbell. `rsemu-dev-storage/fuzz/fuzz_targets/nvme_mmio.rs` drives arbitrary bytes through both.
 
 **A full completion queue is back pressure, not an error.** A command whose
 completion has nowhere to go stays on its submission queue, and the *completion
@@ -380,7 +380,7 @@ what keeps the engine making progress instead of looping on it.
 `PRDTL` of up to 65,535 entries, a data phase capped at the sectors a 48-bit
 command can name, and one entry into the engine capped at every port's whole
 command list twice over — a bound a legitimate driver cannot reach, because
-reaching it means the data was the doorbell. `fuzz/fuzz_targets/ahci_mmio.rs`
+reaching it means the data was the doorbell. `rsemu-dev-storage/fuzz/fuzz_targets/ahci_mmio.rs`
 drives arbitrary bytes through all three, and the register block is mapped in
 the space the adapter masters so the fuzzer can aim a data block at `PxCI`.
 

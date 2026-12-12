@@ -1198,7 +1198,8 @@ bus-usb = ["rsemu-bus/bus-usb"]
 # short packets, the alternate-next pointer, data toggles, STALL-to-halt, the
 # async-advance doorbell, and the port-owner handover that is how a high-speed-
 # only controller honestly refuses a full-speed device. **Every loop over a
-# guest-built list is bounded**, and `fuzz/fuzz_targets/usb_ehci.rs` is why.
+# guest-built list is bounded**, and `rsemu-dev-usb`'s
+# `fuzz/fuzz_targets/usb_ehci.rs` is why.
 # Isochronous nodes are followed and not executed, and the module says so.
 # Written from the freely available EHCI 1.0 specification; the Linux USB stack
 # is GPLv2 and was not opened (ROADMAP.md §1). Needs `bus-usb`.
@@ -1315,8 +1316,8 @@ dev-usb-hub = ["bus-usb", "dep:rsemu-dev-usb", "rsemu-dev-usb/dev-usb-hub"]
 # **Nothing is ever sized from a number the guest chose.** A CBW is one 31-byte
 # packet or it is not a CBW, a transfer length is a cursor into the medium rather
 # than a buffer, every allocation length is clamped, and every logical block
-# address is checked in u64 with `checked_add`; `fuzz/fuzz_targets/usb_msd.rs`
-# is why. Written from the freely available USB Mass Storage Class Bulk-Only
+# address is checked in u64 with `checked_add`; `rsemu-dev-usb`'s
+# `fuzz/fuzz_targets/usb_msd.rs` is why. Written from the freely available USB Mass Storage Class Bulk-Only
 # Transport 1.0 and Specification Overview 1.4, and from Seagate's published SCSI
 # Commands Reference Manual for the command formats; no emulator and no operating
 # system's usb-storage or SCSI driver was opened (ROADMAP.md §1). Needs `bus-usb`
@@ -1344,7 +1345,7 @@ dev-usb-msd = ["bus-usb", "dev-ata-disk", "dep:rsemu-dev-usb", "rsemu-dev-usb/de
 # hops, TRBs per Transfer Descriptor, work items per run, packets per TRB — and
 # a doorbell rung from inside the controller's own DMA is iterative rather than
 # recursive, the hazard `dev-nvme` names for a PRP entry aimed at a doorbell.
-# `fuzz/fuzz_targets/usb_xhci.rs` is why.
+# `rsemu-dev-usb`'s `fuzz/fuzz_targets/usb_xhci.rs` is why.
 #
 # Written from the eXtensible Host Controller Interface for Universal Serial Bus
 # Requirements Specification revision 1.2c (Intel, document 868295), read
@@ -5169,8 +5170,8 @@ dev-linuxboot = ["rsemu-dev-platform/dev-linuxboot"]
 # real length, every target and element header against the bytes present, the
 # suffix's signature, bLength and bcdDFU, the CRC (DFU's uninverted convention),
 # no overlapping elements, and that something is mapped where each one lands --
-# and every refusal names an offset. `fuzz/fuzz_targets/dfuse_image.rs` is the
-# target that keeps it that way. Written from ST UM0391 and the USB-IF DFU 1.1
+# and every refusal names an offset. `rsemu-dev-storage`'s
+# `fuzz/fuzz_targets/dfuse_image.rs` is the target that keeps it that way. Written from ST UM0391 and the USB-IF DFU 1.1
 # class specification; `dfu-util` is GPL-2.0 and no emulator or flasher source
 # was opened (ROADMAP.md §1). `no_std + alloc`, no `unsafe`, no dependencies.
 dev-dfuse = ["rsemu-dev-storage/dev-dfuse"]
@@ -5364,8 +5365,8 @@ dev-pc-ide-pci = ["dev-pc-ide", "bus-pci", "dev-pc-pci", "rsemu-dev-pc/dev-pc-id
 # a port (taskfile error, PRD overflow, host bus error). NCQ, port multipliers,
 # FIS-based switching, command completion coalescing, enclosure management,
 # MSI/MSI-X and ATAPI are deliberately absent and CAP says so. **Every walk over
-# a guest-built structure is bounded**, and `fuzz/fuzz_targets/ahci_mmio.rs` is
-# why.
+# a guest-built structure is bounded**, and `rsemu-dev-storage`'s
+# `fuzz/fuzz_targets/ahci_mmio.rs` is why.
 #
 # The command set underneath is `dev-ata-disk`'s and is **not duplicated**: a
 # command reaches the drive through the taskfile seam
@@ -5408,7 +5409,7 @@ machine-ahci-mini = ["dev-ahci", "dev-pc-pci", "rsemu-dev-pc/machine-ahci-mini"]
 # because nothing generates an event), and the NVM command set (Flush, Read,
 # Write, Write Zeroes). MSI/MSI-X and SGLs are deliberately absent and the
 # module says why. **Every walk over a guest-built PRP chain is bounded**, and
-# `fuzz/fuzz_targets/nvme_mmio.rs` is why.
+# `rsemu-dev-storage`'s `fuzz/fuzz_targets/nvme_mmio.rs` is why.
 #
 # The namespace is a `dev::medium::Medium`, the same seam an ATA drive's platter
 # uses, so `--drive nvme0=disk.qcow2` works here for the same reason and no

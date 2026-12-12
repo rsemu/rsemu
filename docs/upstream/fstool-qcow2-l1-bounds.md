@@ -1,7 +1,7 @@
 # fstool: `ensure_mapping` indexes the qcow2 L1 table without a bounds check
 
 **Status:** open upstream as of `fstool` 0.4.27. Worked around in
-`fuzz/fuzz_targets/blk_image.rs` by opening every qcow2 read-only; nothing in
+`rsemu-dev-storage/fuzz/fuzz_targets/blk_image.rs` by opening every qcow2 read-only; nothing in
 rsemu proper can guard it.
 
 This is a specification for a change to `fstool`, which is a *separate
@@ -41,7 +41,8 @@ rather than by any unusual API call.
 
 ## Reproducing it
 
-The bytes are `fuzz/corpus/blk_image/qcow2-l1-size-zero` in this repository —
+The bytes are `fuzz/corpus/blk_image/qcow2-l1-size-zero` in the `rsemu-dev-storage`
+repository —
 the libFuzzer artifact as found, kept verbatim. Its first nineteen bytes are the
 fuzz target's own prologue (flags, then the opcode stream, which contains a
 WRITE); the image begins at offset 19 and is an otherwise ordinary 64 KiB qcow2
@@ -77,9 +78,10 @@ recover — then the write path must grow the mapping or fail, and must not inde
 
 The read path already does the right thing and needs no change.
 
-## How to verify the fix from rsemu
+## How to verify the fix
 
-Delete the read-only gate in `fuzz/fuzz_targets/blk_image.rs` first — it is one
+In the `rsemu-dev-storage` repository, which owns the target now, delete the
+read-only gate in `fuzz/fuzz_targets/blk_image.rs` first — it is one
 marked block, and while it stands no write reaches the backend, so the target
 cannot tell a fixed `fstool` from an unfixed one. Then:
 

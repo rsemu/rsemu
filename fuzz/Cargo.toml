@@ -19,7 +19,7 @@ version        = "0.0.0"
 edition        = "2024"
 authors        = ["Karpeles Lab Inc."]
 license        = "MIT"
-description    = "cargo-fuzz targets for rsemu's parsers (ROADMAP.md §13, phase 2 gate)."
+description    = "cargo-fuzz targets for rsemu's composed catalog."
 publish        = false
 
 [package.metadata]
@@ -28,35 +28,23 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 
+# Only the targets that need the composed catalog live here; every other target
+# moved to the crate that owns what it drives (docs/split/design.md §1.3, the
+# `fuzz/` row): `state_migration` needs `machine::default_migrations`, and the
+# other two realize whole boards from `machine::catalog`.
+#
 # `std` but not `cli`: the fuzz targets link the library, never the binary, and
 # a fuzz target is a `no_main` std program regardless. Structured input is
-# hand-decoded from the raw byte stream (see `state_roundtrip`), so no
-# `arbitrary` derive dependency is needed — which also keeps the corpus stable
-# across `arbitrary` versions, since a derive change silently reinterprets
-# every seed.
+# hand-decoded from the raw byte stream, so no `arbitrary` derive dependency is
+# needed — which also keeps the corpus stable across `arbitrary` versions,
+# since a derive change silently reinterprets every seed.
 [dependencies.rsemu]
 path             = ".."
 default-features = false
-features         = ["std", "vnc", "dev-flash-cfi", "dev-flash-spinor", "dev-usb-ehci", "dev-usb-xhci", "dev-usb-xhci-pci", "dev-usb-dwc2", "dev-usb-hid", "dev-usb-hub", "dev-usb-msd", "dev-blk", "dev-dfuse", "dev-ne2000", "dev-nvme", "dev-ahci", "dev-riscv", "dev-virtio", "dev-pc", "dev-pc", "ir", "jit", "cpu-riscv-lift", "float", "dev-q35", "cpu-x86-lift", "usermode", "cpu-arm-a64-lift", "dev-amiga-floppy", "dev-ncr5380", "dev-mac", "machine-stm32f407", "machine-stm32u585", "machine-stm32wb55", "machine-pc-at", "machine-riscv-virt", "machine-mac-plus", "machine-amiga-a500", "dev-stm32-octospi", "dev-rcar", "dev-sgx", "cpu-arm-aprofile", "machine-nes", "machine-gameboy"]
+features         = ["std", "dev-flash-spinor", "dev-stm32-octospi", "dev-rcar", "dev-sgx", "cpu-arm-aprofile", "cpu-x86", "machine-stm32f407", "machine-stm32u585", "machine-stm32wb55", "machine-pc-at", "machine-riscv-virt", "machine-mac-plus", "machine-amiga-a500", "machine-nes", "machine-gameboy"]
 
 # Each `[[bin]]` is a separate fuzz target. Per cargo-fuzz convention they live
 # under fuzz_targets/.
-
-# ROADMAP.md §13 phase 2 gate: "the parser fuzz target survives 1 CPU-hour from
-# a seeded corpus with zero crashes and zero timeouts".
-[[bin]]
-name  = "machine_parser"
-path  = "fuzz_targets/machine_parser.rs"
-test  = false
-doc   = false
-bench = false
-
-[[bin]]
-name  = "state_decoder"
-path  = "fuzz_targets/state_decoder.rs"
-test  = false
-doc   = false
-bench = false
 
 # A migration runs before the device's own `load` gets to reject anything, so
 # it sees the most hostile form of a chunk there is.
@@ -67,346 +55,10 @@ test  = false
 doc   = false
 bench = false
 
-[[bin]]
-name  = "state_roundtrip"
-path  = "fuzz_targets/state_roundtrip.rs"
-test  = false
-doc   = false
-bench = false
-
-# The one MMIO surface with an invariant a guest must not be able to break:
-# a program can only clear bits (CLAUDE.md, "Testing").
-# The AmigaDOS track decoder: what a guest wrote to a `--drive df0=` disk is
-# decoded back into sectors, so its sync words and headers are untrusted.
-[[bin]]
-name  = "amiga_adf_track"
-path  = "fuzz_targets/amiga_adf_track.rs"
-test  = false
-doc   = false
-bench = false
-
-[[bin]]
-name  = "dfuse_image"
-path  = "fuzz_targets/dfuse_image.rs"
-test  = false
-doc   = false
-bench = false
-
-[[bin]]
-name  = "flash_cfi"
-path  = "fuzz_targets/flash_cfi.rs"
-test  = false
-doc   = false
-bench = false
-
-# The other MMIO surface with an invariant a guest must not be able to break:
-# every walk over a linked list the *guest* built has to terminate (CLAUDE.md,
-# "Testing", and ROADMAP.md §12). An unbounded walk shows up here as a timeout.
-[[bin]]
-name  = "usb_ehci"
-path  = "fuzz_targets/usb_ehci.rs"
-test  = false
-doc   = false
-bench = false
-
-# The same bus behind a controller with the opposite hazard: a dwc2 reads no
-# guest memory at all, so what has to be bounded is not a walk but the FIFOs the
-# guest fills a word at a time, and the frame that drains them.
-[[bin]]
-name  = "usb_dwc2"
-path  = "fuzz_targets/usb_dwc2.rs"
-test  = false
-doc   = false
-bench = false
-
-# The same bus behind the controller with the *most* guest-built structure of
-# all: an xHCI walks a Device Context Base Address Array, a command ring,
-# thirty-one transfer rings per slot and an Event Ring Segment Table, and a ring
-# is a cycle by construction. The register block is mapped into the space the
-# controller masters, so a TRB's data buffer can be aimed at the doorbell array
-# and re-enter the engine from inside its own DMA.
-[[bin]]
-name  = "usb_xhci"
-path  = "fuzz_targets/usb_xhci.rs"
-test  = false
-doc   = false
-bench = false
-
-# The same controller behind a **PCI configuration header**, which is a second
-# untrusted surface with a nastier consequence than the register block: one
-# `outl` to 0xcfc moves a 16 KiB memory window in a live address space, from
-# inside the write that moved it. The fuzzer can aim that window at guest RAM,
-# at the top of the space where it does not fit, at itself, or move it back and
-# forth forever, and can do it with Bus Master Enable clear -- which must leave
-# the engine fetching nothing at all.
-[[bin]]
-name  = "xhci_pci"
-path  = "fuzz_targets/xhci_pci.rs"
-test  = false
-doc   = false
-bench = false
-
-# The same bus again, and the first device on it whose untrusted input is not a
-# structure in guest memory but a **byte stream on a bulk endpoint**. A USB mass
-# storage device masters nothing and walks nothing, so what has to be bounded is
-# what it is told: a `dCBWDataTransferLength` of 0xffffffff, a READ (10) for
-# every block a 16-bit field can name, and an allocation length of 65,535 all
-# have to cost one packet of memory and one packet of work. An unbounded
-# allocation shows up here as an out-of-memory abort. Three invariants ride
-# along: BOT 5.2's "the residue shall not exceed the transfer length", the
-# debug-peek rule (a monitor must not pop a status wrapper or advance a data
-# cursor), and the snapshot decoder on untrusted bytes.
-[[bin]]
-name  = "usb_msd"
-path  = "fuzz_targets/usb_msd.rs"
-test  = false
-doc   = false
-bench = false
-
-# The hub's surfaces are a control request and, unlike anything else here, a
-# **topology**. A machine description can plug two hubs into each other's
-# downstream bus and neither can detect it locally, so every routing decision
-# afterwards is a traversal of a graph with a loop in it. The fixture is built
-# with that cycle on purpose, and the properties are that `find` and
-# `start_of_frame` always terminate (USB 2.0 §4.1.1's seven tiers and 127
-# devices are the bounds), that a walk never answers with a device that has a
-# different address, that a debug peek neither samples the fabric nor finishes a
-# deferred port reset, and that the status change bitmap never exceeds one bit
-# per port plus one. An unbounded walk shows up here as a timeout, which is the
-# opposite failure from `usb_msd`'s and is why it is a separate target.
-[[bin]]
-name  = "usb_hub"
-path  = "fuzz_targets/usb_hub.rs"
-test  = false
-doc   = false
-bench = false
-
-# The IR verifier is a parser too — it reads blocks built by frontends, and a
-# frontend turns attacker-controlled guest bytes into IR. Paired with the
-# optimiser, because a DCE that removes a store, a charge, a dummy read or the
-# temporary a boundary names is a silent miscompile rather than a crash.
-# The NIC's 32 I/O ports, and the receive ring a guest programs behind them.
-# All four ring pointers are writable and the receive path does page arithmetic
-# with them, so what has to hold for an arbitrary configuration is that taking
-# in a frame is bounded work -- an unterminating wrap shows up here as a
-# timeout. The debug-read rule rides along: a debugger must not pop the remote
-# DMA window, clear a tally counter or trip the card's reset strap.
-[[bin]]
-name  = "ne2000_ports"
-path  = "fuzz_targets/ne2000_ports.rs"
-test  = false
-doc   = false
-bench = false
-
-[[bin]]
-name  = "ncr5380_mmio"
-path  = "fuzz_targets/ncr5380_mmio.rs"
-test  = false
-doc   = false
-bench = false
-
-# The third bus master in the tree, and the one whose structures are richest:
-# a doorbell write makes the controller fetch a 64-byte command, walk a PRP
-# chain whose last entry may point at another chain, move data, and write a
-# completion back -- every pointer of it out of guest memory. Its register block
-# is also mapped in the space it masters, so the fuzzer can aim a transfer at
-# the controller's own doorbells and re-enter the write handler from inside
-# itself; a stack overflow here would say the engine was recursive.
-[[bin]]
-name  = "nvme_mmio"
-path  = "fuzz_targets/nvme_mmio.rs"
-test  = false
-doc   = false
-bench = false
-
-# The AHCI adapter, for the same reason and against a larger structure: one
-# write to PxCI makes it fetch a 32-byte command header, then a command table
-# whose base that header names, then a command FIS whose length that header
-# names, then a Physical Region Descriptor Table of up to 65,535 entries -- and
-# then hand the whole thing to a real ATA drive on a real medium. Its register
-# block is mapped in the space it masters, so the fuzzer can aim a data block at
-# PxCI, or at PxCLB while a command is running, and re-enter the write handler
-# from inside itself.
-[[bin]]
-name  = "ahci_mmio"
-path  = "fuzz_targets/ahci_mmio.rs"
-# The virtio-MMIO surface, for the same reason as the NVMe one and with two
-# defects already to its name: a `u32` descriptor length reached an allocator
-# before it was checked against the disk, and a writable descriptor aimed at
-# this device's own `QueueNotify` re-entered a recursive engine. Both are the
-# shape a fuzzer finds and a unit test does not -- an arbitrary structure in
-# guest memory that the device then walks.
-[[bin]]
-name  = "virtio_mmio"
-path  = "fuzz_targets/virtio_mmio.rs"
-test  = false
-doc   = false
-bench = false
-
-[[bin]]
-name  = "ir_verify"
-path  = "fuzz_targets/ir_verify.rs"
-test  = false
-doc   = false
-bench = false
-
-# The other half of the IR's correctness, and the one verification cannot
-# reach: CLAUDE.md ("CPU cores") makes a frontend differentially tested against
-# its interpreter forever, so this runs one guest program through both and
-# compares registers, PC, ticks, memory and faults. The verifier proves a block
-# is well-formed; only this proves it means the same thing.
-[[bin]]
-name  = "riscv_lift"
-path  = "fuzz_targets/riscv_lift.rs"
-test  = false
-doc   = false
-bench = false
-
-# The same question for the *second* frontend, where the two things RISC-V
-# could not exercise live: six condition flags that nearly every arithmetic
-# instruction writes and almost nothing reads, and self-modifying code, which
-# x86 makes architectural rather than optional. The comparison adds `EFLAGS`
-# whole to the columns the RISC-V target compares, because a flag the frontend
-# elided wrongly is invisible in a register file.
-[[bin]]
-name  = "x86_lift"
-path  = "fuzz_targets/x86_lift.rs"
-test  = false
-doc   = false
-bench = false
-
-# The same question for the *third* frontend, whose hazard is neither of the
-# other two's. A64 has no flag-elision policy to get wrong, but `CMP` is
-# literally `SUBS`, so the carry rule — set when there was **no** borrow — is on
-# the path of every conditional branch in every program and a lifter that
-# inverted it would still pass anything that only read registers. The
-# comparison therefore adds `PSTATE.NZCV` whole *and* the stack pointer, which
-# is a slot rather than a register and is spelled by the same encoding that
-# spells `XZR` elsewhere.
-[[bin]]
-name  = "a64_lift"
-path  = "fuzz_targets/a64_lift.rs"
-test  = false
-doc   = false
-bench = false
-
-# The one file rsemu parses that the *user* did not write: a disk image named on
-# the command line, whose header, refcount table and cluster lookup all run
-# before a single guest instruction does. CLAUDE.md asks for a fuzz target on
-# disk-image parsers by name; this is that surface, plus the bounds check that
-# has to hold whatever capacity the header claimed.
-[[bin]]
-name  = "blk_image"
-path  = "fuzz_targets/blk_image.rs"
-test  = false
-doc   = false
-bench = false
-
-# Soft float: the host FPU is an oracle only for nearest-even arithmetic with a
-# finite result, so this target checks those cases against it and everything
-# else -- the other four rounding attributes, the flags, NaN payloads and the
-# whole 80-bit path -- against properties that must hold whatever the answer
-# is. Reserved x87 encodings go in raw, because "not a value" is a case the
-# arithmetic has to survive rather than trust.
-[[bin]]
-name  = "float_ops"
-path  = "fuzz_targets/float_ops.rs"
-# A recording is a file a user hands us — `rsemu replay session.trace` on a
-# different host, out of a bug report — so `core::record`'s reader is a parser
-# on untrusted input like `core::state`'s. Paired with the replay path, because
-# a cursor that could fail to advance over attacker-chosen instants is an
-# infinite loop inside a run rather than a crash.
-[[bin]]
-name  = "record_log"
-path  = "fuzz_targets/record_log.rs"
-test  = false
-doc   = false
-bench = false
-
-# The second seam's file. `usermode::journal` answers a level-3 guest's
-# syscalls from a log, and that log arrives from a consumer exactly as a
-# recording does. It is framed like one — magic, version, tagged entries — so
-# it gets the same three properties held against it: no panic, self-consistency
-# between the recording form and the snapshot form that embeds it, and one
-# canonical encoding per recording.
-[[bin]]
-name  = "journal_log"
-path  = "fuzz_targets/journal_log.rs"
-test  = false
-doc   = false
-bench = false
-
-# Block chaining's hard half. Patching an exit to its successor is easy;
-# clearing that pointer when the successor is invalidated is where translation
-# caches go wrong, because the pointer lives in a block that is not the one
-# going away. `jit::cache` keeps back edges for it and `BlockCache::check`
-# states the invariant; this drives arbitrary sequences of insert, link,
-# invalidate, evict and flush at it and asserts the invariant after every one.
-[[bin]]
-name  = "jit_cache"
-path  = "fuzz_targets/jit_cache.rs"
-test  = false
-doc   = false
-bench = false
-
-# The one parser in the tree that decodes bytes from an unauthenticated stranger
-# on a TCP socket: RFB's client messages (RFC 6143 §7.5), two of which carry a
-# length the peer chooses and then index the buffer that length came out of.
-# The properties are framing exactness and prefix monotonicity -- a parser that
-# over-reports its own length desynchronises the stream and starts decoding key
-# events out of the middle of a clipboard.
-[[bin]]
-name  = "vnc_proto"
-path  = "fuzz_targets/vnc_proto.rs"
-test  = false
-doc   = false
-bench = false
-
-# The PC/AT interrupt path an SMP guest programs: a local APIC, an I/O APIC and
-# an HPET, wired to each other. Three MMIO surfaces (CLAUDE.md asks for one
-# target per surface) whose interesting failures are between them -- a pin
-# becomes a message, a message becomes a vector, and an end-of-interrupt travels
-# back -- plus two lazily advanced timers whose catch-up must terminate from any
-# register state a guest can write.
-[[bin]]
-name  = "pc_apic"
-path  = "fuzz_targets/pc_apic.rs"
-test  = false
-doc   = false
-bench = false
-
-# The q35 chipset's three new surfaces: the ECAM window, the two bridges'
-# configuration registers, and the ACPI register block at PMBASE. One target
-# rather than three, because the interesting failures are between them -- a
-# configuration write through ECAM moves a window in the space the write is
-# already travelling through, and one through 0xcfc moves a window in the other
-# -- and because every one of them can leave the address space holding a mapping
-# the registers no longer agree with.
-[[bin]]
-name  = "q35_chipset"
-path  = "fuzz_targets/q35_chipset.rs"
-test  = false
-doc   = false
-bench = false
-
-# The SWIM's sixteen-register window, which is **two** register sets behind one
-# aperture: the IWM's soft switches, where every access moves an internal line,
-# and -- after four consecutive mode writes with bit 6 going 1, 0, 1, 1 -- the
-# ISM's registers, which have a FIFO, an auto-incrementing parameter-RAM
-# pointer, an error register a read clears, and four phase lines that address
-# the drive's own register file and can step a head or eject a disk. Nothing
-# there is a pure register, which is exactly why the debug-read rule needs a
-# fuzzer rather than a unit test.
-[[bin]]
-name  = "mac_swim"
-path  = "fuzz_targets/mac_swim.rs"
-test  = false
-doc   = false
-bench = false
-
 # Every MMIO window of a whole shipped board, through the board's own address
-# space. The per-device targets above each build a rig for one device; the tree
-# has over a hundred MMIO devices and about fifteen rigs. This one realizes a
+# space. The per-device targets in the family crates each build a rig for one
+# device; there are over a hundred MMIO devices and about fifteen rigs. This
+# one realizes a
 # board from `machine::catalog` and aims at every range that is not plain RAM,
 # so the STM32 peripherals, the PC's port I/O, the Macintosh VIA/SCC/IWM and
 # the Amiga's custom chips and CIAs are all reached by one target — and it

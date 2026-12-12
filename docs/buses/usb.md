@@ -163,7 +163,7 @@ and the async-advance doorbell.
 
 **Every loop over a guest-built list is bounded** — a queue head can link to
 itself, a descriptor can point at itself, a frame list can close a circle — and
-`fuzz/fuzz_targets/usb_ehci.rs` drives arbitrary bytes through both the register
+`rsemu-dev-usb/fuzz/fuzz_targets/usb_ehci.rs` drives arbitrary bytes through both the register
 block and guest RAM to keep it that way.
 
 Isochronous `iTD`/`siTD` nodes are followed and **not executed**; there are still
@@ -620,7 +620,7 @@ a **cursor into the medium**, so it costs one packet of memory rather than
 32 MiB. Every allocation length is clamped before it reaches a `Vec`, and every
 logical block address is checked in `u64` with `checked_add`, so `u64::MAX` is
 `LOGICAL BLOCK ADDRESS OUT OF RANGE` rather than a wrap into block zero.
-`fuzz/fuzz_targets/usb_msd.rs` is the target that keeps all of that true, and it
+`rsemu-dev-usb/fuzz/fuzz_targets/usb_msd.rs` is the target that keeps all of that true, and it
 carries BOT §5.2's own invariant with it: the residue shall not exceed the
 transfer length it answers.
 
@@ -656,7 +656,7 @@ value means "mine", the consumer walks forward until the bit disagrees, and a
 flag is set. So a ring is a *cycle by construction*, which is the same hazard the
 EHCI's circular queue-head list has with a different spelling, and it is bounded
 the same way: link hops, TRBs per Transfer Descriptor, work items per doorbell,
-packets per TRB. `fuzz/fuzz_targets/usb_xhci.rs` keeps all four true, and it maps
+packets per TRB. `rsemu-dev-usb/fuzz/fuzz_targets/usb_xhci.rs` keeps all four true, and it maps
 the register block **into the space the controller masters** so a TRB's data
 buffer can be aimed at the doorbell array — four bytes of anything are a doorbell
 write, so the engine is iterative rather than recursive, exactly as `dev-nvme`
@@ -831,7 +831,7 @@ other is built, so `realize` walks down from each hub and refuses if it arrives
 back at itself. Routing would have survived — it is bounded — but a `UsbBus` holds
 an `Arc` to each device and a hub holds an `Arc` to the bus below it, so a cycle in
 the topology is a cycle in the reference counts and the whole loop leaks.
-`fuzz/fuzz_targets/usb_hub.rs` reported that on its first run, from an input that
+`rsemu-dev-usb/fuzz/fuzz_targets/usb_hub.rs` reported that on its first run, from an input that
 did nothing at all, and it still builds the cycle on purpose so that the bound
 stays honest rather than resting on the check.
 
