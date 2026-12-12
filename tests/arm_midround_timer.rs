@@ -60,11 +60,9 @@ struct Fired {
     counted: u64,
 }
 
-/// Both threading modes a round can be run under.
-#[cfg(any(
-    feature = "machine-raspi0",
-    all(feature = "cpu-arm-a64", feature = "dev-bcm2835")
-))]
+/// Both threading modes a round can be run under. Only the AArch64 tests
+/// sweep them.
+#[cfg(all(feature = "cpu-arm-a64", feature = "dev-bcm2835"))]
 const MODES: [ThreadingMode; 2] = [ThreadingMode::Deterministic, ThreadingMode::Parallel];
 
 /// Run `m` for three milliseconds and read the handler's record, words of
