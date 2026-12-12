@@ -42,8 +42,6 @@ exclude = [
     "/src/**/*tests.rs",
     # The changelog, which the repository and the release notes carry.
     "/CHANGELOG.md",
-    # The assembly source `tests/stm32_fp_context.rs` includes.
-    "/src/cpu/arm/v7m/fpcontext.S",
 ]
 
 [dependencies]
@@ -3444,7 +3442,7 @@ dev-stm32-usbfs = ["bus-usb", "dep:rsemu-dev-stm32", "rsemu-dev-stm32/dev-stm32-
 # of a hash being that it agrees with everyone else's. **No shipped board
 # carries it**: RM0090 S25 is the F415/417 and F43x dies and an F407 has no such
 # block, so machines/stm32f407.machine does not instantiate one and
-# machines/tests/stm32f4-hash.machine is where tests/stm32_hash.rs runs it --
+# rsemu-dev-stm32's tests/stm32_hash.rs runs it on a test board --
 # including the proof that it shares vector 80 with the RNG. No emulator source
 # was consulted (ROADMAP.md S1). `no_std + alloc`, no `unsafe`, no dependencies.
 dev-stm32-hash = ["dep:rsemu-dev-stm32", "rsemu-dev-stm32/dev-stm32-hash"]
@@ -6364,36 +6362,3 @@ required-features = ["wasm", "jit-wasm", "cpu-riscv-lift"]
 name             = "board_realtime"
 harness          = false
 required-features = ["machine-stm32wb55", "machine-stm32f407"]
-
-[[bench]]
-# What a Cortex-M4 firmware that polls its peripherals costs the host
-# (issue #87): a firmware assembled in the bench polls the RNG, SPI1 and UART4
-# on the catalog `stm32l476` at 80 MHz with the firewall on, the core either
-# on the memory map or behind `st.firewall`'s bus filter as the part has it,
-# with idle skipping off and on. Reported as host seconds per virtual second.
-# `harness = false` for the reason the others give.
-name             = "l4_status_polls"
-harness          = false
-required-features = ["machine-stm32l476", "dev-stm32-firewall"]
-
-[[bench]]
-# What a Coldcard-Mk3-like display loop costs the host (issues #87, #124): a
-# firmware assembled in the bench redraws a 1 KiB SSD1306 frame back to back
-# over a wired SPI1 by DMA1 channel 3 on the catalog `stm32l496`, waiting by
-# polling or in WFI, with SPI1 delivered per edge, per frame, or on the
-# transactional link. Reported as host seconds per virtual second.
-# `harness = false` for the reason the others give.
-name             = "l4_panel_dma"
-harness          = false
-required-features = ["machine-stm32l496", "dev-ssd1306"]
-
-[[bench]]
-# What a wallet-shaped Cortex-M4 firmware costs the host against real time
-# (issue #87): a C program compiled for the stm32l496 hashes, multiplies
-# 256-bit numbers, draws and sends a 1 KiB frame over SPI, polls the RNG and
-# a UART, behind the firewall, with the MPU off and on. Reported as host
-# seconds per virtual second. `harness = false` for the reason the others
-# give.
-name             = "l4_wallet"
-harness          = false
-required-features = ["machine-stm32l496"]
