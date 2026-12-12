@@ -22,8 +22,8 @@ block to a WebAssembly module instead.
 **AArch64 has a frontend** means an AArch64 *guest* is lowered to host code —
 which is not the same claim as having an aarch64 code generator. There are
 three backends: `jit::x86` (x86-64 Linux), `jit::arm64` (aarch64 Linux, written
-on an x86-64 machine and executed by the `aarch64 JIT` workflow's native
-runner) and `jit::wasm`
+on an x86-64 machine and executed on a native aarch64 runner by rsemu-jit's
+CI and by each frontend crate's) and `jit::wasm`
 (`engine = "jit-wasm"`, a `WebAssembly.Module` per block). **Every number in the
 table below was taken on x86-64 Linux under `jit-host`**, so it says nothing
 about the other two. Each row below is the median of interleaved
