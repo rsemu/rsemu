@@ -1,6 +1,6 @@
 # `raspi0` — a Raspberry Pi Zero, for SeedSigner
 
-Consumed by [`machines/raspi0.machine`](../../machines/raspi0.machine),
+Consumed by [`machines/raspi0.machine`](https://github.com/rsemu/rsemu-dev-bcm2835/blob/master/machines/raspi0.machine),
 [`src/dev/bcm2835`](../../src/dev/bcm2835) and
 [`tests/raspi0_board.rs`](../../tests/raspi0_board.rs). The core is
 [`cpu.arm`](../../src/cpu/arm/aprofile) configured as an ARM1176JZF-S.
@@ -260,7 +260,7 @@ kernel touches before it has a console.
 
 ## The SeedSigner HAT: `seedsigner`
 
-[`machines/seedsigner.machine`](../../machines/seedsigner.machine) is this
+[`machines/seedsigner.machine`](https://github.com/rsemu/rsemu-dev-bcm2835/blob/master/machines/seedsigner.machine) is this
 board with the Waveshare 1.3″ LCD HAT on its header. It `include`s
 `raspi0.machine` and says `machine "seedsigner" extends "raspi0"`, so it is
 raspi0's body plus the HAT's and never a second copy of the board (the

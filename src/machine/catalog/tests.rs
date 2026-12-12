@@ -978,12 +978,14 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("a64-mini", "firmware") => &[0x00, 0x00, 0x00, 0x14],
         // `B .` — the ARM branch-to-self, which is the whole four-byte
         // program needed to prove the board realizes and the core fetches.
-        // `tests/arm926_board.rs` supplies the one that does something.
+        // rsemu-dev-platform's `tests/arm926_board.rs` supplies the one that
+        // does something.
         #[cfg(feature = "machine-arm926")]
         ("arm926", "firmware") => &[0xfe, 0xff, 0xff, 0xea],
         // `B .` loaded at 0x8000 and entered through the hand-off's stub:
         // a Pi with no card and the smallest kernel.img there is.
-        // `tests/raspi0_board.rs` has the programs that do something.
+        // rsemu-dev-bcm2835's `tests/raspi0_board.rs` has the programs that
+        // do something.
         #[cfg(feature = "machine-raspi0")]
         ("raspi0", "kernel") => &[0xfe, 0xff, 0xff, 0xea],
         #[cfg(feature = "machine-seedsigner")]
@@ -1223,7 +1225,8 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("rp2350a-riscv", "bootrom" | "firmware") => &[],
         // A K210 with neither an application nor a flash image: the ROM
         // finds a blank flash and parks both harts, which is enough to
-        // prove the board realizes. `tests/k210_board.rs` boots firmware.
+        // prove the board realizes. rsemu-dev-k210's `tests/k210_board.rs`
+        // boots firmware.
         #[cfg(feature = "machine-k210")]
         ("k210" | "k210-soc", "firmware" | "flash") => &[],
         #[cfg(feature = "machine-m5stickv")]

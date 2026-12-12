@@ -1,7 +1,7 @@
 # `esp32` and `esp32s3` — Espressif's parts, for the Blockstream Jade and Jade Plus
 
-Consumed by [`machines/esp32.machine`](../../machines/esp32.machine),
-[`machines/esp32s3.machine`](../../machines/esp32s3.machine),
+Consumed by [`machines/esp32.machine`](https://github.com/rsemu/rsemu-dev-esp32/blob/master/machines/esp32.machine),
+[`machines/esp32s3.machine`](https://github.com/rsemu/rsemu-dev-esp32/blob/master/machines/esp32s3.machine),
 [`src/dev/esp32`](../../src/dev/esp32), [`tests/esp32_board.rs`](../../tests/esp32_board.rs)
 and [`tests/esp32s3_board.rs`](../../tests/esp32s3_board.rs). The cores are
 [`cpu.xtensa`](../../src/cpu/xtensa) in its `esp32` (LX6) and `esp32s3` (LX7)

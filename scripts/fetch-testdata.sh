@@ -245,8 +245,8 @@ readonly BUSYBOX_X86_SHA="6e123e7f3202a8c1e9b1f94d8941580a25135382b99e8d3e34fb85
 # The SeedSigner OS image for the Raspberry Pi Zero (the `pi0` build): an MBR
 # card image whose FAT partition holds config.txt, cmdline.txt, the Linux
 # zImage (with its initramfs) and the bcm2708 device trees -- what
-# tests/raspi0_board.rs boots on the `raspi0` board. SeedSigner is MIT; the
-# image also carries the Raspberry Pi firmware blobs and a GPL-2.0 kernel, so
+# rsemu-dev-bcm2835's tests/raspi0_board.rs boots on the `raspi0` board.
+# SeedSigner is MIT; the image also carries the Raspberry Pi firmware blobs and a GPL-2.0 kernel, so
 # it is fetched and run, never committed. Pinned to the 0.8.7 release and its
 # published SHA-256.
 readonly SEEDSIGNER_IMG="https://github.com/SeedSigner/seedsigner/releases/download/0.8.7/seedsigner_os.0.8.7.pi0.img"
@@ -907,7 +907,9 @@ this image. Booting it as an emulated guest is ordinary use; no source in it was
 read (ROADMAP.md 1).
 
   RSEMU_RASPI0_IMAGE=${img} \\
-    cargo test --release --features machine-raspi0 --test raspi0_board seedsigner"
+    cargo test --release --features machine-raspi0 --test raspi0_board seedsigner
+
+(run in a checkout of rsemu-dev-bcm2835, where the test lives)."
 }
 
 fetch_freedos() {
