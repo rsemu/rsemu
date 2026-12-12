@@ -180,16 +180,24 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      # The test is rsemu-dev-pc's, with the board it boots; the script that
+      # fetches its diskettes is still this repository's.
+      - uses: actions/checkout@v5
+        with:
+          repository: rsemu/rsemu-dev-pc
+          path: rsemu-dev-pc
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           key: long-run-freedos
+          workspaces: rsemu-dev-pc
       # Fetched, never vendored, checksummed by the script (CLAUDE.md, Testing).
       - name: fetch the FreeDOS diskettes
         run: ./scripts/fetch-testdata.sh freedos
       - name: install and boot
+        working-directory: rsemu-dev-pc
         env:
-          RSEMU_FREEDOS_DIR: testdata/freedos
+          RSEMU_FREEDOS_DIR: ${{ github.workspace }}/testdata/freedos
           # The test returns early, and passes, when it cannot read the set.
           # That is right on a pull request and here it would be a sixteen-
           # minute gate reporting green in a second; this turns it into a
@@ -213,7 +221,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: freedos-log
-          path: freedos.log
+          path: rsemu-dev-pc/freedos.log
           if-no-files-found: warn
 
   # The m68k IR frontend against the m68k interpreter over a random instruction

@@ -1,53 +1,31 @@
 //! **An application processor reads its *own* local APIC through the
-//! architectural address** — the last thing between rsemu and a real
-//! multiprocessor PC, and the reason `machines/pc-at-smp.machine` ships.
+//! architectural address, in hardware** — the KVM half of
+//! `rsemu-dev-pc`'s `tests/pc_at_smp.rs`.
 //!
-//! # The defect this file is the proof against
-//!
-//! rsemu models each local APIC as a separate device, so a two-processor board
-//! used to map each one's register page somewhere of its own —
-//! `machines/pc-apic.machine` puts the second at `0xfef00000`. But both tables
-//! that describe a multiprocessor PC carry **one** local-APIC address (*MP*
-//! §4.2's `ADDRESS OF LOCAL APIC`, *ACPI* §5.2.12's Local Interrupt Controller
-//! Address), because on silicon the register block is on the processor's own
-//! die and its aperture never reaches the system bus. An operating system
-//! therefore uses `0xfee00000` on *every* processor — and an application
-//! processor that read its own APIC ID there read the bootstrap processor's.
-//! Enumerating and starting the second processor worked; every per-processor
-//! timer, self-IPI and task-priority write on it went to the wrong registers.
-//!
-//! `machines/pc-at-smp.machine` maps `lapic0.window` rather than `lapic0.regs`.
-//! The window is an ordinary [`MemOps`] that demultiplexes on
-//! [`MemAttrs::requester`], which the machine layer allocates per object,
-//! `cpu.x86` stamps on every access, and KVM rebuilds on both exit paths — so
-//! `core::space` needed no change and one mapping serves both processors.
-//!
-//! # What is asserted, and the control that makes it mean something
+//! On `machines/pc-at-smp.machine` both processors' local APICs answer at
+//! `0xfee00000`, through `lapic0.window`, which demultiplexes on
+//! [`MemAttrs::requester`]. The interpreter stamps that requester id in
+//! `cpu::x86::exec`; `accel::kvm` rebuilds it on both of its exit paths. The
+//! interpreted half — the claim, its negative control and the snapshot round
+//! trip — moved to the family's crate with the board. This half needs
+//! `rsemu-accel` and `/dev/kvm`, so it stays here with the other `kvm_*`
+//! tests.
 //!
 //! The guest is a boot sector. It walks the firmware's own MP configuration
 //! table for a processor entry whose `BP` flag is clear, sends that APIC ID the
 //! *MultiProcessor Specification* §B.4 INIT/Start-Up pair, and the processor
 //! that starts enters protected mode and reads **its own APIC ID register at
-//! `0xfee00020`**. Both processors leave what they read in low memory.
+//! `0xfee00020`**. Both processors leave what they read in low memory: the
+//! bootstrap processor reads 0 and the application processor reads **1**.
 //!
-//! * on the shipped board the bootstrap processor reads 0 and the application
-//!   processor reads **1**;
-//! * on the same text with `lapic0.window` changed back to `lapic0.regs` — the
-//!   model as it was — the application processor reads **0**, the bootstrap
-//!   processor's. That is the negative control: it is the same guest, the same
-//!   firmware and the same two processors, and the only difference is the one
-//!   mapping.
+//! Skips cleanly with no usable `/dev/kvm`.
 //!
-//! Both claims are made **twice**, because the requester id they turn on
-//! travels two different code paths: the interpreter stamps it in
-//! `cpu::x86::exec` and `accel::kvm` rebuilds it on both of its exit paths. The
-//! interpreted tests run everywhere; the accelerated one is in the
-//! `accelerated` module at the bottom and skips cleanly with no `/dev/kvm`.
-//!
-//! [`MemOps`]: rsemu::core::space::MemOps
 //! [`MemAttrs::requester`]: rsemu::core::space::MemAttrs
 
 #![cfg(all(
+    feature = "accel-kvm",
+    target_os = "linux",
+    target_arch = "x86_64",
     feature = "cpu-x86",
     feature = "dev-pc",
     feature = "dev-pc-ide",
@@ -55,40 +33,22 @@
     feature = "machine-pc-at-smp"
 ))]
 
+use rsemu::accel::cpu::AccelCpus;
+use rsemu::accel::kvm::Kvm;
 use rsemu::core::clock::GlobalTime;
 use rsemu::core::device::ResetKind;
+use rsemu::core::sched::ThreadingMode;
 use rsemu::core::space::MemAttrs;
 use rsemu::core::value::Width;
 use rsemu::machine::{BuildOptions, Machine, build};
 
 // ---------------------------------------------------------------------------
-// the two boards
+// the board
 // ---------------------------------------------------------------------------
 
 /// The shipped two-processor AT.
 fn shipped() -> &'static str {
     rsemu::machine::catalog::PC_AT_SMP.source
-}
-
-/// The same board with the architectural page decoded the *old* way: straight
-/// to the bootstrap processor's own register block, which is what every board
-/// in the tree did before the window existed.
-///
-/// The second APIC keeps a page of its own at `0xfef00000`, exactly as
-/// `machines/pc-apic.machine` gives it one, so the board is a working
-/// two-processor machine in every respect but the one under test.
-fn without_the_window() -> String {
-    const WINDOW: &str = "  map mem 0xfee00000 size 0x1000   = lapic0.window";
-    let text = shipped();
-    assert!(
-        text.contains(WINDOW),
-        "the shipped board no longer maps `lapic0.window`; this control has nothing to remove"
-    );
-    text.replace(
-        WINDOW,
-        "  map mem 0xfee00000 size 0x1000   = lapic0.regs\n  \
-         map mem 0xfef00000 size 0x1000   = lapic1.regs",
-    )
 }
 
 // ---------------------------------------------------------------------------
@@ -461,38 +421,55 @@ fn peek32(m: &Machine, addr: u32) -> u32 {
         .unwrap_or(0) as u32
 }
 
-/// What the guest reported.
-#[derive(Debug)]
-struct Reported {
-    bsp_alive: bool,
-    ap_alive: bool,
-    ap_id_from_table: u32,
-    ap_id_read: u32,
-    bsp_id_read: u32,
-}
+// ---------------------------------------------------------------------------
+// the gate, in hardware
+// ---------------------------------------------------------------------------
 
-/// Boot `text`, run until both processors have reported, and read the markers.
-fn run(text: &str) -> Reported {
+/// The same board, the same diskette, two vCPUs, and the APIC ID read through
+/// a `KVM_EXIT_MMIO` that rsemu routes back into its own address space.
+#[test]
+fn an_application_processor_reads_its_own_apic_id_in_hardware() {
+    if !Kvm::is_available() {
+        println!("pc-at-smp kvm: no usable /dev/kvm on this host, skipping");
+        return;
+    }
+    let accel = match AccelCpus::open(ThreadingMode::Parallel) {
+        Ok(accel) => accel,
+        Err(e) if e.is_unavailable() => return,
+        Err(e) => panic!("/dev/kvm is present but unusable: {e}"),
+    };
+
+    let text = shipped();
+    let mut opts = options(text);
+    opts.realize.scheduler.mode = ThreadingMode::Parallel;
+    accel.install(&mut opts.bindings);
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let mut m = build("pc-at-smp.machine", text, &registry, &options(text))
-        .unwrap_or_else(|e| panic!("the two-processor AT does not realize: {e}"));
+    let mut m = build("pc-at-smp.machine", text, &registry, &opts)
+        .unwrap_or_else(|e| panic!("the shipped two-processor AT does not realize: {e}"));
     m.reset(ResetKind::Cold);
     m.sweep();
-    // The markers start at a value neither processor can write, so "never ran"
-    // is not read as "read zero" — which is exactly the failure the negative
-    // control is looking for.
-    let mem = m.space("mem").expect("the memory space");
-    for marker in [AP_ID_FROM_TABLE, AP_ID_READ, BSP_ID_READ] {
-        mem.write(
-            u64::from(marker),
-            Width::U32,
-            u64::from(UNSET),
-            MemAttrs::DEBUG,
-        )
-        .expect("low memory is RAM");
-    }
 
-    for _ in 0..2000 {
+    let cpus = accel.cpus();
+    assert_eq!(cpus.len(), 2, "the board declares two processors");
+    assert_eq!(
+        cpus[1].entries(),
+        0,
+        "the application processor ran before the guest started it"
+    );
+
+    {
+        let mem = m.space("mem").expect("the memory space");
+        for marker in [AP_ID_FROM_TABLE, AP_ID_READ, BSP_ID_READ] {
+            mem.write(
+                u64::from(marker),
+                Width::U32,
+                u64::from(UNSET),
+                MemAttrs::DEBUG,
+            )
+            .expect("low memory is RAM");
+        }
+    }
+    for _ in 0..400 {
         m.run_for(GlobalTime::from_nanos(1_000_000))
             .expect("the board runs");
         if peek32(&m, BSP_MARKER) == BSP_ALIVE && peek32(&m, AP_MARKER) == AP_ALIVE {
@@ -500,270 +477,29 @@ fn run(text: &str) -> Reported {
         }
     }
 
-    // POST ran on the board's own firmware, whichever way the page decodes.
-    assert_eq!(
-        m.space("mem")
-            .expect("the memory space")
-            .read(0x413, Width::U16, MemAttrs::DEBUG)
-            .expect("the BDA"),
-        639,
-        "POST did not fill the BIOS data area"
-    );
-
-    Reported {
-        bsp_alive: peek32(&m, BSP_MARKER) == BSP_ALIVE,
-        ap_alive: peek32(&m, AP_MARKER) == AP_ALIVE,
-        ap_id_from_table: peek32(&m, AP_ID_FROM_TABLE),
-        ap_id_read: peek32(&m, AP_ID_READ),
-        bsp_id_read: peek32(&m, BSP_ID_READ),
-    }
-}
-
-// ---------------------------------------------------------------------------
-// the gate
-// ---------------------------------------------------------------------------
-
-/// **The claim.** On the shipped board, an application processor that reads
-/// `0xfee00020` reads *its own* APIC ID.
-#[test]
-fn an_application_processor_reads_its_own_apic_id_at_the_architectural_address() {
-    let found = run(shipped());
-
     assert!(
-        found.bsp_alive,
-        "the boot sector never reached protected mode"
-    );
-    assert_eq!(
-        found.ap_id_from_table, 1,
-        "the boot sector did not find an application processor entry in the firmware's MP \
-         configuration table"
+        !cpus[0].is_stopped(),
+        "cpu0 stopped: {:?}",
+        cpus[0].failure()
     );
     assert!(
-        found.ap_alive,
-        "the application processor never started: {found:?}"
+        !cpus[1].is_stopped(),
+        "cpu1 stopped: {:?}",
+        cpus[1].failure()
     );
-
-    assert_eq!(
-        found.bsp_id_read, 0,
-        "the bootstrap processor read the wrong APIC through the architectural page"
-    );
-    assert_eq!(
-        found.ap_id_read, 1,
-        "the application processor read APIC ID {} through 0xfee00000 — its own is 1, and the \
-         bootstrap processor's is 0",
-        found.ap_id_read
-    );
-}
-
-/// **The negative control.** The same guest, the same firmware and the same two
-/// processors on a board that maps `lapic0.regs` at the architectural address —
-/// the model as it was — and the application processor reads the bootstrap
-/// processor's APIC ID.
-///
-/// This is what makes the test above mean something: it fails against the model
-/// this change replaced, and it fails for the reason claimed rather than by not
-/// booting.
-#[test]
-fn without_the_window_an_application_processor_reads_the_bootstrap_processors_apic() {
-    let found = run(&without_the_window());
-
-    // Everything else about the board still works, which is the point of a
-    // control: it enumerates and it starts the second processor.
-    assert!(
-        found.bsp_alive,
-        "the boot sector never reached protected mode"
-    );
-    assert_eq!(found.ap_id_from_table, 1, "the tables still name it");
-    assert!(
-        found.ap_alive,
-        "the application processor never started: {found:?}"
-    );
-
-    assert_eq!(found.bsp_id_read, 0);
-    assert_eq!(
-        found.ap_id_read, 0,
-        "without the window the application processor should read the bootstrap processor's APIC \
-         ID; reading {} means this control no longer controls for anything",
-        found.ap_id_read
-    );
-}
-
-/// A board that maps the architectural page and then leaves a local APIC not
-/// saying whose it is **fails to build**, naming it.
-///
-/// The failure mode the window exists to remove is silent, so the one way to
-/// reach it must not be: an APIC with no `cpu` on a bus with a window would
-/// answer that processor's accesses with somebody else's registers, which is
-/// exactly the defect. It is a configuration error, at build time, before
-/// anything has run.
-#[test]
-fn a_local_apic_that_does_not_say_whose_it_is_fails_the_build() {
-    let text = shipped().replace(
-        r#"object lapic1 "pc.lapic"  { clock = bus, id = 1, bus = "apic", cpu = cpu1 }"#,
-        r#"object lapic1 "pc.lapic"  { clock = bus, id = 1, bus = "apic" }"#,
-    );
-    assert_ne!(text, shipped(), "the `lapic1` object moved");
-    let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let message = match build("pc-at-smp.machine", &text, &registry, &options(&text)) {
-        Err(e) => format!("{e}"),
-        Ok(_) => panic!("a board with an unclaimed local APIC must not realize"),
-    };
-    assert!(
-        message.contains("cpu ="),
-        "the error should say what to add: {message}"
-    );
-}
-
-/// The firmware's tables follow the shipped board: two processors, and the one
-/// local-APIC address they have room for is the architectural one.
-#[test]
-fn the_tables_describe_two_processors_at_one_address() {
-    let platform = rsemu::fw::pcbios::Platform::from_machine("pc-at-smp.machine", shipped())
-        .expect("the shipped board resolves");
-    assert_eq!(platform.processor_count(), 2);
-    assert!(platform.processors[0].bootstrap);
-    assert!(!platform.processors[1].bootstrap);
-    assert_eq!(platform.processors[0].apic_id, 0);
-    assert_eq!(platform.processors[1].apic_id, 1);
-    // Read off `map mem 0xfee00000 … = lapic0.window`, not written down here:
-    // a board that moved the page would move the table with it.
-    assert_eq!(platform.lapic, 0xfee0_0000);
-    // The I/O APIC's ID moved out of the second local APIC's way, and the
-    // table follows the file rather than restating 1.
-    assert_eq!(platform.ioapic.expect("an I/O APIC").id, 2);
-}
-
-/// The same claim **in hardware**.
-///
-/// The requester id the window decodes on is stamped by the interpreter in
-/// `cpu::x86::exec` and rebuilt by `accel::kvm` on both of its exit paths, so
-/// "an application processor reads its own APIC" is two separate facts about
-/// two code paths. This is the second one: the same board, the same diskette,
-/// two vCPUs, and the APIC ID read through a `KVM_EXIT_MMIO` that rsemu routes
-/// back into its own address space.
-///
-/// Skips cleanly with no usable `/dev/kvm`.
-#[cfg(all(feature = "accel-kvm", target_os = "linux", target_arch = "x86_64"))]
-mod accelerated {
-    use super::*;
-    use rsemu::accel::cpu::AccelCpus;
-    use rsemu::accel::kvm::Kvm;
-    use rsemu::core::sched::ThreadingMode;
-
-    #[test]
-    fn an_application_processor_reads_its_own_apic_id_in_hardware() {
-        if !Kvm::is_available() {
-            println!("pc-at-smp kvm: no usable /dev/kvm on this host, skipping");
-            return;
-        }
-        let accel = match AccelCpus::open(ThreadingMode::Parallel) {
-            Ok(accel) => accel,
-            Err(e) if e.is_unavailable() => return,
-            Err(e) => panic!("/dev/kvm is present but unusable: {e}"),
-        };
-
-        let text = shipped();
-        let mut opts = options(text);
-        opts.realize.scheduler.mode = ThreadingMode::Parallel;
-        accel.install(&mut opts.bindings);
-        let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-        let mut m = build("pc-at-smp.machine", text, &registry, &opts)
-            .unwrap_or_else(|e| panic!("the shipped two-processor AT does not realize: {e}"));
-        m.reset(ResetKind::Cold);
-        m.sweep();
-
-        let cpus = accel.cpus();
-        assert_eq!(cpus.len(), 2, "the board declares two processors");
-        assert_eq!(
-            cpus[1].entries(),
-            0,
-            "the application processor ran before the guest started it"
-        );
-
-        {
-            let mem = m.space("mem").expect("the memory space");
-            for marker in [AP_ID_FROM_TABLE, AP_ID_READ, BSP_ID_READ] {
-                mem.write(
-                    u64::from(marker),
-                    Width::U32,
-                    u64::from(UNSET),
-                    MemAttrs::DEBUG,
-                )
-                .expect("low memory is RAM");
-            }
-        }
-        for _ in 0..400 {
-            m.run_for(GlobalTime::from_nanos(1_000_000))
-                .expect("the board runs");
-            if peek32(&m, BSP_MARKER) == BSP_ALIVE && peek32(&m, AP_MARKER) == AP_ALIVE {
-                break;
-            }
-        }
-
-        assert!(
-            !cpus[0].is_stopped(),
-            "cpu0 stopped: {:?}",
-            cpus[0].failure()
-        );
-        assert!(
-            !cpus[1].is_stopped(),
-            "cpu1 stopped: {:?}",
-            cpus[1].failure()
-        );
-        assert_eq!(
-            peek32(&m, AP_MARKER),
-            AP_ALIVE,
-            "the second processor never ran"
-        );
-        assert!(
-            cpus[1].entries() > 0,
-            "the marker is there but the application processor entered no guest"
-        );
-        assert_eq!(peek32(&m, BSP_ID_READ), 0);
-        assert_eq!(
-            peek32(&m, AP_ID_READ),
-            1,
-            "the application processor read the wrong APIC through a KVM MMIO exit"
-        );
-    }
-}
-
-/// Both processors' APICs survive a snapshot, together, to an identical state
-/// hash — with the machine stopped somewhere neither of them is idle.
-#[test]
-fn a_running_two_processor_board_round_trips_through_a_snapshot() {
-    let text = shipped();
-    let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let opts = options(text);
-    let mut m = build("pc-at-smp.machine", text, &registry, &opts).expect("it realizes");
-    m.reset(ResetKind::Cold);
-    m.sweep();
-    // Long enough for the boot sector to have started the second processor, so
-    // the chunk being round-tripped is two *live* APICs rather than two reset
-    // ones: one software-enabled with an in-service interrupt history, one that
-    // has just left wait-for-SIPI.
-    for _ in 0..400 {
-        m.run_for(GlobalTime::from_nanos(1_000_000))
-            .expect("it runs");
-        if peek32(&m, AP_MARKER) == AP_ALIVE {
-            break;
-        }
-    }
     assert_eq!(
         peek32(&m, AP_MARKER),
         AP_ALIVE,
-        "the second processor had not started, so this snapshots the wrong thing"
+        "the second processor never ran"
     );
-
-    let bytes = m.save().expect("the machine snapshots");
-    let before = m.state_hash().expect("a hash");
-
-    let mut other = build("pc-at-smp.machine", text, &registry, &options(text)).expect("it builds");
-    other.reset(ResetKind::Cold);
-    other.load(&bytes).expect("the snapshot restores");
+    assert!(
+        cpus[1].entries() > 0,
+        "the marker is there but the application processor entered no guest"
+    );
+    assert_eq!(peek32(&m, BSP_ID_READ), 0);
     assert_eq!(
-        other.state_hash().expect("a hash"),
-        before,
-        "the restored two-processor board is not the machine that was saved"
+        peek32(&m, AP_ID_READ),
+        1,
+        "the application processor read the wrong APIC through a KVM MMIO exit"
     );
 }
