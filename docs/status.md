@@ -28,7 +28,7 @@ a number.
 | ARMv7E-M | differential vs. our own ARMv5TE | every one of the 65,536 halfwords, twice: 83,597 encodings identical, 13,683 divergences *classified and asserted* rather than skipped |
 | AArch64 (A64) | a suite rsemu **builds**, because none exists to download | **9 / 9** guests, empty ledger, 393,763 charged bus accesses. Four of them take their expectations from `rustc`'s own const-evaluator — an independent IEEE-754 implementation — rather than from us; `fp_rules` and the timer are directed tests transcribed from DDI 0487 and are checked by mutation instead, which [`docs/testing/README.md`](testing/README.md) says out loud rather than counting them as conformance evidence |
 
-Every corpus is fetched by `scripts/fetch-testdata.sh`, never vendored, and
+Every corpus is fetched by rsemu/.github's `scripts/fetch-testdata.sh`, never vendored, and
 gated behind an environment variable — a licensing rule as much as a size one.
 
 **Fifty-three machine files**, and `machines/` is where they live: a machine is

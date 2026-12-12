@@ -223,7 +223,7 @@ mod tests {
         // Whatever the ambient environment, asking for a path that cannot
         // exist yields a Skip rather than panicking.
         let missing = testdata_root().join("definitely-not-here-8f2a");
-        let outcome = require(missing, "scripts/fetch-testdata.sh nestest");
+        let outcome = require(missing, "rsemu/.github's scripts/fetch-testdata.sh nestest");
         assert!(outcome.is_err());
     }
 

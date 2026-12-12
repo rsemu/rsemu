@@ -9,7 +9,7 @@ needs is in work RAM, and this page documents exactly where — because a runner
 that silently checks the wrong bytes is worse than no runner at all.
 
 Everything below is from the ROM's own commented source (`AccuracyCoin.asm`,
-MIT) and its `README.md`. Both are fetched by `scripts/fetch-testdata.sh`.
+MIT) and its `README.md`. Both are fetched by rsemu/.github's `scripts/fetch-testdata.sh`.
 
 ## First, what this suite actually tests
 

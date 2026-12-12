@@ -39,7 +39,7 @@
 //! fixture:
 //!
 //! ```text
-//!   scripts/fetch-testdata.sh arm64-linux arm64-initramfs x86-linux initramfs-x86
+//!   ../.github/scripts/fetch-testdata.sh arm64-linux arm64-initramfs x86-linux initramfs-x86
 //!
 //!   RSEMU_ARM64_KERNEL=testdata/arm64/linux \
 //!   RSEMU_ARM64_INITRD=testdata/arm64/initramfs.cpio \
@@ -88,7 +88,7 @@
 //! by quantum. `rsemu-dev-pc/docs/platforms/pc64.md` had already recorded nine hundred
 //! guest seconds of that board booting on either engine — what was missing was
 //! anybody comparing the two anywhere but at the end. Measured on the Debian
-//! installer kernel `scripts/fetch-testdata.sh x86-linux` fetches: 900 guest
+//! installer kernel rsemu/.github's `scripts/fetch-testdata.sh x86-linux` fetches: 900 guest
 //! seconds, 1 946 548 quanta, 292 million translated blocks, 1.52 billion
 //! instructions retired inside them against 6.5 million interpreted — and
 //! agreement on every one of those quanta.
@@ -592,12 +592,12 @@ mod arm64_virt {
     /// the fixture it skips **loudly**: the two commands that would make it run
     /// are printed, because a silent skip is how a gate stops being one.
     #[test]
-    #[ignore = "needs a fetched kernel (scripts/fetch-testdata.sh arm64-linux) and minutes of wall time"]
+    #[ignore = "needs a fetched kernel (rsemu/.github's scripts/fetch-testdata.sh arm64-linux) and minutes of wall time"]
     fn a_real_arm64_linux_boot_agrees_across_the_engines() {
         let Ok(path) = std::env::var("RSEMU_ARM64_KERNEL") else {
             eprintln!(
                 "\n  SKIPPED: RSEMU_ARM64_KERNEL is not set, so there is no kernel to boot.\n\
-                 \n      scripts/fetch-testdata.sh arm64-linux arm64-initramfs\n\
+                 \n      rsemu/.github's scripts/fetch-testdata.sh arm64-linux arm64-initramfs\n\
                  \n      RSEMU_ARM64_KERNEL=testdata/arm64/linux \\\n\
                  \x20     RSEMU_ARM64_INITRD=testdata/arm64/initramfs.cpio \\\n\
                  \x20     RSEMU_LONGRUN_SECONDS=120 \\\n\
@@ -1691,7 +1691,7 @@ mod riscv_virt_linux {
     /// the other two kernel legs do. `RSEMU_LONGRUN_REQUIRED` in
     /// `scripts/check.sh` turns that skip into a failure.
     #[test]
-    #[ignore = "needs a fetched firmware and kernel (scripts/fetch-testdata.sh opensbi linux) and minutes of wall time"]
+    #[ignore = "needs a fetched firmware and kernel (rsemu/.github's scripts/fetch-testdata.sh opensbi linux) and minutes of wall time"]
     fn a_real_riscv_linux_boot_agrees_across_the_engines() {
         let (Ok(fw_path), Ok(kernel_path)) = (
             std::env::var("RSEMU_RISCV_FIRMWARE"),
@@ -1700,7 +1700,7 @@ mod riscv_virt_linux {
             eprintln!(
                 "\n  SKIPPED: RSEMU_RISCV_FIRMWARE and RSEMU_RISCV_KERNEL are not both set,\n\
                  so there is no firmware and kernel pair to boot.\n\
-                 \n      scripts/fetch-testdata.sh opensbi linux initramfs\n\
+                 \n      rsemu/.github's scripts/fetch-testdata.sh opensbi linux initramfs\n\
                  \n      RSEMU_RISCV_FIRMWARE=testdata/riscv/fw_jump.bin \\\n\
                  \x20     RSEMU_RISCV_KERNEL=testdata/riscv/linux \\\n\
                  \x20     RSEMU_RISCV_INITRD=testdata/riscv/initramfs.cpio \\\n\
@@ -1727,7 +1727,7 @@ mod riscv_virt_linux {
             _ => Vec::new(),
         };
         // **Which** firmware, kernel and ramdisk. None of the three is pinned
-        // and none can be: `scripts/fetch-testdata.sh` fetches Debian's
+        // and none can be: rsemu/.github's `scripts/fetch-testdata.sh` fetches Debian's
         // installer kernel from `.../current/...`, where a point release
         // replaces it. So a failure is a failure *of a particular set of
         // inputs*, and a log that does not name them cannot be reproduced —
@@ -2826,12 +2826,12 @@ mod pc64 {
     /// way the A64 leg does. `RSEMU_LONGRUN_REQUIRED` in `scripts/check.sh`
     /// turns that skip into a failure.
     #[test]
-    #[ignore = "needs a fetched kernel (scripts/fetch-testdata.sh x86-linux initramfs-x86) and minutes of wall time"]
+    #[ignore = "needs a fetched kernel (rsemu/.github's scripts/fetch-testdata.sh x86-linux initramfs-x86) and minutes of wall time"]
     fn a_real_x86_linux_boot_agrees_across_the_engines() {
         let Ok(path) = std::env::var("RSEMU_X86_KERNEL") else {
             eprintln!(
                 "\n  SKIPPED: RSEMU_X86_KERNEL is not set, so there is no kernel to boot.\n\
-                 \n      scripts/fetch-testdata.sh x86-linux initramfs-x86\n\
+                 \n      rsemu/.github's scripts/fetch-testdata.sh x86-linux initramfs-x86\n\
                  \n      RSEMU_X86_KERNEL=testdata/x86/bzImage \\\n\
                  \x20     RSEMU_X86_INITRD=testdata/x86/initramfs-x86.cpio \\\n\
                  \x20     RSEMU_LONGRUN_SECONDS=120 \\\n\
@@ -2861,7 +2861,7 @@ mod pc64 {
             initrd.len()
         );
         // **Which** kernel, and which ramdisk. Neither fixture is pinned and
-        // neither can be: `scripts/fetch-testdata.sh` fetches Debian's
+        // neither can be: rsemu/.github's `scripts/fetch-testdata.sh` fetches Debian's
         // installer kernel from `.../current/...`, where a point release
         // replaces it, and it builds the initramfs with whatever `/init` the
         // script says today. So a nightly failure is a failure *of a

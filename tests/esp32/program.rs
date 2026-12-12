@@ -1,3 +1,8 @@
+//! rsemu-dev-esp32's `tests/esp32/program.rs`, kept here for
+//! `parallel_multicore_boards.rs` with its paths spelled through `rsemu`: the
+//! two copies differ in their `use` lines only, and a change to the program
+//! belongs in both.
+//!
 //! The bare-metal program both Espressif board tests run, built with the
 //! Xtensa core's own assembler (no Xtensa toolchain is installed on the
 //! build hosts) and wrapped in an ESP-IDF app image (`esp_app_format.h`'s

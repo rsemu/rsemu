@@ -10,7 +10,7 @@
 //! this the measurement worth having: it checks every dummy cycle the
 //! datasheet's table 5-7 lists.
 //!
-//! Fetched by `scripts/fetch-testdata.sh sst-65816` (pinned commit; about
+//! Fetched by rsemu/.github's `scripts/fetch-testdata.sh sst-65816` (pinned commit; about
 //! 2.7 GB); never committed.
 //!
 //! # How the core is driven

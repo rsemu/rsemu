@@ -33,19 +33,19 @@ anything**; this table records a point in time.
 | Suite | Covers | Licence | May we vendor? |
 | --- | --- | --- | --- |
 | [SingleStepTests/65x02](https://github.com/SingleStepTests/65x02) | 6502/65C02, 10 000 vectors per opcode with full bus-cycle traces | **MIT** ✅ | Yes, with attribution |
-| [SingleStepTests/65816](https://github.com/SingleStepTests/65816) | WDC 65C816, both modes, bus traces with VDA/VPA/VPB/RWB/E/MX/MLB per cycle | **MIT** ✅ (© Thomas Harte et al., verified against upstream `LICENCE`) | Yes, with attribution — fetched at a pinned commit by `scripts/fetch-testdata.sh sst-65816` |
+| [SingleStepTests/65816](https://github.com/SingleStepTests/65816) | WDC 65C816, both modes, bus traces with VDA/VPA/VPB/RWB/E/MX/MLB per cycle | **MIT** ✅ (© Thomas Harte et al., verified against upstream `LICENCE`) | Yes, with attribution — fetched at a pinned commit by rsemu/.github's `scripts/fetch-testdata.sh sst-65816` |
 | [SingleStepTests/z80](https://github.com/SingleStepTests/z80) | Z80, same format | **MIT** ✅ | Yes, with attribution |
 | [SingleStepTests/8088](https://github.com/SingleStepTests/8088) | 8088/8086, same format | **MIT** ✅ | Yes, with attribution |
 | [Gekkio/mooneye-test-suite](https://github.com/Gekkio/mooneye-test-suite) | Game Boy acceptance tests — timing, PPU, interrupts | **MIT** ✅ | Yes, with attribution |
 | [riscv-tests](https://github.com/riscv-software-src/riscv-tests) | RISC-V ISA tests | **BSD-3-Clause** (UC Regents) ✅ | Yes, with attribution |
-| [riscv-arch-test](https://github.com/riscv-non-isa/riscv-arch-test) | RISC-V architectural certification — one signature per test, diffed against a reference model | **BSD-3-Clause** ✅ (© RISC-V International — verified against upstream `COPYING.BSD` and the `SPDX-License-Identifier` line on all 2 088 files of `riscv-test-suite` at tag 3.9.1) | Yes, with attribution — but it is *built*, not vendored: `scripts/fetch-testdata.sh riscv-arch-test` |
+| [riscv-arch-test](https://github.com/riscv-non-isa/riscv-arch-test) | RISC-V architectural certification — one signature per test, diffed against a reference model | **BSD-3-Clause** ✅ (© RISC-V International — verified against upstream `COPYING.BSD` and the `SPDX-License-Identifier` line on all 2 088 files of `riscv-test-suite` at tag 3.9.1) | Yes, with attribution — but it is *built*, not vendored: rsemu/.github's `scripts/fetch-testdata.sh riscv-arch-test` |
 | [sail-riscv](https://github.com/riscv/sail-riscv) | The RISC-V formal model, used as the reference that `riscv-arch-test` signatures are diffed against | **BSD-2-Clause** ✅ (verified against the `copyright` file in the release tarball) | Permissive, so readable — but it is only ever **run**, as a downloaded binary |
 | [barotto/test386.asm](https://github.com/barotto/test386.asm) | 80386 CPU test ROM | **GPL-3.0** ⛔ | **No.** Download and run only |
 | [OpenSBI](https://github.com/riscv-software-src/opensbi) | RISC-V M-mode firmware | **BSD-2-Clause** ✅ | Yes — readable *and* usable |
-| [EDK II / OVMF](https://github.com/tianocore/edk2) | UEFI firmware | BSD-2-Clause-Patent ✅ | Readable; taken as a prebuilt rather than vendored (building it needs a C toolchain). `scripts/fetch-testdata.sh edk2` copies the RISC-V build out of the local `qemu` firmware package |
+| [EDK II / OVMF](https://github.com/tianocore/edk2) | UEFI firmware | BSD-2-Clause-Patent ✅ | Readable; taken as a prebuilt rather than vendored (building it needs a C toolchain). rsemu/.github's `scripts/fetch-testdata.sh edk2` copies the RISC-V build out of the local `qemu` firmware package |
 | [kvm-unit-tests](https://gitlab.com/kvm-unit-tests/kvm-unit-tests) | Atomics, barriers, interrupt controllers — the parallel-execution stress suite | **GPL-2.0** ⛔ | **No.** Download and run only |
 | Linux (Debian riscv64 installer kernel, and the matching `linux-image` for its `virtio_mmio` and `virtio_blk` modules) | The `riscv-virt` boot-to-shell gate | **GPL-2.0** ⛔ | **No.** Download and run only — and its source is off limits to this project, not merely unvendorable |
-| [busybox](https://www.busybox.net) (Debian's `busybox-static`, riscv64) | The userland `/init` execs, so the boot reaches a prompt | **GPL-2.0** ⛔ | **No.** Download and run only. The `newc` cpio archive built around it by `scripts/fetch-testdata.sh` is ours; the binary inside it is not |
+| [busybox](https://www.busybox.net) (Debian's `busybox-static`, riscv64) | The userland `/init` execs, so the boot reaches a prompt | **GPL-2.0** ⛔ | **No.** Download and run only. The `newc` cpio archive built around it by rsemu/.github's `scripts/fetch-testdata.sh` is ours; the binary inside it is not |
 | [busybox](https://www.busybox.net) (upstream's own 1.35.0 x86-64 static build, against musl) | The same job on `pc64`, which reaches a shell prompt over its 16550 | **GPL-2.0** ⛔ | **No.** Download and run only. musl rather than Debian's glibc build for a reason the fetch script records: glibc's static startup runs `PUNPCKLDQ`, which the x86 core advertises through `CPUID` and does not decode |
 | [FreeDOS 1.3](https://www.freedos.org) (the floppy edition's `144m/x86BOOT.img`) | The `pc-at` boot-to-DOS gate, on rsemu's own BIOS — `ROADMAP.md` phase 6a | **GPL-2.0** ⛔ for the kernel; the distribution as a whole is a mix | **No.** Download and run only — and its source is off limits, like Linux's |
 | [retrio/gb-test-roms](https://github.com/retrio/gb-test-roms) (blargg) | Game Boy CPU, timing, sound | **No licence file** ⛔ | **No.** Provenance unclear — run only |
@@ -155,8 +155,8 @@ Sail/OCaml toolchain rather than a downloadable corpus; and `kvm-unit-tests`
 has an arm64 target but is GPL-2.0 and is a machine gate rather than a core
 one.
 
-So `scripts/fetch-testdata.sh a64-tests` **builds** a suite instead. The guests
-are `tests/a64/*.rs` — ours, MIT — compiled by `rustc --target
+So rsemu/.github's `scripts/fetch-testdata.sh a64-tests` **builds** a suite instead. The guests
+are rsemu-cpu-arm's `tests/a64/*.rs` — ours, MIT — compiled by `rustc --target
 aarch64-unknown-none`, which needs no C toolchain because that target's linker
 is the `rust-lld` inside the Rust toolchain. Each runs to a `BRK #0` and
 reports through `x0`–`x3`; `rsemu-cpu-arm/src/a64/conformance.rs` is the runner.

@@ -304,16 +304,21 @@ mod espressif {
 // RP2350: two Cortex-M33s, or two Hazard3s, coupled in `deterministic`
 // ---------------------------------------------------------------------------
 
-/// pico-sdk's multicore fixture (`tests/fixtures/rp2350-sdk/multicore.c`,
-/// built by `scripts/fetch-testdata.sh rp2350`) on `board` in `parallel`:
-/// every hand-off between the cores — the FIFO, a queue, a semaphore, a
-/// mutex, `multicore_lockout` — still completes, with the two cores on two
-/// threads. How long each takes is `rsemu-dev-rp2/tests/rp2350_multicore.rs`'s business,
-/// in `deterministic`; here a hand-off is whatever the host makes it.
+/// pico-sdk's multicore fixture (rsemu-dev-rp2's
+/// `tests/fixtures/rp2350-sdk/multicore.c`, built by rsemu/.github's
+/// `scripts/fetch-testdata.sh rp2350` run in that crate, which
+/// `RSEMU_RP2350_DIR` then names) on `board` in `parallel`: every hand-off
+/// between the cores — the FIFO, a queue, a semaphore, a mutex,
+/// `multicore_lockout` — still completes, with the two cores on two
+/// threads. How long each takes is rsemu-dev-rp2's
+/// `tests/rp2350_multicore.rs`'s business, in `deterministic`; here a
+/// hand-off is whatever the host makes it.
 #[cfg(any(feature = "machine-rp2350a", feature = "machine-rp2350a-riscv"))]
 fn rp2350_multicore(board: &str, build: &str) {
     let Some(dir) = std::env::var_os("RSEMU_RP2350_DIR").map(std::path::PathBuf::from) else {
-        eprintln!("RSEMU_RP2350_DIR is not set: skipping (scripts/fetch-testdata.sh rp2350)");
+        eprintln!(
+            "RSEMU_RP2350_DIR is not set: skipping (rsemu/.github's scripts/fetch-testdata.sh rp2350)"
+        );
         return;
     };
     let Ok(firmware) = std::fs::read(dir.join(build).join("multicore.bin")) else {

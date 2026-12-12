@@ -413,7 +413,7 @@ further behind.
 ## Running it
 
 ```sh
-scripts/fetch-testdata.sh arm64-linux arm64-initramfs x86-linux initramfs-x86
+../.github/scripts/fetch-testdata.sh arm64-linux arm64-initramfs x86-linux initramfs-x86
 scripts/bench-vs-qemu.sh                        # both guests, 5 repetitions
 scripts/bench-vs-qemu.sh --guest arm64 --reps 3
 scripts/bench-vs-qemu.sh --engine interp        # the oracle, for scale

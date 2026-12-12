@@ -131,7 +131,7 @@ one substantial open firmware implementation that is not copyleft. SeaBIOS,
 coreboot and QEMU's firmware are not.
 
 **No guest image is shipped and none will be.** Kernels, BIOS images, cartridges
-and conformance corpora are fetched by `scripts/fetch-testdata.sh` into an
+and conformance corpora are fetched by rsemu/.github's `scripts/fetch-testdata.sh` into an
 ignored directory and gated behind an environment variable — running a GPL
 binary as an emulated guest is ordinary use, while redistributing one from this
 repository would not be. The one firmware here is `rsemu-fw-pcbios/src/pcbios`, which is

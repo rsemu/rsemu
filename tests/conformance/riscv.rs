@@ -20,7 +20,7 @@
 //! signatures. **Neither framework is used here**, and that is a deliberate
 //! decision rather than a shortcut:
 //!
-//! * `scripts/fetch-testdata.sh riscv-arch-test` does the building. The
+//! * rsemu/.github's `scripts/fetch-testdata.sh riscv-arch-test` does the building. The
 //!   per-test applicability rules RISCOF reads out of each test's
 //!   `RVTEST_CASE(...)` macro — an ISA regular expression and a handful of
 //!   named DUT parameters — are reimplemented there in about forty lines of
@@ -125,7 +125,7 @@
 //! # Running it
 //!
 //! ```text
-//! scripts/fetch-testdata.sh riscv-arch-test
+//! ../.github/scripts/fetch-testdata.sh riscv-arch-test
 //! RSEMU_CONFORMANCE=1 cargo test --release --all-features --test conformance -- --nocapture riscv
 //! ```
 //!

@@ -19,7 +19,7 @@
 #     and the reference model was configured to make the other one. Say which
 #     specification paragraph grants the choice, and which way each side went.
 #     Better still, configure the reference model to agree — that is what
-#     scripts/fetch-testdata.sh's config override is for, and an entry here is
+#     rsemu/.github's scripts/fetch-testdata.sh's config override is for, and an entry here is
 #     an admission that it could not be done.
 #   * a defect in the test. Rare, and it needs the specification quoted before
 #     it is claimed (`CLAUDE.md`: a corpus is evidence, not authority).

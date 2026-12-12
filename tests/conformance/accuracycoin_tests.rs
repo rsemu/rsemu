@@ -17,7 +17,7 @@
 // and so does the runner.
 //
 // Last regenerated against the ROM whose SHA-256 is the one
-// `scripts/fetch-testdata.sh` pins, which carries 146 menu entries: 141 that
+// rsemu/.github's `scripts/fetch-testdata.sh` pins, which carries 146 menu entries: 141 that
 // assert and the 5 DRAW pages. An earlier revision of this file described a
 // release with 130 entries, three of whose addresses — $0402, $0418 and $0464 —
 // that ROM never writes, and it omitted nineteen tests the ROM does run.

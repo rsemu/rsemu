@@ -24,9 +24,18 @@ measured against our own previous self. QEMU is run, never read (`ROADMAP.md`
 ## Two commands
 
 ```sh
-scripts/fetch-testdata.sh --all
+../.github/scripts/fetch-testdata.sh --all
 RSEMU_CONFORMANCE=1 cargo test --test conformance -- --nocapture
 ```
+
+The fetch script is the organization's, shared by every rsemu crate:
+`scripts/fetch-testdata.sh` in [rsemu/.github](https://github.com/rsemu/.github),
+cloned as `.github` beside the checkouts, as the commands here assume. Run it
+from the root of the crate whose tests read the corpus: it fills that crate's
+`testdata/`, and a suite it builds rather than downloads (`a64-tests`,
+`usermode-guests`, `rp2350`, the STM32 firmwares) compiles a fixture only the
+owning crate has, so it runs in that crate's checkout or stops and names it.
+The suites below whose runner is still rsemu's are fetched from here.
 
 Without either, `cargo test` still passes: every suite prints why it is skipping
 and returns. That is a rule, not a convenience — corpora are downloaded into a
@@ -59,10 +68,10 @@ final register file and sparse RAM, and the full cycle-by-cycle bus trace.
 
 ```sh
 # The NES variant (decimal mode disabled) — about 1.1 GB.
-scripts/fetch-testdata.sh sst-65x02 --variant nes6502
+../.github/scripts/fetch-testdata.sh sst-65x02 --variant nes6502
 
 # Or, while bringing one addressing mode up, a handful of opcodes:
-scripts/fetch-testdata.sh sst-65x02 --opcodes a9,ad,bd,b9,a1,b1
+../.github/scripts/fetch-testdata.sh sst-65x02 --opcodes a9,ad,bd,b9,a1,b1
 
 RSEMU_CONFORMANCE=1 cargo test --test conformance sst_65x02 -- --nocapture
 ```
@@ -101,7 +110,7 @@ Licence unclear for both the ROM and the reference log, so both are **fetch-only
 — never commit them, never attach them to a release.
 
 ```sh
-scripts/fetch-testdata.sh nestest
+../.github/scripts/fetch-testdata.sh nestest
 RSEMU_CONFORMANCE=1 cargo test --test conformance nestest_trace -- --nocapture
 ```
 
@@ -146,7 +155,7 @@ MIT, © 2025 Chris Siebert, <https://github.com/100thCoin/AccuracyCoin>. 141
 asserting tests plus 5 information-only "DRAW" pages on one NROM cartridge.
 
 ```sh
-scripts/fetch-testdata.sh accuracycoin
+../.github/scripts/fetch-testdata.sh accuracycoin
 RSEMU_CONFORMANCE=1 cargo test --test conformance accuracycoin -- --nocapture
 ```
 
@@ -169,7 +178,7 @@ region, and conformance means our signature equals a reference model's, byte
 for byte.
 
 ```sh
-scripts/fetch-testdata.sh riscv-arch-test
+../.github/scripts/fetch-testdata.sh riscv-arch-test
 RSEMU_CONFORMANCE=1 cargo test --release --all-features \
     --test conformance -- --nocapture riscv
 ```
@@ -187,7 +196,7 @@ two things they do are done here instead:
 
 * *test selection* — each test's `RVTEST_CASE(...)` macro carries an ISA
   regular expression and a few named DUT parameters; `arch_test_defines` in
-  `scripts/fetch-testdata.sh` evaluates them against the ISA string rsemu's
+  rsemu/.github's `scripts/fetch-testdata.sh` evaluates them against the ISA string rsemu's
   hart advertises, and the winning case's `def X=Y` clauses become `-D` flags.
 * *the reference* — the [Sail RISC-V model](https://github.com/riscv/sail-riscv)
   (BSD-2-Clause), run as a downloaded binary with `--test-signature`, and
@@ -227,7 +236,7 @@ already made once.
 
 ## AArch64 — `a64-tests`, the suite we build
 
-MIT, ours: the guests are `tests/a64/*.rs`. **Nothing is downloaded**, because
+MIT, ours: the guests are rsemu-cpu-arm's `tests/a64/*.rs`. **Nothing is downloaded**, because
 there is nothing usable to download — SingleStepTests has no AArch64
 repository, Arm's Architecture Validation Suite is licensed to implementers,
 `rems-project/sail-arm` is a model rather than a corpus, and
@@ -235,7 +244,7 @@ repository, Arm's Architecture Validation Suite is licensed to implementers,
 core one.
 
 ```sh
-scripts/fetch-testdata.sh a64-tests
+../.github/scripts/fetch-testdata.sh a64-tests
 RSEMU_A64_TESTS=testdata/a64-tests \
     cargo test --all-features a64_conformance -- --nocapture
 ```

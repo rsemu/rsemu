@@ -86,7 +86,7 @@
 //! diagnosis if virtual time stops moving.
 //!
 //! ```text
-//! scripts/fetch-testdata.sh freedos
+//! ../.github/scripts/fetch-testdata.sh freedos
 //! RSEMU_FREEDOS_FLOPPY=testdata/freedos/x86BOOT.img \
 //!   cargo test --release --all-features --test kvm_freedos -- --nocapture
 //! ```
@@ -324,7 +324,7 @@ fn freedos_reaches_its_prompt_under_kvm() {
     let Ok(path) = std::env::var("RSEMU_FREEDOS_FLOPPY") else {
         println!(
             "kvm freedos: RSEMU_FREEDOS_FLOPPY is unset, so this test has nothing to \
-             boot. `scripts/fetch-testdata.sh freedos` fetches one."
+             boot. rsemu/.github's `scripts/fetch-testdata.sh freedos` fetches one."
         );
         return;
     };

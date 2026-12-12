@@ -46,7 +46,7 @@
 //! # Running
 //!
 //! ```text
-//! scripts/fetch-testdata.sh --all
+//! ../.github/scripts/fetch-testdata.sh --all
 //! RSEMU_CONFORMANCE=1 cargo test --test conformance -- --nocapture
 //! ```
 //!
@@ -116,7 +116,7 @@ fn sst_65x02_nmos6502() {
 }
 
 fn run_sst(variant: cpu::Variant, suite: &str) {
-    let fetch = "scripts/fetch-testdata.sh sst-65x02";
+    let fetch = "rsemu/.github's scripts/fetch-testdata.sh sst-65x02";
     let dir = gated!(
         suite,
         harness::require(sst::corpus_dir(&harness::testdata_root(), variant), fetch)
@@ -301,7 +301,7 @@ fn sst_spc700() {
 #[test]
 fn sst_65816() {
     let suite = "sst-65816";
-    let fetch = "scripts/fetch-testdata.sh sst-65816";
+    let fetch = "rsemu/.github's scripts/fetch-testdata.sh sst-65816";
     let dir = gated!(
         suite,
         harness::require(sst65816::corpus_dir(&harness::testdata_root()), fetch)
@@ -434,7 +434,7 @@ fn run_sst65816(suite: &str, files: Vec<(u8, char, PathBuf)>) {
 #[test]
 fn nestest_trace() {
     let suite = "nestest";
-    let fetch = "scripts/fetch-testdata.sh nestest";
+    let fetch = "rsemu/.github's scripts/fetch-testdata.sh nestest";
     let dir = gated!(
         suite,
         harness::require(harness::testdata_root().join("nestest"), fetch)
@@ -540,7 +540,7 @@ fn nestest_trace() {
 #[test]
 fn accuracycoin_whole_machine() {
     let suite = "accuracycoin";
-    let fetch = "scripts/fetch-testdata.sh accuracycoin";
+    let fetch = "rsemu/.github's scripts/fetch-testdata.sh accuracycoin";
     let dir = gated!(
         suite,
         harness::require(harness::testdata_root().join("accuracycoin"), fetch)
@@ -613,7 +613,7 @@ fn page_key(result_addr: u16) -> u8 {
 #[test]
 fn riscv_arch_test() {
     let suite = "riscv-arch-test";
-    let fetch = "scripts/fetch-testdata.sh riscv-arch-test";
+    let fetch = "rsemu/.github's scripts/fetch-testdata.sh riscv-arch-test";
     let root = gated!(
         suite,
         harness::require(harness::testdata_root().join("riscv-arch-test"), fetch)

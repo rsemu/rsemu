@@ -8,7 +8,7 @@
 //! address, direction, and data wherever the vector states it.
 //!
 //! Corpus: <https://github.com/SingleStepTests/spc700>, pinned by
-//! `scripts/fetch-testdata.sh sst-spc700`; never committed. Ledger:
+//! rsemu/.github's `scripts/fetch-testdata.sh sst-spc700`; never committed. Ledger:
 //! `ledgers/sst-spc700.txt`, keyed per vector by its upstream name
 //! (`8f :: 8F 0042`).
 //!
@@ -302,7 +302,7 @@ mod run {
 /// Run the whole suite, or report why not.
 pub(crate) fn run_suite(suite: &str, ledger_path: &Path) {
     use crate::harness::{self, Skip};
-    let fetch = "scripts/fetch-testdata.sh sst-spc700";
+    let fetch = "rsemu/.github's scripts/fetch-testdata.sh sst-spc700";
     let dir = match harness::require(corpus_dir(&harness::testdata_root()), fetch) {
         Ok(d) => d,
         Err(skip) => return skip.report(suite),

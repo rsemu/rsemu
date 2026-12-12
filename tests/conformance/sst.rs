@@ -8,7 +8,7 @@
 //! 64 KiB of RAM and one instruction per vector.
 //!
 //! Corpus: <https://github.com/SingleStepTests/65x02> (MIT, © Tom Harte and
-//! contributors). Fetched by `scripts/fetch-testdata.sh sst-65x02`; never
+//! contributors). Fetched by rsemu/.github's `scripts/fetch-testdata.sh sst-65x02`; never
 //! committed.
 //!
 //! Format, per `nes6502/README.md` upstream:

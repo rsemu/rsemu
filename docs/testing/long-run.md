@@ -77,7 +77,7 @@ cargo test --release --test engine_longrun
 RSEMU_LONGRUN_MS=300 cargo test --release --test engine_longrun
 
 # the real gate — three kernels now, one per core
-scripts/fetch-testdata.sh arm64-linux arm64-initramfs x86-linux initramfs-x86 \
+../.github/scripts/fetch-testdata.sh arm64-linux arm64-initramfs x86-linux initramfs-x86 \
     opensbi linux initramfs
 scripts/check.sh long
 ```
@@ -315,7 +315,7 @@ reproduction**, because none of it was spent on the defect:
   intermittency in the run. It is not: emulation here is deterministic to the
   block count, and two runs of one configuration produce byte-identical
   consoles. What changed between those nights was **the fixture**.
-* **Neither x86 fixture is pinned.** `scripts/fetch-testdata.sh` fetches
+* **Neither x86 fixture is pinned.** rsemu/.github's `scripts/fetch-testdata.sh` fetches
   Debian's installer kernel from `…/installer-amd64/current/…`, which a point
   release replaces — the nightly had moved from `6.12.94+deb13-amd64` to
   `6.12.107+deb13-amd64` — and it *builds* `initramfs-x86.cpio` locally, so the

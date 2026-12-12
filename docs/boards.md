@@ -39,7 +39,7 @@ completely on a device tree **generated from the realized machine** — addresse
 from the actual mappings, interrupt numbers from the wire graph — and Linux
 6.12 riscv64 **boots to a shell prompt that echoes what is typed at it**,
 running every initcall, moving its console off the SBI earlycon onto our own
-16550A, and reaching busybox on an initramfs `scripts/fetch-testdata.sh`
+16550A, and reaching busybox on an initramfs rsemu/.github's `scripts/fetch-testdata.sh`
 builds — two and a half minutes of host time under the interpreter. Load the
 kernel's own `virtio_mmio` and `virtio_blk` and it drives the board's virtio
 disk as well. **EDK2/UEFI boots to its shell** — `UEFI Interactive Shell v2.2`,
@@ -454,7 +454,7 @@ They are the first boards here whose clock tree is *live* — the part wakes on 
 4 MHz internal oscillator and runs at whatever the firmware programs its PLL to
 — and whose peripheral clocks are gated by RCC, so a driver that forgets to
 enable one talks to a dead block. The test is ST's own STM32U5 HAL, fetched and
-built by `scripts/fetch-testdata.sh stm32u5-hal`: clock configuration to
+built by rsemu/.github's `scripts/fetch-testdata.sh stm32u5-hal`: clock configuration to
 160 MHz, interrupts, timers, the RNG, CRC, a flash erase and program, and a
 SHA-256, each checked. `stm32u585-tz` is the U585 with TrustZone **on**: the
 core boots Secure at `0x0C000000`, every memory and peripheral answers at its
@@ -487,7 +487,7 @@ silicon, so here it is a model of that stack behind the IPCC mailbox: firmware
 boots CPU2, initialises BLE, builds its GATT database and advertises, and gets
 every answer in ST's formats — with no radio, so nothing is ever on the air.
 The test is ST's own STM32WB HAL plus a mailbox client of ours, fetched and
-built by `scripts/fetch-testdata.sh stm32wb-ble`. `rsemu-dev-stm32/docs/platforms/stm32wb.md`
+built by rsemu/.github's `scripts/fetch-testdata.sh stm32wb-ble`. `rsemu-dev-stm32/docs/platforms/stm32wb.md`
 has the account.
 
 `stm32l476` is the first of the low-power L4 line: an **STM32L476RG**, the

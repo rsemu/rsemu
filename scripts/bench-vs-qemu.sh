@@ -97,7 +97,7 @@
 # Usage
 # ---------------------------------------------------------------------------
 #
-#   scripts/fetch-testdata.sh arm64-linux arm64-initramfs x86-linux initramfs-x86
+#   ../.github/scripts/fetch-testdata.sh arm64-linux arm64-initramfs x86-linux initramfs-x86
 #   scripts/bench-vs-qemu.sh                       # both guests, 5 repetitions
 #   scripts/bench-vs-qemu.sh --guest arm64 --reps 3
 #   scripts/bench-vs-qemu.sh --engine interp       # the oracle, for scale
@@ -537,11 +537,11 @@ for guest in "${GUESTS[@]}"; do
 		continue
 	fi
 	if [ ! -s "$KERNEL" ]; then
-		skip "$guest (no kernel at $KERNEL: scripts/fetch-testdata.sh ${guest}-linux)"
+		skip "$guest (no kernel at $KERNEL: rsemu/.github's scripts/fetch-testdata.sh ${guest}-linux)"
 		continue
 	fi
 	if [ ! -s "$BASE_INITRD" ]; then
-		skip "$guest (no initramfs at $BASE_INITRD: scripts/fetch-testdata.sh)"
+		skip "$guest (no initramfs at $BASE_INITRD: rsemu/.github's scripts/fetch-testdata.sh)"
 		continue
 	fi
 
