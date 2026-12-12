@@ -9,9 +9,10 @@ build that can catch a `std`-only construct behind a feature is
 features one at a time.
 
 A one-at-a-time sweep, though, never compiles code gated on a *pair* of
-features. `src/cpu/riscv/engine.rs` is `#[cfg(all(feature = "cpu-riscv-lift",
-feature = "jit"))]`: neither feature alone builds it, so the only build that
-ever compiled it was `--all-features`, with `std` present. A hand-written list
+features. The RISC-V engine (now rsemu-cpu-riscv's `src/engine.rs`) is
+`#[cfg(all(feature = "cpu-riscv-lift", feature = "jit"))]`: neither feature
+alone builds it, so the only build that ever compiled it was `--all-features`,
+with `std` present. A hand-written list
 of extra combinations goes stale the next time somebody adds one — which is
 exactly how that file came to be uncompiled by the sweep — so this reads them
 out of the tree instead.
@@ -189,7 +190,7 @@ def strip_comments(text):
     """Blank out comments, keeping every byte offset so line numbers hold.
 
     Module documentation in this crate quotes its own `cfg` attributes — the
-    gate on `src/cpu/riscv/engine.rs` is explained in prose directly above it —
+    gate on rsemu-cpu-riscv's `src/engine.rs` is explained in prose above it —
     and a sentence about a feature pair must not become a CI job.
     """
     out = list(text)

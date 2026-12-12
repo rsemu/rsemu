@@ -514,8 +514,9 @@ stage_crosshost() {
 # repository.
 #
 # It was ten in three groups when this stage landed, and the first group of
-# five was a defect report: `src/core/sync.rs` selected the `single` backend
-# for `cfg(target_family = "wasm")` whatever the host's thread support, so
+# five was a defect report: `core::sync` (now rsemu-core's `src/sync.rs`)
+# selected the `single` backend for `cfg(target_family = "wasm")` whatever the
+# host's thread support, so
 # `Pool` had no workers and `single::Mutex::lock` — which treats a contended
 # acquisition as the deadlock it would be under one thread — panicked inside
 # `core::space::buslock::BusLock` the moment two guest cores met on two real
