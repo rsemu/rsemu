@@ -1540,14 +1540,14 @@ A flat AArch64 \`Image\`: a 64-byte header, then the kernel. rsemu's
 \`arm.loader\` reads that header, refuses anything that is not one, and puts it
 2 MiB into DRAM, which is where a kernel with \`text_offset = 0\` asks to be.
 
-Consumed by RSEMU_ARM64_KERNEL in tests/a64_linux.rs."
+Consumed by RSEMU_ARM64_KERNEL in rsemu-dev-platform's tests/a64_linux.rs."
 	arm64_hint "$dest"
 }
 
 arm64_hint() {
 	local dest="$1"
 	note ""
-	note "  Boot it:"
+	note "  Boot it, in an rsemu-dev-platform checkout:"
 	note "      RSEMU_ARM64_KERNEL=${dest}/linux \\"
 	note "      RSEMU_ARM64_INITRD=${dest}/initramfs.cpio \\"
 	note "          cargo test --release --features machine-arm64-virt \\"
@@ -1617,7 +1617,7 @@ x86_linux_hint() {
 arm64_rootfs_hint() {
 	local dest="$1"
 	note ""
-	note "  Boot it off the disk:"
+	note "  Boot it off the disk, in an rsemu-dev-platform checkout:"
 	note "      RSEMU_ARM64_KERNEL=${dest}/linux \\"
 	note "      RSEMU_ARM64_INITRD=${dest}/initramfs.cpio \\"
 	note "      RSEMU_ARM64_ROOTFS_INITRD=${dest}/initramfs-virtio.cpio \\"
@@ -1752,8 +1752,8 @@ The initramfs insmods the seven modules, mounts /dev/vda and switch_roots into
 it. Everything after that runs off the board's virtio block device.
 
 Consumed by RSEMU_ARM64_ROOTFS_INITRD and RSEMU_ARM64_DISK in
-tests/a64_linux.rs. The plain arm64-initramfs archive is a separate fixture and
-is what RSEMU_ARM64_INITRD wants." \
+rsemu-dev-platform's tests/a64_linux.rs. The plain arm64-initramfs archive is a
+separate fixture and is what RSEMU_ARM64_INITRD wants." \
 		>"${dest}/PROVENANCE-rootfs.txt"
 	arm64_rootfs_hint "$dest"
 }

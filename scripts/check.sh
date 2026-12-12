@@ -552,14 +552,15 @@ WASM_THREADS_SKIPS=(
 
 # `CROSSHOST_FEATURES`, plus `cpu-x86`, plus `wasm-threads`. The eight guest
 # architectures are the same set for the same reason (no corpus, no drive), and
-# the x86 core is added because it carries two more suites that spawn host
-# threads — `tests/x86_bus_lock.rs` and `tests/smp_single_copy_atomicity.rs` —
-# which together with `parallel_threading`, `a64_lse_atomicity` and
-# `riscv_amo_atomicity` are what this stage is for.
+# the x86 core is added because `tests/memory_model_litmus.rs` runs its litmus
+# tests on it too; that file and `parallel_threading` are what this stage is
+# for. (`x86_bus_lock`, `smp_single_copy_atomicity`, `a64_lse_atomicity` and
+# `riscv_amo_atomicity`, which spawn host threads the same way, moved to their
+# cores' crates.)
 #
 # **`wasm-threads` is the one feature no other stage passes, and dropping it
 # reverts the defect above rather than skipping a test.** Without it this
-# target builds the `single` backend and the five suites named there abort in
+# target builds the `single` backend and the suites named there abort in
 # `BusLock::acquire`; `core::sync`'s
 # `a_threaded_wasm_host_must_not_be_running_single` is the assertion that says
 # so, and it runs in this stage and nowhere else, because it needs a wasm
@@ -627,17 +628,16 @@ stage_wasm_threads() {
   export CARGO_TARGET_WASM32_WASIP1_THREADS_RUNNER="$(pwd)/scripts/wasi-threads-run.sh"
 
   # First, and on its own, for the reason the aarch64 job runs its litmus
-  # first: these six files are why the stage exists, and a failure anywhere
-  # else must not be what stops them from being asked. Two of them —
-  # `memory_model_litmus` and `smp_single_copy_atomicity` — pass in full and are
-  # the only places the wasm memory model is exercised by anything but a build.
+  # first: these two files are why the stage exists, and a failure anywhere
+  # else must not be what stops them from being asked. `memory_model_litmus`
+  # passes in full and is the only place here the wasm memory model is
+  # exercised by anything but a build.
   run "wasm-threads concurrency suites" \
     wasm_threads_test \
-    --test parallel_threading --test a64_lse_atomicity --test riscv_amo_atomicity \
-    --test x86_bus_lock --test smp_single_copy_atomicity --test memory_model_litmus \
+    --test parallel_threading --test memory_model_litmus \
     -- --test-threads=1
 
-  # Then everything, the six above included: 2344 unit tests and every
+  # Then everything, the two above included: 2344 unit tests and every
   # integration file this feature set builds. `--no-fail-fast` because the
   # useful output of a portability run is the list of what is broken, not the
   # first thing that is — and because `panic = "abort"` already truncates each
@@ -776,8 +776,10 @@ stage_long_riscv() {
 #
 # Its own leg because it answers the same question as the rest of this stage --
 # does a translated engine still agree with the oracle -- but needs no fixture
-# and no board, so it always runs. `tests/m68k_lift_differential.rs` runs the
-# same sweep at a cheap default on every commit.
+# and no board, so it runs wherever there is an rsemu-cpu-m68k checkout. The
+# sweep is that crate's `tests/m68k_lift_differential.rs`, which runs at a
+# cheap default on every commit there; `RSEMU_CPU_M68K_DIR` says where the
+# checkout is (default: beside this one).
 #
 # The size is the point. The defect that shipped with the frontend was a block
 # whose entry instruction was lifted from memory rather than from the prefetch
@@ -787,9 +789,19 @@ stage_long_riscv() {
 # finding things, so this leg runs about four hundred times the committed one
 # and `.github/workflows/long-run.yml` runs it nightly.
 stage_long_m68k() {
-  local seeds programs
+  local seeds programs dir
   seeds="${RSEMU_M68K_DIFF_SEEDS:-2000}"
   programs="${RSEMU_M68K_DIFF_PROGRAMS:-2000}"
+  dir="${RSEMU_CPU_M68K_DIR:-../rsemu-cpu-m68k}"
+  if [ ! -f "$dir/Cargo.toml" ]; then
+    if [ -n "${RSEMU_LONGRUN_REQUIRED:-}" ]; then
+      record "FAIL  long m68k differential -- RSEMU_LONGRUN_REQUIRED is set, and there is no $dir"
+      FAILED=$((FAILED + 1))
+    else
+      record "skip  long m68k differential (no rsemu-cpu-m68k checkout at $dir; set RSEMU_CPU_M68K_DIR)"
+    fi
+    return 0
+  fi
   # `jit` as well as the frontend. The sweep file is gated on **both**, so
   # naming only `cpu-m68k-lift` compiles it to nothing and `cargo test` prints
   # "running 0 tests" and exits 0 — a green leg that swept nothing. This leg
@@ -799,7 +811,7 @@ stage_long_m68k() {
   run "long m68k differential ($((seeds * programs)) cases × 2 engines)" \
     filtered_test "" \
     RSEMU_M68K_DIFF_SEEDS="$seeds" RSEMU_M68K_DIFF_PROGRAMS="$programs" \
-    cargo test --release --features cpu-m68k-lift,jit \
+    cargo test --release --manifest-path "$dir/Cargo.toml" --features cpu-m68k-lift,jit \
       --test m68k_lift_differential -- --nocapture
 }
 

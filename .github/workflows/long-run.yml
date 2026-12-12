@@ -248,7 +248,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # The sweep is rsemu-cpu-m68k's, with the core it tests; nothing from
+      # this repository is needed.
       - uses: actions/checkout@v5
+        with:
+          repository: rsemu/rsemu-cpu-m68k
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
