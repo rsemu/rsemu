@@ -895,7 +895,7 @@ phase that implies; `LazyHandle::writer_tick` is the route out of that, and
 ### What it cost
 
 Measured against the tree before any of it, on `benches/board_realtime` and
-`benches/v7m_dispatch`, release builds, both binaries kept and run side by
+`rsemu-cpu-arm/benches/v7m_dispatch`, release builds, both binaries kept and run side by
 side.
 
 **Host instructions, under callgrind** — the number that does not depend on
@@ -1269,7 +1269,7 @@ engines together" at 900 guest seconds, and 200 covers **more** guest work than
 that did — 2.0e10 processor ticks against 1.81e10 — in twelve.
 
 The bench default is the sharpest check available that the two spans really are
-the same run: `benches/a64_linux_boot` at its new 200 000 000 ns default
+the same run: `rsemu-dev-platform/benches/a64_linux_boot` at its new 200 000 000 ns default
 reports the same **154 233 793** guest instructions retired and the same 10.8
 per block that `docs/testing/` records for the old `--seconds 20`.
 

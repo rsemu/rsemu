@@ -60,7 +60,7 @@ reads what the guest prints on its serial line, and stops a clock. It reads
 was informed by how QEMU achieves its numbers, and nothing may be — if a number
 here makes you curious about the mechanism behind it, that curiosity is the
 thing §1 forbids acting on. Measure our own side instead;
-[`benches/a64_linux_boot.rs`](../../benches/a64_linux_boot.rs) already says where
+[`rsemu-dev-platform/benches/a64_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/a64_linux_boot.rs) already says where
 rsemu's time goes.
 
 ## The reference host
@@ -99,7 +99,7 @@ dominated by guest execution** rather than by host I/O.
 | **boot** | reset to `/init`, on a stock Debian kernel | MMU bring-up, exception vectors, the whole initcall list — thousands of distinct basic blocks executed once each | The least synthetic workload there is, and the only one where *translation cost* dominates translated-code quality. A JIT that is brilliant on hot loops and slow to translate shows up here and nowhere else |
 | **hash** | `sha256sum` of 8 MiB already in memory | a tight integer kernel: no branch worth predicting, working set inside L2 | As close to "how good is the generated code" as a real program gets. It is the phase where rsemu's ratio is worst, which makes it the most useful one |
 | **awk** | 300 000 arithmetic iterations through busybox `awk` | an interpreter loop: branchy, pointer-chasing, re-entering a handful of blocks millions of times | Where block chaining and cross-block register allocation are worth something — two of the four items on phase 8's list |
-| **gzip** | deflate over the busybox binary | table lookups and unaligned accesses at a rate the others do not reach | The phase that prices the software TLB, which is 18 % of the profile in `benches/a64_linux_boot.rs` |
+| **gzip** | deflate over the busybox binary | table lookups and unaligned accesses at a rate the others do not reach | The phase that prices the software TLB, which is 18 % of the profile in `rsemu-dev-platform/benches/a64_linux_boot.rs` |
 | **total** | reset to the last marker | all of the above plus the shell that sequences them | The number the gate is actually about. Reported separately because a suite that only published per-phase figures could quietly drop the phase it did worst on |
 
 Two guests run all five:
@@ -195,7 +195,7 @@ on `2daeb1f36095b44b/899997/…`.
 
 ### Interleaving, minima, and the noise floor
 
-`benches/a64_linux_boot.rs` already says what this host does to a stopwatch: it
+`rsemu-dev-platform/benches/a64_linux_boot.rs` already says what this host does to a stopwatch: it
 drifts several nanoseconds per instruction under concurrent load and whole
 seconds under a build. Three things follow, and the harness implements all three
 rather than recommending them:
@@ -231,7 +231,7 @@ almost nobody runs. Neither alone is the honest number, so both are published.
 
 **What it costs is measured, and two numbers get confused here.** The *replay*
 of deferred charges and boundaries (`flush_thunk`) is about a fifth of rsemu's
-host instructions — 19.3 % of `benches/a64_linux_boot.rs`'s profile before the
+host instructions — 19.3 % of `rsemu-dev-platform/benches/a64_linux_boot.rs`'s profile before the
 store-ends-a-block change and 21.66 % after it — but that is the whole
 bookkeeping row, not what the accuracy promise costs, because a translator with
 no promise still keeps *some* budget. The number that is only about the promise
@@ -460,10 +460,10 @@ re-measured and re-read, not by an exit status.
 
 The gate is 2×. `ROADMAP.md` phase 8 is the ordered list and this is the short
 form of it, from the tables above and from the three boot profiles taken beside
-them — [`benches/a64_linux_boot.rs`](../../benches/a64_linux_boot.rs), which
+them — [`rsemu-dev-platform/benches/a64_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/a64_linux_boot.rs), which
 measured **350 host instructions per guest instruction** before the
 block-length work and 287 after it, of which the code the JIT generated was
-twenty-five; [`benches/riscv_linux_boot.rs`](../../benches/riscv_linux_boot.rs)
+twenty-five; [`rsemu-dev-platform/benches/riscv_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/riscv_linux_boot.rs)
 at 310 and then 219; and
 [`benches/x86_linux_boot.rs`](../../benches/x86_linux_boot.rs) at 652 and then
 508. Each of those is one workload over one span, and each says which — twenty

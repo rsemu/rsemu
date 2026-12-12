@@ -45,7 +45,7 @@
 # Measurement discipline, which this host demands
 # ---------------------------------------------------------------------------
 #
-# `benches/a64_linux_boot.rs` says it plainly: the wall clock on a developer
+# `rsemu-dev-platform/benches/a64_linux_boot.rs` says it plainly: the wall clock on a developer
 # machine drifts several nanoseconds per instruction under concurrent load and
 # whole seconds under a build. Three things follow, and all three are
 # implemented here rather than recommended:
@@ -229,7 +229,7 @@ die() { printf 'bench-vs-qemu: %s\n' "$1" >&2; exit 1; }
 #   gzip   deflate over the busybox binary. Table lookups and unaligned
 #          accesses at a rate the other three do not reach, which makes it the
 #          phase that prices the software TLB -- 18% of the profile in
-#          `benches/a64_linux_boot.rs`.
+#          `rsemu-dev-platform/benches/a64_linux_boot.rs`.
 #
 # The digest line at the end is what makes the comparison a comparison: it is
 # the sha256 prefix of the hashed blob, the awk sum and the compressed size,

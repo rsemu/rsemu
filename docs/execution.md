@@ -65,7 +65,7 @@ function with `FPSCR`, `Q` and `GE` passed through, so results and cumulative
 flags are the interpreter's on every host; `ExecuteFPCheck` (`NOCP`, lazy
 state preservation, `CONTROL.FPCA`) stays the interpreter's, through the block
 cache's key. Measured
-under `jit-host` on x86-64 (`benches/v7m_dispatch.rs`, `run_budget`, guest
+under `jit-host` on x86-64 (`rsemu-cpu-arm/benches/v7m_dispatch.rs`, `run_budget`, guest
 cycles a wall second against the interpreter): ALU loop 4.2×, the same under a
 1 kHz SysTick 3.6×, RAM loads and stores 1.5×, calls and returns 1.1×, a
 device-register poll 1.2×, divides 2.3×, single-precision FP 1.3× (0.64×

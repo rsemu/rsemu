@@ -45,7 +45,7 @@ Recorded in `ROADMAP.md` §9, from first principles rather than by imitation:
 
 ## What a block-to-block transition costs, and whose cost it is
 
-Measured with callgrind over `benches/a64_linux_boot.rs`'s default span
+Measured with callgrind over `rsemu-dev-platform/benches/a64_linux_boot.rs`'s default span
 (`engine = "jit-host"`, 154 233 793 guest instructions in 14 266 700 compiled
 blocks, 10.8 a block, the same census and the same `Machine::state_hash` in
 every row below). Host instructions per **chained transition** — one call of

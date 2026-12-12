@@ -410,7 +410,7 @@ Measured with callgrind, on this host, `--release`:
 
 ### The block-entry and store paths are untouched
 
-`benches/x86_dispatch --smoke` — the block-entry and memory workload
+`rsemu-cpu-x86/benches/x86_dispatch --smoke` — the block-entry and memory workload
 [`../platforms/pc64.md`](../platforms/pc64.md) uses for its own callgrind
 comparisons — built `--features cli,machine-apple1,machine-pc64,cpu-x86-lift,jit,jit-x86`
 with and without `trace`, whole-program `Ir`:
@@ -623,7 +623,7 @@ arms. `retired-total` stays beside them, because the architectural `minstret`
 counts interpreted instructions too and *"how much of this run did the
 translated engine carry"* is exactly the difference between the two.
 
-What made it worth doing was not the trace channel: `benches/riscv_linux_boot.rs`
+What made it worth doing was not the trace channel: `rsemu-dev-platform/benches/riscv_linux_boot.rs`
 needed **guest instructions per block**, the number every per-block row of a
 profile is divided by, and there was nowhere on this core to read it from.
 `docs/platforms/riscv-virt.md` has what the first such profile said.

@@ -485,7 +485,7 @@ guest re-arms it; on this board the timer is routed out to the GIC and a kernel
 holds `PSTATE.I` across critical sections, so "the condition is met" describes
 long stretches of code with no interrupt to take. Through all of them
 `pending_interrupt` is `None` and blocks run to their natural ends. Measured on
-`benches/a64_dispatch.rs`, every row of both tables moved by less than the
+`rsemu-cpu-arm/benches/a64_dispatch.rs`, every row of both tables moved by less than the
 interpreter column — a path the change does not touch — moved between sittings
 on identical code, which on this host is about 2.5%.
 
@@ -523,7 +523,7 @@ over *n* so the line comes up on the prologue's translation and on a chained
 boundary's in turn. It fails with either check removed.
 
 The move was free and slightly better than free: callgrind over
-`benches/a64_dispatch --smoke`, with `Exec::step` as the control row, has
+`rsemu-cpu-arm/benches/a64_dispatch --smoke`, with `Exec::step` as the control row, has
 `Cpu::advance` inclusive going **3 163 841 599 -> 3 162 906 823, -0.030%**,
 against an `Exec::step` that moved by nothing at all — 7 949 792 616 on both
 sides, to the instruction. `leave_at` called `Exec::timer_edge` and sometimes
@@ -600,7 +600,7 @@ floating-point instruction executed at all**, and no `LDTR`/`STTR` either. The
 largest documented absence in the frontend is worth nothing on the guest the
 board exists to run, which is the sort of thing only a profile says.
 
-`benches/a64_dispatch.rs`'s second table sweeps the quantum so that this cliff
+`rsemu-cpu-arm/benches/a64_dispatch.rs`'s second table sweeps the quantum so that this cliff
 is a column rather than a paragraph.
 
 
@@ -621,7 +621,7 @@ everything else was per *block*:
 | **the code the JIT generated** | **7.7%** |
 
 Every row but the last is divided by the number at the bottom of
-`benches/a64_linux_boot.rs`'s census, and that number was **6.44 guest
+`rsemu-dev-platform/benches/a64_linux_boot.rs`'s census, and that number was **6.44 guest
 instructions per block** against a frontend limit of 64. A block ended at every
 store, because a store into the page a block was lifted from makes every
 instruction after it a translation of bytes that no longer exist, and the
@@ -737,7 +737,7 @@ have: its `ALU_LOOP` touches no memory, so nothing in it is inlinable at all.
 
 #### What it bought
 
-`benches/a64_linux_boot.rs`, twenty guest seconds of the boot,
+`rsemu-dev-platform/benches/a64_linux_boot.rs`, twenty guest seconds of the boot,
 `engine = "jit-host"`, under callgrind with `--cache-sim=no`. The two columns
 are the same binary built twice with `engine.rs`'s `SMC` constant as the only
 difference, so nothing else moved; the same board under `rsemu run --for 20s`
@@ -788,7 +788,7 @@ hashes a gigabyte of guest RAM at exit and so is a laxer denominator, agrees:
 63 910 138 422 → 56 758 893 297, or 50 158 333 101 → 43 007 087 976 (−14.26%)
 once the reset fill and the final hash — identical in both — are taken out.
 
-`benches/a64_dispatch.rs`'s ladder has a `+guard` column now, so the same claim
+`rsemu-cpu-arm/benches/a64_dispatch.rs`'s ladder has a `+guard` column now, so the same claim
 has a runnable baseline beside it rather than a number in a commit message.
 `lift::Smc::EndBlock` stays, and `tests/a64_lift_differential.rs` runs the
 generated corpus through both policies: a policy that got faster by getting

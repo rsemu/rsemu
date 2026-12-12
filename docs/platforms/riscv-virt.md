@@ -217,7 +217,7 @@ reason this one is worth less.
 There was no RISC-V boot profile. `pc64` and `arm64-virt` each had one and this
 board did not, so the number every per-block cost is divided by — **guest
 instructions per block** — was unknown on the core with the shortest blocks in
-the tree. [`benches/riscv_linux_boot.rs`](../../benches/riscv_linux_boot.rs) is
+the tree. [`rsemu-dev-platform/benches/riscv_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/riscv_linux_boot.rs) is
 that profile: OpenSBI's `fw_jump` plus a Debian `riscv64` kernel and a busybox
 initramfs, 512 MiB, `engine = "jit-host"`, twenty guest seconds — which on this
 board's clock reaches `ftrace: allocating …`, so the workload is firmware and
@@ -478,7 +478,7 @@ Sv39 root table mapped over a device, a loop whose `sfence.vma` makes both of
 its pages cold on every pass, and a sweep over which walk raises. Before it,
 `mepc` read `0x4` where the interpreter read `0xc`.
 
-**What it cost.** Callgrind, over `benches/jit_dispatch --smoke`, with
+**What it cost.** Callgrind, over `rsemu-jit/benches/jit_dispatch --smoke`, with
 `Exec::step` as the control row — the interpreter shares no code with any of
 this, and callgrind counts instructions rather than time, so a control row that
 does not move says the instrument is exact rather than merely quiet.
@@ -507,16 +507,16 @@ interpreter's own `Exec::pending_interrupt` per load that reaches
 Measured under callgrind, because the host was carrying a load average of
 thirty and the wall-clock spread between two runs of the *unmodified* binary
 was larger than the effect: `Hart::advance` taken inclusively over the whole of
-`benches/jit_dispatch --smoke` went from 1 038 017 036 host instructions to
+`rsemu-jit/benches/jit_dispatch --smoke` went from 1 038 017 036 host instructions to
 1 039 145 936, **+0.11%**. A variant carrying a separate `bool` measured
 1 037 957 044, *below* the baseline, so the two bracket it and the honest
 reading is that the cost is under the instrument's resolution on this mix.
 
-That measurement needed a new table. `benches/jit_dispatch`'s original table
+That measurement needed a new table. `rsemu-jit/benches/jit_dispatch`'s original table
 drives `Dispatcher` from a host of its own, so it cannot see
 `cpu::riscv::engine::Host` at all — neither the budget seam nor this one — and
 a number taken from it would have measured nothing. It now has a second table
-in the shape `benches/a64_dispatch` already had: `Hart::run_budget` across six
+in the shape `rsemu-cpu-arm/benches/a64_dispatch` already had: `Hart::run_budget` across six
 quanta, with the `interp` row as a control that shares no code with the change.
 
 ### And the same walk, charged on the wrong side of the budget test
@@ -663,7 +663,7 @@ inlined path is now true of the **topology** half only, and says so.
 access, on the hottest path in the build — which is real, and is not optional:
 the alternative is a `ROADMAP.md` §0 violation a real kernel reaches inside a
 third of a guest second. Priced under callgrind over the whole of
-`benches/jit_dispatch --smoke`, because the host was carrying five other builds
+`rsemu-jit/benches/jit_dispatch --smoke`, because the host was carrying five other builds
 and the wall-clock spread between two runs of the *unmodified* binary is wider
 than this:
 
@@ -675,7 +675,7 @@ than this:
 | the same, with | 1 965 642 048 (**+0.195%**) |
 | the whole program | 21 592 973 890 → 21 596 813 119 (+0.018%) |
 
-`cpu::x86::engine` paid +0.18% for the same pair on `benches/x86_dispatch
+`cpu::x86::engine` paid +0.18% for the same pair on `rsemu-cpu-x86/benches/x86_dispatch
 --smoke`, which is the same order and is what says the number is the mechanism
 rather than this core's arrangement of it.
 
@@ -843,7 +843,7 @@ stretch would then publish nothing at all, and `TickCursor::set`'s deadline —
 the mechanism that delivers a lazily-advanced device's *own* event mid-round —
 would have nothing to fire on.
 
-`benches/jit_dispatch` was run interleaved either side of this, three sittings
+`rsemu-jit/benches/jit_dispatch` was run interleaved either side of this, three sittings
 each, and is **not** the number reported: its untouched control columns —
 `cached`, `+superblock`, `+compiled`, which drive the dispatcher from the
 bench's own `IrHost` and never enter `Exec` — moved by up to +18% and −22%

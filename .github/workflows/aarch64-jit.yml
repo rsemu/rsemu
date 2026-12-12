@@ -3,10 +3,11 @@ name: aarch64 JIT
 # The ARMv7-M translated engines on a native aarch64 host: `jit::arm64`'s
 # own executed differential, the lift against the interpreter in lockstep
 # (`liftdiff`), the L4 lockstep suites and the board tests under
-# `jit-host` and `jit`, and a short `v7m_dispatch` run comparing the three
-# engines. A workflow of its own rather than another step of `ci.yml`'s
-# `aarch64` job so that a branch can run it — `ci.yml` runs on master only —
-# and so that what it costs is paid only where the code it tests moved.
+# `jit-host` and `jit`. (The `v7m_dispatch` run comparing the three
+# engines moved with the benchmark to rsemu-cpu-arm.) A workflow of its own
+# rather than another step of `ci.yml`'s `aarch64` job so that a branch can
+# run it — `ci.yml` runs on master only — and so that what it costs is paid
+# only where the code it tests moved.
 # `jit::arm64` cannot execute a single instruction it emits on the x86-64
 # machines this project is mostly developed on; this is where it does.
 
@@ -17,7 +18,6 @@ on:
       - 'src/jit/**'
       - 'src/ir/**'
       - 'src/cpu/arm/v7m/**'
-      - 'benches/v7m_dispatch.rs'
       - '.github/workflows/aarch64-jit.yml'
   workflow_dispatch:
 
@@ -100,17 +100,3 @@ jobs:
             --test m68k_lift_differential --test engine_longrun
           cargo test --release --all-features --lib -- \
             cpu::riscv::engine cpu::arm::a64::engine cpu::x86::engine cpu::m68k::engine
-      # Not a gate — a shared runner's wall clock moves — but the number
-      # this job exists to produce: guest Mcycles per wall second for the
-      # three engines, on the memory map and behind the firewall.
-      - name: v7m_dispatch, interp against jit and jit-host
-        if: ${{ !cancelled() }}
-        run: |
-          set -euo pipefail
-          for bus in mem fw; do
-            for engine in interp jit jit-host; do
-              echo "== engine $engine, bus $bus"
-              cargo bench --bench v7m_dispatch --features "$LIFT" -- \
-                --no-step --insns 5000000 --reps 5 --engine "$engine" --bus "$bus"
-            done
-          done

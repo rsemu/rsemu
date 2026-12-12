@@ -2617,8 +2617,8 @@ host.
 half — five workloads on two guest architectures, run black-box under both
 emulators, interleaved, nine repetitions on `arm64-virt` and three on `pc64`.
 The per-core profiles are the internal half:
-[`benches/riscv_linux_boot.rs`](benches/riscv_linux_boot.rs),
-[`benches/a64_linux_boot.rs`](benches/a64_linux_boot.rs) and
+[`rsemu-dev-platform/benches/riscv_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/riscv_linux_boot.rs),
+[`rsemu-dev-platform/benches/a64_linux_boot.rs`](https://github.com/rsemu/rsemu-dev-platform/blob/master/benches/a64_linux_boot.rs) and
 [`benches/x86_linux_boot.rs`](benches/x86_linux_boot.rs) with the
 `docs/platforms/` page for each board, which carry callgrind attributions
 beside the census every per-block row has to be divided by; `src/ir`'s
