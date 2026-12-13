@@ -157,7 +157,7 @@ rsemu-dev-amiga = { version = "0.2.3", default-features = false, optional = true
 rsemu-dev-mac = { version = "0.2.3", default-features = false, optional = true }
 
 # Game Boy hardware and boards.
-rsemu-dev-gb = { version = "0.2.2", default-features = false, optional = true }
+rsemu-dev-gb = { version = "0.2.5", default-features = false, optional = true }
 
 # Sega Master System hardware and boards.
 rsemu-dev-sms = { version = "0.2.2", default-features = false, optional = true }

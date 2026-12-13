@@ -28,9 +28,9 @@ published libraries**. The all-feature CLI lists **82 machines**, including
 synthetic boards. See [crate ownership](#3-crate-shape), [conformance and SMP
 results](docs/status.md) and [performance measurements](docs/testing/performance-2026-12.md).
 
-The next correctness work is to establish the Game Boy's undocumented boot
-state for three remaining Mooneye cases and close the reservation race described
-in the [parallel memory tests](docs/status.md#parallel-memory). For performance,
+The Game Boy passes **66/66** Mooneye DMG cases, including all three tests
+that depend on cartridge entry state. The [parallel memory tests](docs/status.md#parallel-memory)
+track the remaining limits on concurrent stores. For performance,
 the STM32F407 still misses real time even in the busy loop. Profile instruction
 execution and memory access on that board before optimizing the scheduler
 further. The phase 8 comparison needs a fresh run after changes to both the IR
@@ -1057,8 +1057,9 @@ snapshot header, since queued deadlines are meaningless without it.
   cycle by which `STAT`'s mode bits lag the controller's own — took it to
   **59/66**. Sampling LCD transitions and sprite fetches at dot boundaries
   and correcting the divider edge on a timer write brought the total to
-  **63/66**. The three remaining cases depend on boot state and are tracked
-  in [the Game Boy ledger](https://github.com/rsemu/rsemu-dev-gb/blob/master/src/conformance.rs).
+  **63/66**. Matching the divider and serial clock phases, sound registers
+  and pending VBlank interrupt at [DMG cartridge entry](https://github.com/rsemu/rsemu-dev-gb/blob/master/docs/platforms/game-boy.md#dmg-cartridge-entry)
+  brought it to **66/66** without a boot ROM.
 - **A budget rarely lands on a tick boundary, and that has to be decided.** An
   event at PPU dot 82181 falls two-thirds of the way through a CPU cycle. The
   rule: **stop at the cycle boundary before, never drag a domain mid-cycle** —
