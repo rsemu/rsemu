@@ -9,6 +9,7 @@
 //! bytes bound to a named media slot, so the emulation core never learns what a
 //! path is (`CLAUDE.md`, and [`MediaTable`](rsemu_core::machine::MediaTable)).
 
+use std::io::{self, Write};
 use std::num::NonZeroUsize;
 use std::path::Path;
 use std::process::ExitCode;
@@ -326,19 +327,13 @@ fn main() -> ExitCode {
     // CLI crate, and the surface is small enough that it does not need one.
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(first) = args.first().map(String::as_str) else {
-        print!("{USAGE}");
+        let _ = help();
         return ExitCode::from(2);
     };
 
     match first {
-        "-h" | "--help" | "help" => {
-            print!("{USAGE}");
-            ExitCode::SUCCESS
-        }
-        "-V" | "--version" | "version" => {
-            println!("{}", rsemu::build_info());
-            ExitCode::SUCCESS
-        }
+        "-h" | "--help" | "help" => help(),
+        "-V" | "--version" | "version" => listing(|out| writeln!(out, "{}", rsemu::build_info())),
         // The listing commands take what they say they take and nothing more.
         // `rsemu machines nes`, `rsemu devices --json` and `rsemu describe ram
         // rom` each used to run as though the rest had not been typed, which
@@ -389,6 +384,24 @@ fn main() -> ExitCode {
 // introspection
 // ---------------------------------------------------------------------------
 
+/// A reader such as `head` can finish before the catalog does. Stop at its
+/// first closed-pipe error. Other failures (including the final flush) matter.
+fn listing(write: impl FnOnce(&mut dyn Write) -> io::Result<()>) -> ExitCode {
+    let mut out = io::stdout().lock();
+    match write(&mut out).and_then(|()| out.flush()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) if e.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("rsemu: writing stdout: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn help() -> ExitCode {
+    listing(|out| out.write_all(USAGE.as_bytes()))
+}
+
 /// Refuse arguments a command has no use for.
 ///
 /// `usage` is the command as it should have been typed. `None` when there is
@@ -421,26 +434,31 @@ fn machines() -> ExitCode {
         Ok(c) => c.machines(),
         Err(e) => return fail(&e),
     };
-    if machines.is_empty() {
-        // A machine is a feature set, so an empty catalog is a correct answer
-        // about this build rather than a failure.
-        println!("no machines in this build; rebuild with a `machine-*` feature");
-        return ExitCode::SUCCESS;
-    }
-    for entry in machines {
-        println!("{:<13} {}", entry.name, entry.summary);
-        if !entry.media.is_empty() {
-            // Spelled the way `run` takes them, which is not `--<slot>` for
-            // every slot: `--kernel`, `--firmware` and `--kickstart` were
-            // printed here for years and are not options.
-            let slots: Vec<String> = entry.media.iter().map(|s| media_flag(s)).collect();
-            // "media", not "needs": a slot with no default is an error naming
-            // itself when the machine is built, and `apple1` binds its own
-            // monitor ROM when nothing else does.
-            println!("{:<13} media {}", "", slots.join(", "));
+    listing(|out| {
+        if machines.is_empty() {
+            // A machine is a feature set, so an empty catalog is a correct answer
+            // about this build rather than a failure.
+            writeln!(
+                out,
+                "no machines in this build; rebuild with a `machine-*` feature"
+            )?;
+            return Ok(());
         }
-    }
-    ExitCode::SUCCESS
+        for entry in machines {
+            writeln!(out, "{:<13} {}", entry.name, entry.summary)?;
+            if !entry.media.is_empty() {
+                // Spelled the way `run` takes them, which is not `--<slot>` for
+                // every slot: `--kernel`, `--firmware` and `--kickstart` were
+                // printed here for years and are not options.
+                let slots: Vec<String> = entry.media.iter().map(|s| media_flag(s)).collect();
+                // "media", not "needs": a slot with no default is an error naming
+                // itself when the machine is built, and `apple1` binds its own
+                // monitor ROM when nothing else does.
+                writeln!(out, "{:<13} media {}", "", slots.join(", "))?;
+            }
+        }
+        Ok(())
+    })
 }
 
 /// `rsemu devices` — every class the registry can construct.
@@ -449,14 +467,16 @@ fn devices() -> ExitCode {
         Ok(c) => c.registry(),
         Err(e) => return fail(&e),
     };
-    if registry.is_empty() {
-        println!("no device classes in this build");
-        return ExitCode::SUCCESS;
-    }
-    for class in registry.classes() {
-        println!("{:<16} {}", class.name, class.summary);
-    }
-    ExitCode::SUCCESS
+    listing(|out| {
+        if registry.is_empty() {
+            writeln!(out, "no device classes in this build")?;
+            return Ok(());
+        }
+        for class in registry.classes() {
+            writeln!(out, "{:<16} {}", class.name, class.summary)?;
+        }
+        Ok(())
+    })
 }
 
 /// `rsemu describe <class>` — one class, its version and its properties.
@@ -477,23 +497,26 @@ fn describe(class: Option<&str>) -> ExitCode {
             .expect_err("a class that is not there cannot construct");
         return fail(&e);
     };
-    println!("{} (v{})", class.name, class.version);
-    println!("  {}", class.summary);
-    if class.properties.is_empty() {
-        println!("  no properties");
-        return ExitCode::SUCCESS;
-    }
-    println!("  properties:");
-    for p in class.properties {
-        println!(
-            "    {:<10} {:<10} {:<9} {}",
-            p.name,
-            p.kind.as_str(),
-            if p.required { "required" } else { "optional" },
-            p.summary
-        );
-    }
-    ExitCode::SUCCESS
+    listing(|out| {
+        writeln!(out, "{} (v{})", class.name, class.version)?;
+        writeln!(out, "  {}", class.summary)?;
+        if class.properties.is_empty() {
+            writeln!(out, "  no properties")?;
+            return Ok(());
+        }
+        writeln!(out, "  properties:")?;
+        for p in class.properties {
+            writeln!(
+                out,
+                "    {:<10} {:<10} {:<9} {}",
+                p.name,
+                p.kind.as_str(),
+                if p.required { "required" } else { "optional" },
+                p.summary
+            )?;
+        }
+        Ok(())
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -632,8 +655,7 @@ fn run(args: &[String]) -> ExitCode {
     // option `--help`" sends them nowhere. There is one help text and it is
     // mostly about `run`, so this prints it.
     if args.iter().any(|a| a == "-h" || a == "--help") {
-        print!("{USAGE}");
-        return ExitCode::SUCCESS;
+        return help();
     }
 
     let parsed = match parse_run(args) {
@@ -2016,7 +2038,7 @@ fn monitor_session(
     mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
 ) -> ExitCode {
-    use std::io::{BufRead, Write};
+    use std::io::BufRead;
 
     use rsemu_core::machine::Timeline;
     use rsemu_host::gdb::DebugTarget;

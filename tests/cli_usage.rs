@@ -527,3 +527,43 @@ fn the_version_lists_every_kind_of_feature_this_build_has() {
         assert!(stdout[at..].contains("gameboy"), "{stdout}");
     }
 }
+
+#[cfg(any(unix, windows))]
+#[test]
+fn listings_accept_an_early_pipe_close() {
+    // Drop the reader before spawning. Racing a real `head` would let a
+    // short catalog fit entirely in the pipe before the reader exits.
+    for args in [
+        &["machines"][..],
+        &["devices"],
+        &["--version"],
+        &["--help"],
+        &["run", "--help"],
+    ] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let out = Command::new(env!("CARGO_BIN_EXE_rsemu"))
+            .args(args)
+            .stdout(writer)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?} {out:?}");
+        assert!(out.stderr.is_empty(), "{args:?} {out:?}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_full_output_device_is_still_an_error() {
+    let full = std::fs::File::options()
+        .write(true)
+        .open("/dev/full")
+        .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_rsemu"))
+        .arg("--version")
+        .stdout(full)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1), "{out:?}");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("writing stdout"));
+}
