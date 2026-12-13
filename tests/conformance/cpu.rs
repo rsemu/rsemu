@@ -1,7 +1,7 @@
 //! The interface a 6502 core must expose for these runners to drive it.
 //!
 //! **This file is the contract**, and [`adapter`] is the one place where
-//! `rsemu::cpu::mos6502` is bolted onto it. The contract came first on purpose:
+//! `rsemu_cpu_mos6502` is bolted onto it. The contract came first on purpose:
 //! it is the smallest interface that can drive every runner here, rather than
 //! whatever shape the core happened to have.
 //!
@@ -244,7 +244,7 @@ pub(crate) fn require_cpu(variant: Variant) -> Result<Box<dyn Cpu6502>, crate::h
 // The adapter
 // ---------------------------------------------------------------------------
 
-/// Bridging `rsemu::cpu::mos6502::Mos6502` onto [`Cpu6502`].
+/// Bridging `rsemu_cpu_mos6502::Mos6502` onto [`Cpu6502`].
 ///
 /// # Why this is not four forwarding calls
 ///
@@ -252,7 +252,7 @@ pub(crate) fn require_cpu(variant: Variant) -> Result<Box<dyn Cpu6502>, crate::h
 /// forwarding calls. [`Cpu6502::step`] is not, and the reason is a lifetime.
 ///
 /// The real core reaches memory through an
-/// [`AddressSpace`](rsemu::core::space::AddressSpace) built from
+/// [`AddressSpace`](rsemu_core::space::AddressSpace) built from
 /// `Arc<dyn MemOps>` — shared, `Send + Sync`, `'static`. The corpus hands the
 /// runner a `&mut dyn Bus6502` that lives only for the duration of one `step`
 /// call. There is no safe way to put that borrow inside the `'static` `Arc`
@@ -288,10 +288,10 @@ pub(crate) mod adapter {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{Receiver, Sender, channel};
 
-    use rsemu::core::space::{
+    use rsemu_core::space::{
         AccessConstraints, AddressSpace, MemAttrs, MemOps, MemResult, Region, UnassignedPolicy,
     };
-    use rsemu::cpu::mos6502::{Config, Mos6502, Regs as CoreRegs, disasm};
+    use rsemu_cpu_mos6502::{Config, Mos6502, Regs as CoreRegs, disasm};
 
     use super::{Bus6502, Cpu6502, Regs, Variant};
 
@@ -645,8 +645,8 @@ pub(crate) mod adapter {
         /// check for a core that has chosen Nintendulator's convention.
         fn disassemble(&self, pc: u16, bytes: &[u8]) -> Option<String> {
             let variant = match self.variant {
-                Variant::Nmos6502 => rsemu::cpu::mos6502::Variant::Nmos6502,
-                Variant::Ricoh2A03 => rsemu::cpu::mos6502::Variant::Ricoh2A03,
+                Variant::Nmos6502 => rsemu_cpu_mos6502::Variant::Nmos6502,
+                Variant::Ricoh2A03 => rsemu_cpu_mos6502::Variant::Ricoh2A03,
             };
             Some(disasm::disassemble_as(variant, pc, bytes).to_string())
         }

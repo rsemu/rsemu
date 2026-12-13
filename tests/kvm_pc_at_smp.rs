@@ -6,7 +6,7 @@
 //! `tests/kvm_smp.rs` runs two accelerated processors on
 //! `machines/pc-apic.machine`, whose firmware is written by that test;
 //! `tests/kvm_pc_at_boot.rs` boots `rsemu-dev-pc/machines/pc-at.machine` on
-//! [`rsemu::fw::pcbios`], the firmware this repository assembles, with the one
+//! [`rsemu_fw_pcbios::pcbios`], the firmware this repository assembles, with the one
 //! processor that board declares. This file is both at once: **`pc-at`, its
 //! own firmware, POST, `INT 19h`, a boot sector off the diskette controller —
 //! and two processors, the second started by the guest's own `INIT` and
@@ -42,7 +42,7 @@
 //! # And the guest **finds** the second processor rather than assuming it
 //!
 //! This test used to say that an operating system could not find `cpu1`,
-//! because [`rsemu::fw::pcbios`] published no MP floating pointer and no MADT.
+//! because [`rsemu_fw_pcbios::pcbios`] published no MP floating pointer and no MADT.
 //! It does now, generated from the machine description — including from the
 //! patched description below, which is what makes the second processor
 //! discoverable rather than merely present. So the boot sector no longer
@@ -97,14 +97,14 @@
 
 use std::sync::Arc;
 
-use rsemu::accel::cpu::AccelCpus;
-use rsemu::accel::kvm::Kvm;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::sched::ThreadingMode;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{BuildOptions, Machine, build};
+use rsemu_accel::cpu::AccelCpus;
+use rsemu_accel::kvm::Kvm;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::machine::{BuildOptions, Machine, build};
+use rsemu_core::sched::ThreadingMode;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 // ---------------------------------------------------------------------------
 // the board, plus a second processor
@@ -116,7 +116,7 @@ use rsemu::machine::{BuildOptions, Machine, build};
 /// `str::replace` that matched nothing would leave a one-processor board that
 /// then failed a long way from here.
 fn two_processor_at() -> String {
-    let mut text = String::from(rsemu::dev::pc::PC_AT);
+    let mut text = String::from(rsemu_dev_pc::PC_AT);
 
     // A second processor, declared immediately after `cpu0`. Order matters:
     // construction order is vCPU order, so `cpu0` must stay first and is
@@ -275,7 +275,7 @@ impl Frag {
 /// *MultiProcessor Specification* §4.1: the floating pointer "must span a
 /// minimum of 16 contiguous bytes, beginning on a 16-byte boundary", and may be
 /// "in the BIOS ROM address space between 0F0000h and 0FFFFFh" — which is where
-/// [`rsemu::fw::pcbios`] puts it. §4.3: entries are stepped through until
+/// [`rsemu_fw_pcbios::pcbios`] puts it. §4.3: entries are stepped through until
 /// `ENTRY COUNT` is reached, twenty bytes for a processor entry and eight for
 /// every other type. §4.3.1: `CPU FLAGS` bit 1 is `BP`, set on the bootstrap
 /// processor.
@@ -483,7 +483,7 @@ fn options(text: &str) -> BuildOptions {
     let mut options = rsemu::machine::catalog::build_options().expect("this build's classes");
     options.realize.media.insert(
         "bios",
-        rsemu::fw::pcbios::image_for_machine("pc-at-smp.machine", text)
+        rsemu_fw_pcbios::pcbios::image_for_machine("pc-at-smp.machine", text)
             .expect("the two-processor board resolves"),
     );
     options.realize.media.insert("vgabios", Vec::new());

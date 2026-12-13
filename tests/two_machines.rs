@@ -9,7 +9,7 @@
 //! each other, for reasons that had nothing to do with this, so no two machines
 //! were ever alive at once where it would have shown.
 //!
-//! Each build now carries its own [`HostObjects`](rsemu::core::HostObjects) —
+//! Each build now carries its own [`HostObjects`](rsemu_core::HostObjects) —
 //! `RealizeOptions` holds it, `Props` carries it into every constructor, and the
 //! host reads it back afterwards. Two `BuildOptions` is two tables is two of
 //! everything, by construction rather than by convention.
@@ -20,8 +20,9 @@
 // machine in it has nothing to say rather than a file of dead helpers.
 #![cfg(any(feature = "machine-apple1", feature = "machine-nes"))]
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::machine::{BuildOptions, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::machine::BuildOptions;
 use std::sync::Arc;
 
 /// Options for a shipped machine, with `media` bound.
@@ -44,10 +45,10 @@ fn unpaced(media: &[(&str, &[u8])]) -> BuildOptions {
 }
 
 /// Realize a shipped machine against `options`.
-fn realize(name: &str, options: &BuildOptions) -> rsemu::machine::Machine {
+fn realize(name: &str, options: &BuildOptions) -> rsemu_core::machine::Machine {
     let entry = catalog::machine(name).unwrap_or_else(|| panic!("this build ships {name}"));
     let registry = catalog::registry().expect("a registry");
-    match rsemu::machine::build(entry.name, entry.source, &registry, options) {
+    match rsemu_core::machine::build(entry.name, entry.source, &registry, options) {
         Ok(m) => m,
         Err(e) => panic!("{name} does not realize: {e}"),
     }
@@ -67,9 +68,9 @@ fn realize(name: &str, options: &BuildOptions) -> rsemu::machine::Machine {
 #[cfg(feature = "machine-apple1")]
 #[test]
 fn two_apple_1s_do_not_share_a_console() {
-    use rsemu::host::chardev::ports;
+    use rsemu_core::host::chardev::ports;
 
-    let rom: &[u8] = rsemu::dev::apple1::RSMON;
+    let rom: &[u8] = rsemu_dev_apple::apple1::RSMON;
     let left_options = unpaced(&[("rom", rom)]);
     let right_options = unpaced(&[("rom", rom)]);
 
@@ -129,7 +130,7 @@ fn two_apple_1s_do_not_share_a_console() {
 #[cfg(all(feature = "machine-nes", feature = "dev-nes"))]
 #[test]
 fn two_nes_consoles_do_not_share_a_controller() {
-    use rsemu::dev::nes::input::{buttons, pads};
+    use rsemu_dev_nes::input::{buttons, pads};
 
     let cart = blank_nrom();
     let left_options = options(&[("cart", cart.as_slice())]);
@@ -166,7 +167,8 @@ fn two_nes_consoles_do_not_share_a_controller() {
 #[cfg(all(feature = "machine-nes", feature = "dev-nes"))]
 #[test]
 fn two_nes_consoles_capture_two_ppus() {
-    use rsemu::host::display::{Scanout, nes::capture};
+    use rsemu_core::host::display::Scanout;
+    use rsemu_dev_nes::ppu::display::capture;
 
     let cart = blank_nrom();
     let mut left_options = options(&[("cart", cart.as_slice())]);
@@ -232,9 +234,9 @@ fn blank_nrom() -> Vec<u8> {
 #[cfg(feature = "machine-apple1")]
 #[test]
 fn two_machines_share_a_console_only_when_asked_to() {
-    use rsemu::host::chardev::ports;
+    use rsemu_core::host::chardev::ports;
 
-    let rom: &[u8] = rsemu::dev::apple1::RSMON;
+    let rom: &[u8] = rsemu_dev_apple::apple1::RSMON;
     let left_options = options(&[("rom", rom)]);
     let mut right_options = options(&[("rom", rom)]);
     right_options.realize.hosts = Arc::clone(&left_options.realize.hosts);

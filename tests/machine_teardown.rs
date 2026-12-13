@@ -53,11 +53,11 @@
 
 use std::sync::{Arc, Weak};
 
-use rsemu::core::device::{Device, Export, ExportId};
-use rsemu::core::space::AddressSpace;
-use rsemu::core::wire::Wire;
-use rsemu::machine::Machine;
 use rsemu::machine::catalog;
+use rsemu_core::device::{Device, Export, ExportId};
+use rsemu_core::machine::Machine;
+use rsemu_core::space::AddressSpace;
+use rsemu_core::wire::Wire;
 
 /// Device classes that survive their machine, and why.
 ///

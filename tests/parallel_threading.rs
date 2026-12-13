@@ -28,11 +28,11 @@
 //! `tests/parallel_smp_boards.rs` is the other half and asks the two questions
 //! this file does not: a machine file selecting the mode *itself*, and two
 //! processors on **one** crystal, which is what every shipped `-smp` board has.
-//! `docs/techniques/parallel-execution.md` is the argument both instruments
+//! `rsemu-core/docs/techniques/parallel-execution.md` is the argument both instruments
 //! serve.
 //!
-//! [`LockRank::BUS`]: rsemu::core::sync::LockRank::BUS
-//! [`Machine::state_hash`]: rsemu::machine::Machine::state_hash
+//! [`LockRank::BUS`]: rsemu_core::sync::LockRank::BUS
+//! [`Machine::state_hash`]: rsemu_core::machine::Machine::state_hash
 
 // `std` as well as the two cores, because `parallel` is a threading mode and a
 // `no_std` build has no threads: `core::sync`'s `single` backend builds a pool
@@ -49,15 +49,16 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-use rsemu::core::clock::{ClockForest, GlobalTime, Rational};
-use rsemu::core::sched::{
+use rsemu::machine::catalog;
+use rsemu_core::clock::{ClockForest, GlobalTime, Rational};
+use rsemu_core::machine::Machine;
+use rsemu_core::sched::{
     AccessKind, Budget, Consumed, LazyDevice, LazyHandle, Runnable, Scheduler, SchedulerConfig,
     ThreadingMode,
 };
-use rsemu::core::space::MemAttrs;
-use rsemu::core::sync::Mutex;
-use rsemu::core::value::Width;
-use rsemu::machine::{Machine, catalog};
+use rsemu_core::space::MemAttrs;
+use rsemu_core::sync::Mutex;
+use rsemu_core::value::Width;
 
 /// The fixture `ROADMAP.md` §5 and §13's phase-2 gate both name.
 const HETEROGENEOUS: &str = include_str!("../machines/tests/heterogeneous.machine");
@@ -159,7 +160,7 @@ fn board(mode: ThreadingMode, workers: usize) -> Machine {
     options.realize.media.insert("rvcode", rv_rom());
     options.realize.media.insert("moscode", mos_rom());
     let registry = catalog::registry().expect("a registry");
-    match rsemu::machine::build("heterogeneous.machine", HETEROGENEOUS, &registry, &options) {
+    match rsemu_core::machine::build("heterogeneous.machine", HETEROGENEOUS, &registry, &options) {
         Ok(m) => m,
         Err(e) => panic!("the fixture does not realize: {e}"),
     }
@@ -406,7 +407,7 @@ fn run_until_both_saw_each_other(m: &mut Machine) -> GlobalTime {
 #[test]
 fn the_heterogeneous_board_runs_both_cpus_in_parallel() {
     let mut m = board(ThreadingMode::Parallel, 2);
-    m.reset(rsemu::core::device::ResetKind::Cold);
+    m.reset(rsemu_core::device::ResetKind::Cold);
     run_until_both_saw_each_other(&mut m);
 
     // Both guests ran, and each saw the other through one RAM object mapped
@@ -439,7 +440,7 @@ fn a_real_core_unwinds_at_its_next_instruction_when_the_flag_is_raised() {
     // round taken with the world stopped consumes a handful of ticks instead of
     // the whole budget.
     let mut m = board(ThreadingMode::Parallel, 2);
-    m.reset(rsemu::core::device::ResetKind::Cold);
+    m.reset(rsemu_core::device::ResetKind::Cold);
     m.run_for(GlobalTime::from_nanos(5_000_000)).expect("a run");
 
     let free = tick_counts(&m);
@@ -472,7 +473,7 @@ fn the_same_board_runs_the_same_way_in_deterministic_mode() {
     // same observable outcome, which is what makes the parallel result mean
     // something rather than being a run of its own private machine.
     let mut m = board(ThreadingMode::Deterministic, 0);
-    m.reset(rsemu::core::device::ResetKind::Cold);
+    m.reset(rsemu_core::device::ResetKind::Cold);
     run_until_both_saw_each_other(&mut m);
     assert_eq!(shared(&m, 0x108), 0x55);
     assert_eq!(shared(&m, 2), 0xaa);
@@ -483,7 +484,7 @@ fn deterministic_mode_is_still_bit_reproducible_on_this_board() {
     let mut hashes = Vec::new();
     for _ in 0..3 {
         let mut m = board(ThreadingMode::Deterministic, 0);
-        m.reset(rsemu::core::device::ResetKind::Cold);
+        m.reset(rsemu_core::device::ResetKind::Cold);
         m.run_for(GlobalTime::from_nanos(20_000_000))
             .expect("a run");
         hashes.push(m.state_hash().expect("deterministic mode hashes"));
@@ -508,7 +509,7 @@ fn a_state_hash_is_refused_outside_a_deterministic_mode() {
 #[test]
 fn a_snapshot_taken_with_the_world_stopped_restores_and_continues() {
     let mut m = board(ThreadingMode::Parallel, 2);
-    m.reset(rsemu::core::device::ResetKind::Cold);
+    m.reset(rsemu_core::device::ResetKind::Cold);
     run_until_both_saw_each_other(&mut m);
 
     let (bytes, before) = {
@@ -559,7 +560,7 @@ fn the_lock_ladder_holds_with_two_cpus_inside_it_at_once() {
     // one clean run of a threading test says almost nothing.
     for _ in 0..8 {
         let mut m = board(ThreadingMode::Parallel, 2);
-        m.reset(rsemu::core::device::ResetKind::Cold);
+        m.reset(rsemu_core::device::ResetKind::Cold);
         run_until_both_saw_each_other(&mut m);
     }
 }
@@ -575,7 +576,7 @@ fn a_parallel_machine_with_no_workers_still_runs() {
         0,
         "no workers were asked for and none were made"
     );
-    m.reset(rsemu::core::device::ResetKind::Cold);
+    m.reset(rsemu_core::device::ResetKind::Cold);
     run_until_both_saw_each_other(&mut m);
     assert_eq!(shared(&m, 0x108), 0x55);
     assert_eq!(shared(&m, 2), 0xaa);
@@ -608,9 +609,9 @@ mod wired {
         options
             .realize
             .media
-            .insert("rom", rsemu::dev::apple1::RSMON.as_slice());
+            .insert("rom", rsemu_dev_apple::apple1::RSMON.as_slice());
         let registry = catalog::registry().expect("a registry");
-        rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .expect("the board realizes")
     }
 
@@ -621,7 +622,7 @@ mod wired {
         // the pool delivers at `join`.
         for _ in 0..12 {
             let mut m = apple1(ThreadingMode::Parallel, 2);
-            m.reset(rsemu::core::device::ResetKind::Cold);
+            m.reset(rsemu_core::device::ResetKind::Cold);
             m.run_for(GlobalTime::from_nanos(20_000_000))
                 .expect("a parallel run");
             let cpu = m
@@ -643,7 +644,7 @@ mod wired {
         let mut hashes = Vec::new();
         for _ in 0..3 {
             let mut m = apple1(ThreadingMode::Deterministic, 0);
-            m.reset(rsemu::core::device::ResetKind::Cold);
+            m.reset(rsemu_core::device::ResetKind::Cold);
             m.run_for(GlobalTime::from_nanos(200_000_000))
                 .expect("a run");
             hashes.push(m.state_hash().expect("deterministic mode hashes"));

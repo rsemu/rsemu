@@ -26,7 +26,7 @@
 
 mod workload;
 
-use rsemu::core::clock::GlobalTime;
+use rsemu_core::clock::GlobalTime;
 
 /// About 100 ms, rounded down to a raw span every split below divides exactly.
 ///

@@ -17,7 +17,7 @@
 //!
 //! Through its public API only, as a machine drives it. A flat 16 MiB region
 //! records every access the core makes, and an
-//! [`AccessTiming`](rsemu::cpu::w65c816::AccessTiming) provider records every
+//! [`AccessTiming`](rsemu_cpu_w65c816::AccessTiming) provider records every
 //! cycle it is asked about — that hook is told about internal operations too,
 //! with their pins, which is how the trace is rebuilt without anything
 //! test-only in the core. The two logs are merged: each cycle with VDA or VPA
@@ -292,10 +292,10 @@ mod runner {
     use std::fmt::Write as _;
     use std::sync::{Arc, Mutex};
 
-    use rsemu::core::space::{
+    use rsemu_core::space::{
         AccessConstraints, AddressSpace, MemAttrs, MemOps, MemResult, Region, UnassignedPolicy,
     };
-    use rsemu::cpu::w65c816::{AccessTiming, BusCycle, Pins, Regs as CoreRegs, W65c816};
+    use rsemu_cpu_w65c816::{AccessTiming, BusCycle, Pins, Regs as CoreRegs, W65c816};
 
     use super::{Cycle, DETAIL_CAP, FileReport, MAX_CYCLES, Regs, Vector};
 

@@ -4,9 +4,9 @@
 //! works alone; this proves they fit together, which is the thing isolated tests
 //! structurally cannot show.
 
-use rsemu::core::clock::{ClockForest, Rational};
-use rsemu::core::space::{AddressSpace, MemAttrs, RamStore, Region};
-use rsemu::core::value::Width;
+use rsemu_core::clock::{ClockForest, Rational};
+use rsemu_core::space::{AddressSpace, MemAttrs, RamStore, Region};
+use rsemu_core::value::Width;
 use std::sync::Arc;
 
 /// The NES shape in miniature: one crystal, two domains at a fixed integer

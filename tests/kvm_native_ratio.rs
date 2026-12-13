@@ -88,8 +88,8 @@
 //!   --test kvm_native_ratio -- --nocapture
 //! ```
 //!
-//! [`state::store_from_vcpu`]: rsemu::accel::state::store_from_vcpu
-//! [`ThreadingMode::Parallel`]: rsemu::core::sched::ThreadingMode::Parallel
+//! [`state::store_from_vcpu`]: rsemu_accel::state::store_from_vcpu
+//! [`ThreadingMode::Parallel`]: rsemu_core::sched::ThreadingMode::Parallel
 
 #![cfg(all(feature = "accel-kvm", target_os = "linux", target_arch = "x86_64"))]
 
@@ -97,9 +97,9 @@ use std::hint::black_box;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rsemu::accel::kvm::{Kvm, Vcpu, Vm};
-use rsemu::core::exec::ExitReason;
-use rsemu::core::space::{AddressSpace, RamStore, Region};
+use rsemu_accel::kvm::{Kvm, Vcpu, Vm};
+use rsemu_core::exec::ExitReason;
+use rsemu_core::space::{AddressSpace, RamStore, Region};
 
 /// The seed both sides start from. Non-zero, because zero is xorshift's fixed
 /// point and would make every count produce the same answer.

@@ -20,11 +20,12 @@
 
 use std::sync::Arc;
 
-use rsemu::core::Captured;
-use rsemu::core::device::ResetKind;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{Bindings, Machine, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::Captured;
+use rsemu_core::device::ResetKind;
+use rsemu_core::machine::{Bindings, Machine};
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 /// SP at the top of SRAM, PC = 0x08000008 | 1, then `b .`.
 const IDLE: [u8; 10] = [0x00, 0x00, 0x02, 0x20, 0x09, 0x00, 0x00, 0x08, 0xfe, 0xe7];
@@ -48,7 +49,7 @@ fn boot(name: &str, extra: &str, intercept: impl FnOnce(&mut Bindings)) -> Machi
     options.realize.media.insert("firmware", IDLE.to_vec());
     intercept(&mut options.bindings);
     let registry = catalog::registry().expect("a registry");
-    let mut m = rsemu::machine::build(name, &board(extra), &registry, &options)
+    let mut m = rsemu_core::machine::build(name, &board(extra), &registry, &options)
         .unwrap_or_else(|e| panic!("the board does not realize: {e}"));
     m.reset(ResetKind::Cold);
     m.sweep();
@@ -91,7 +92,7 @@ fn drive(m: &Machine, n: u32, high: bool) {
 #[cfg(feature = "dev-optiga")]
 #[test]
 fn a_gpio_holds_the_optiga_in_reset_through_a_wire() {
-    use rsemu::dev::infineon::optiga::Optiga;
+    use rsemu_dev_secure::infineon::optiga::Optiga;
 
     let parts: Arc<Captured<Optiga>> = Arc::new(Captured::new());
     let build = || {
@@ -153,7 +154,7 @@ fn a_gpio_holds_the_optiga_in_reset_through_a_wire() {
 #[cfg(feature = "dev-camera")]
 #[test]
 fn a_gpio_powers_down_and_resets_a_camera_sensor_through_a_wire() {
-    use rsemu::dev::camera::{CameraSensor, Sensor};
+    use rsemu_dev_periph::camera::{CameraSensor, Sensor};
 
     let parts: Arc<Captured<Sensor>> = Arc::new(Captured::new());
     let kept = Arc::clone(&parts);
@@ -193,7 +194,7 @@ fn a_gpio_powers_down_and_resets_a_camera_sensor_through_a_wire() {
 #[cfg(feature = "dev-snes")]
 #[test]
 fn a_gpio_latches_the_snes_ppu_counters_through_a_wire() {
-    use rsemu::dev::snes::ppu::{STAT78, SnesPpu};
+    use rsemu_dev_snes::ppu::{STAT78, SnesPpu};
 
     let parts: Arc<Captured<SnesPpu>> = Arc::new(Captured::new());
     let kept = Arc::clone(&parts);

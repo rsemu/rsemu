@@ -16,7 +16,7 @@
 //! `CLAUDE.md` forbids committing or fetching them. Everything here is
 //! therefore synthesised in this file — a NROM image assembled by the small
 //! 6502 assembler below, a Game Boy cartridge from
-//! [`rsemu::dev::gb::cart::synthetic_image`], hand-encoded RV64I, and the
+//! [`rsemu_dev_gb::cart::synthetic_image`], hand-encoded RV64I, and the
 //! Apple 1's own committed monitor. That makes the regression runnable in CI
 //! with no download and no licence question, and it makes the benchmark
 //! reproducible by anyone. It does **not** make it a substitute for the gate's
@@ -41,12 +41,12 @@
 
 use std::collections::BTreeMap;
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::host::display::{PixelFormat, Scanout, Surface};
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::display::{PixelFormat, Scanout, Surface};
 // `catalog` is imported by each boot function rather than here: in a build with
 // no machine feature there are none, and an unused import is an error under
 // CI's `-D warnings`.
-use rsemu::machine::Machine;
+use rsemu_core::machine::Machine;
 
 /// Points the NES workload at a cartridge the person running it owns.
 ///
@@ -331,8 +331,8 @@ impl Capture {
 
 #[cfg(all(feature = "machine-nes", feature = "dev-nes"))]
 fn boot_nes() -> Booted {
-    use rsemu::host::display::nes::capture;
     use rsemu::machine::catalog;
+    use rsemu_dev_nes::ppu::display::capture;
 
     let image = nes_rom();
     let entry = catalog::machine("nes-ntsc").expect("this build ships nes-ntsc");
@@ -340,7 +340,7 @@ fn boot_nes() -> Booted {
     options.realize.media.insert("cart", image.as_slice());
     capture::install(&mut options).expect("the interception installs");
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .expect("the NES realizes");
     let scanout = capture::take(&options.realize.hosts).expect("the machine has a PPU");
     Booted::wrap(machine, Some(Box::new(scanout)))
@@ -348,18 +348,18 @@ fn boot_nes() -> Booted {
 
 #[cfg(feature = "machine-gameboy")]
 fn boot_gameboy() -> Booted {
-    use rsemu::host::display::gb::capture;
     use rsemu::machine::catalog;
+    use rsemu_dev_gb::display::capture;
 
     // ROM only, no cartridge RAM: the smallest cartridge that can hold the
     // program below, so the measurement is of the console rather than a mapper.
-    let image = rsemu::dev::gb::cart::synthetic_image(2, 0x00, 0x00, GAMEBOY_PROGRAM);
+    let image = rsemu_dev_gb::cart::synthetic_image(2, 0x00, 0x00, GAMEBOY_PROGRAM);
     let entry = catalog::machine("gameboy").expect("this build ships gameboy");
     let mut options = catalog::build_options().expect("the catalog agrees with itself");
     options.realize.media.insert("cart", image.as_slice());
     capture::install(&mut options).expect("the interception installs");
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .expect("the GB realizes");
     let scanout = capture::take(&options.realize.hosts).expect("the machine has an LCD");
     Booted::wrap(machine, Some(Box::new(scanout)))
@@ -367,8 +367,8 @@ fn boot_gameboy() -> Booted {
 
 #[cfg(feature = "machine-sms")]
 fn boot_sms() -> Booted {
-    use rsemu::host::display::sms::capture;
     use rsemu::machine::catalog;
+    use rsemu_dev_sms::display::capture;
 
     let image = sms_rom();
     let entry = catalog::machine("sms-ntsc").expect("this build ships sms-ntsc");
@@ -376,7 +376,7 @@ fn boot_sms() -> Booted {
     options.realize.media.insert("cart", image.as_slice());
     capture::install(&mut options).expect("the interception installs");
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .expect("the Master System realizes");
     let scanout = capture::take_vdp(&options.realize.hosts).expect("the machine has a VDP");
     Booted::wrap(machine, Some(Box::new(scanout)))
@@ -386,7 +386,7 @@ fn boot_sms() -> Booted {
 fn boot_apple1() -> Booted {
     use rsemu::machine::catalog;
 
-    let machine = catalog::build_catalog("apple1", &[("rom", rsemu::dev::apple1::RSMON)])
+    let machine = catalog::build_catalog("apple1", &[("rom", rsemu_dev_apple::apple1::RSMON)])
         .expect("the Apple 1 realizes");
     Booted::wrap(machine, None)
 }
@@ -421,7 +421,7 @@ fn boot_riscv_virt() -> Booted {
         .params
         .push((String::from("ram"), String::from("16M")));
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .expect("the virt board realizes");
     Booted::wrap(machine, None)
 }

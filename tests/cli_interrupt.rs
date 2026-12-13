@@ -185,9 +185,9 @@ mod on_disk {
 
     use super::{Run, SHUTDOWN, spawn};
 
-    use rsemu::dev::blk::{Image, ImageOptions};
-    use rsemu::dev::medium::Medium;
-    use rsemu::fw::asm16::{AX, Asm, BX, CX, DS, DX, ES, Mem, SP, SS};
+    use rsemu_core::dev::medium::Medium;
+    use rsemu_dev_storage::blk::{Image, ImageOptions};
+    use rsemu_fw_pcbios::asm16::{AX, Asm, BX, CX, DS, DX, ES, Mem, SP, SS};
 
     /// How long to wait for a spawned run to reach a state the test is looking
     /// for. Generous: a debug-profile `pc-at` POSTs and boots a diskette in

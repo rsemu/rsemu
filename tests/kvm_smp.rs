@@ -9,9 +9,9 @@
 //!
 //! This file closes that. `machines/pc-apic.machine` is used **verbatim** —
 //! two `object … "cpu.x86"`, `engine = "interp"` and all — and
-//! [`AccelCpus::install`](rsemu::accel::cpu::AccelCpus::install) replaces the
+//! [`AccelCpus::install`](rsemu_accel::cpu::AccelCpus::install) replaces the
 //! class's constructor through
-//! [`Bindings::replace`](rsemu::machine::Bindings::replace), which is the
+//! [`Bindings::replace`](rsemu_core::machine::Bindings::replace), which is the
 //! supported way a host builds something else for a class the file already
 //! names. Everything the board says about wiring, addresses and interrupt
 //! routing is unchanged; the engine underneath its processors is not.
@@ -58,14 +58,14 @@
 
 use std::sync::Arc;
 
-use rsemu::accel::cpu::AccelCpus;
-use rsemu::accel::kvm::Kvm;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::{Device, ResetKind};
-use rsemu::core::sched::ThreadingMode;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{Machine, build};
+use rsemu_accel::cpu::AccelCpus;
+use rsemu_accel::kvm::Kvm;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::{Device, ResetKind};
+use rsemu_core::machine::{Machine, build};
+use rsemu_core::sched::ThreadingMode;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 /// The board, verbatim.
 const PC_APIC: &str = include_str!("../machines/pc-apic.machine");

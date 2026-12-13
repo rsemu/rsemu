@@ -32,12 +32,12 @@
 
 use std::sync::Arc;
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::hosts::HostObjects;
-use rsemu::core::space::MemAttrs;
-use rsemu::cpu::x86::X86;
-use rsemu::host::chardev::{CharPort, ports};
-use rsemu::machine::Machine;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::chardev::{CharPort, ports};
+use rsemu_core::hosts::HostObjects;
+use rsemu_core::machine::Machine;
+use rsemu_core::space::MemAttrs;
+use rsemu_cpu_x86::X86;
 
 /// The execution engine `RSEMU_ENGINE` asks for, applied to a core the board
 /// has just constructed.
@@ -53,7 +53,7 @@ use rsemu::machine::Machine;
 /// engine the board asked for.
 #[cfg(all(feature = "cpu-x86-lift", feature = "jit"))]
 pub(crate) fn with_engine_from_env(cpu: X86) -> X86 {
-    use rsemu::cpu::x86::Engine;
+    use rsemu_cpu_x86::Engine;
     match std::env::var("RSEMU_ENGINE").as_deref() {
         Ok("jit") => cpu.with_engine(Engine::Jit),
         Ok("jit-host") => cpu.with_engine(Engine::JitHost),
@@ -79,7 +79,7 @@ pub(crate) fn with_engine_from_env(cpu: X86) -> X86 {
 ///
 /// # Why a run has to touch ports nobody asked about
 ///
-/// A [`CharPort`] holds [`PORT_CAPACITY`](rsemu::host::chardev::PORT_CAPACITY)
+/// A [`CharPort`] holds [`PORT_CAPACITY`](rsemu_core::host::chardev::PORT_CAPACITY)
 /// bytes and then pushes back, and pushing back is not a formality: a
 /// `uart.ns16550` whose host will not take a byte holds it in the transmit
 /// register with `THRE` clear, which is what the real part does and which stops
@@ -639,7 +639,7 @@ pub(crate) fn report(tag: &str, m: &Machine, cpu: &X86, run: &Run, script: &Scri
             .map(|i| {
                 m.space("mem")
                     .expect("the memory space")
-                    .read(pa - 16 + i, rsemu::core::value::Width::U8, MemAttrs::DEBUG)
+                    .read(pa - 16 + i, rsemu_core::value::Width::U8, MemAttrs::DEBUG)
                     .map_or_else(|_| "??".to_string(), |b| format!("{b:02x}"))
             })
             .collect();
@@ -654,7 +654,7 @@ pub(crate) fn report(tag: &str, m: &Machine, cpu: &X86, run: &Run, script: &Scri
         let pa = cpu.translate_debug(at).phys(at)?;
         m.space("mem")
             .expect("the memory space")
-            .read(pa, rsemu::core::value::Width::U64, MemAttrs::DEBUG)
+            .read(pa, rsemu_core::value::Width::U64, MemAttrs::DEBUG)
             .ok()
     };
     println!("{tag}: the stack at rsp:");
@@ -677,7 +677,7 @@ pub(crate) fn report(tag: &str, m: &Machine, cpu: &X86, run: &Run, script: &Scri
         let phys = |at: u64| -> u64 {
             m.space("mem")
                 .expect("the memory space")
-                .read(at, rsemu::core::value::Width::U64, MemAttrs::DEBUG)
+                .read(at, rsemu_core::value::Width::U64, MemAttrs::DEBUG)
                 .unwrap_or(0)
         };
         let mut table = sys.cr3 & 0x000f_ffff_ffff_f000;

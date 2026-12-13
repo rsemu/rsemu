@@ -20,7 +20,7 @@
 //!
 //! Skips cleanly with no usable `/dev/kvm`.
 //!
-//! [`MemAttrs::requester`]: rsemu::core::space::MemAttrs
+//! [`MemAttrs::requester`]: rsemu_core::space::MemAttrs
 
 #![cfg(all(
     feature = "accel-kvm",
@@ -33,14 +33,14 @@
     feature = "machine-pc-at-smp"
 ))]
 
-use rsemu::accel::cpu::AccelCpus;
-use rsemu::accel::kvm::Kvm;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::sched::ThreadingMode;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{BuildOptions, Machine, build};
+use rsemu_accel::cpu::AccelCpus;
+use rsemu_accel::kvm::Kvm;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::machine::{BuildOptions, Machine, build};
+use rsemu_core::sched::ThreadingMode;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 // ---------------------------------------------------------------------------
 // the board
@@ -48,7 +48,7 @@ use rsemu::machine::{BuildOptions, Machine, build};
 
 /// The shipped two-processor AT.
 fn shipped() -> &'static str {
-    rsemu::machine::catalog::PC_AT_SMP.source
+    rsemu_dev_pc::machines::PC_AT_SMP.source
 }
 
 // ---------------------------------------------------------------------------
@@ -402,7 +402,7 @@ fn options(text: &str) -> BuildOptions {
     let mut options = rsemu::machine::catalog::build_options().expect("this build's classes");
     options.realize.media.insert(
         "bios",
-        rsemu::fw::pcbios::image_for_machine("pc-at-smp.machine", text)
+        rsemu_fw_pcbios::pcbios::image_for_machine("pc-at-smp.machine", text)
             .expect("the two-processor board resolves"),
     );
     options.realize.media.insert("vgabios", Vec::new());

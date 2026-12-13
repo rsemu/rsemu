@@ -24,8 +24,8 @@
 //! Confirm the new behaviour is the behaviour you meant, re-bless, and say in
 //! the commit message which device moved.
 //!
-//! [`Machine::state_hash`]: rsemu::machine::Machine::state_hash
-//! [`Surface::hash`]: rsemu::host::display::Surface::hash
+//! [`Machine::state_hash`]: rsemu_core::machine::Machine::state_hash
+//! [`Surface::hash`]: rsemu_core::host::display::Surface::hash
 
 mod workload;
 

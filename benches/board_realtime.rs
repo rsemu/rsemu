@@ -116,11 +116,12 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::sched::Ended;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{Machine, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::machine::Machine;
+use rsemu_core::sched::Ended;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 /// Where every board here maps the start of its flash.
 const FLASH: u32 = 0x0800_0000;
@@ -510,7 +511,7 @@ fn boot(board: &Board, workload: Workload) -> Machine {
         .media
         .insert("firmware", image(board, workload));
     let registry = catalog::registry().expect("a registry");
-    rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .unwrap_or_else(|e| panic!("{} does not realize: {e}", board.name))
 }
 

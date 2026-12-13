@@ -148,7 +148,7 @@ fn a_game_boy_records_a_second_of_sound_for_a_second_of_run() {
     let cart = scratch("tone.gb");
     std::fs::write(
         &cart,
-        rsemu::dev::gb::cart::synthetic_image(2, 0x00, 0x00, &GB_TONE),
+        rsemu_dev_gb::cart::synthetic_image(2, 0x00, 0x00, &GB_TONE),
     )
     .expect("the scratch directory is writable");
     let wav_path = scratch("gb.wav");

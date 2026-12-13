@@ -38,9 +38,8 @@
     feature = "machine-raspi0",
     all(feature = "cpu-arm-a64", feature = "dev-bcm2835")
 ))]
-use rsemu::{
-    core::{clock::GlobalTime, sched::ThreadingMode, space::MemAttrs, value::Width},
-    machine::Machine,
+use rsemu_core::{
+    clock::GlobalTime, machine::Machine, sched::ThreadingMode, space::MemAttrs, value::Width,
 };
 
 /// What the handler recorded.
@@ -269,7 +268,7 @@ mod raspi0 {
         options.realize.scheduler.quantum = GlobalTime::from_nanos(quantum_ns);
         options.realize.threading = Some(mode);
         let registry = catalog::registry().expect("a registry");
-        rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .unwrap_or_else(|e| panic!("raspi0 does not build: {e}"))
     }
 
@@ -491,7 +490,7 @@ machine "a64-midround" {
         options.realize.scheduler.quantum = GlobalTime::from_nanos(quantum_ns);
         options.realize.threading = Some(mode);
         let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-        rsemu::machine::build("a64-midround.machine", BOARD, &registry, &options)
+        rsemu_core::machine::build("a64-midround.machine", BOARD, &registry, &options)
             .unwrap_or_else(|e| panic!("the board does not build with engine={engine}: {e}"))
     }
 

@@ -12,8 +12,8 @@
 //!
 //! # What it asserts, and what it cannot
 //!
-//! No state hash: a parallel run is a sample (`docs/techniques/
-//! parallel-execution.md`). Instead, per board:
+//! Each parallel run is a sample (see
+//! `rsemu-core/docs/techniques/parallel-execution.md`). Each board has two checks.
 //!
 //! * **Two processors executed at once.** The scheduler counts how many
 //!   runnables were inside their `run` calls at one instant
@@ -43,6 +43,7 @@
 #[path = "esp32/program.rs"]
 mod program;
 
+use rsemu::machine::catalog;
 #[cfg(any(
     feature = "machine-k210",
     feature = "machine-esp32",
@@ -51,8 +52,7 @@ mod program;
     feature = "machine-rp2350a-riscv",
     all(feature = "machine-pc-at-smp", feature = "fw-pcbios")
 ))]
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::sched::ThreadingMode;
+use rsemu_core::clock::GlobalTime;
 #[cfg(any(
     feature = "machine-k210",
     feature = "machine-esp32",
@@ -61,8 +61,9 @@ use rsemu::core::sched::ThreadingMode;
     feature = "machine-rp2350a-riscv",
     all(feature = "machine-pc-at-smp", feature = "fw-pcbios")
 ))]
-use rsemu::machine::BuildOptions;
-use rsemu::machine::{Machine, catalog};
+use rsemu_core::machine::BuildOptions;
+use rsemu_core::machine::Machine;
+use rsemu_core::sched::ThreadingMode;
 
 /// Build the catalog's `name` in `parallel` threading with `workers` host
 /// threads, after `setup` has bound its media. The options come back for
@@ -87,7 +88,7 @@ fn parallel(
     options.realize.scheduler.workers = workers;
     setup(&mut options);
     let registry = catalog::registry().expect("a registry");
-    let m = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let m = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .unwrap_or_else(|e| panic!("{name} does not build in parallel threading: {e}"));
     assert_eq!(m.threading_mode(), ThreadingMode::Parallel);
     (m, options)
@@ -105,8 +106,8 @@ fn two_at_once(m: &Machine) -> bool {
 #[cfg(feature = "machine-k210")]
 mod k210 {
     use super::*;
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
 
     // Encodings from *The RISC-V Instruction Set Manual, Volume I:
     // Unprivileged ISA* (RV32I/RV64I and the "A" extension); `mhartid` from
@@ -247,9 +248,9 @@ mod k210 {
 #[cfg(any(feature = "machine-esp32", feature = "machine-esp32s3"))]
 mod espressif {
     use super::*;
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
-    use rsemu::host::chardev::ports;
+    use rsemu_core::host::chardev::ports;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
 
     use super::program::{APP_MAGIC, Chip, expected, image, slot};
 
@@ -330,7 +331,7 @@ fn rp2350_multicore(board: &str, build: &str) {
         o.realize.media.insert("bootrom", rom);
         o.realize.media.insert("firmware", firmware);
     });
-    let console = rsemu::host::chardev::ports::open(&options.realize.hosts, "console")
+    let console = rsemu_core::host::chardev::ports::open(&options.realize.hosts, "console")
         .expect("UART0 opened it");
     let mut out = String::new();
     for _ in 0..4000 {
@@ -379,7 +380,7 @@ fn pc_at_smp_runs_its_two_processors_on_two_threads() {
     let (mut m, _) = parallel("pc-at-smp", 2, |o| {
         // As `rsemu-dev-pc/tests/pc_at_smp.rs` builds it: rsemu's own BIOS, assembled
         // for this board, and every drive empty.
-        let bios = rsemu::fw::pcbios::image_for_machine("pc-at-smp.machine", source)
+        let bios = rsemu_fw_pcbios::pcbios::image_for_machine("pc-at-smp.machine", source)
             .expect("the two-processor board resolves");
         o.realize.media.insert("bios", bios);
         o.realize.media.insert("vgabios", Vec::new());
@@ -412,8 +413,8 @@ fn pc_at_smp_runs_its_two_processors_on_two_threads() {
 #[cfg(feature = "cpu-arm-a64")]
 #[test]
 fn two_a64_cores_share_a_spinlock_and_lose_no_increment() {
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
 
     const BOARD: &str = include_str!("../machines/tests/smp-parallel-a64.machine");
     const RAM: u64 = 0x0010_0000;
@@ -447,7 +448,7 @@ fn two_a64_cores_share_a_spinlock_and_lose_no_increment() {
     options.realize.scheduler.workers = 2;
     options.realize.media.insert("code", image);
     let registry = catalog::registry().expect("a registry");
-    let mut m = rsemu::machine::build("smp-parallel-a64.machine", BOARD, &registry, &options)
+    let mut m = rsemu_core::machine::build("smp-parallel-a64.machine", BOARD, &registry, &options)
         .unwrap_or_else(|e| panic!("the fixture does not realize: {e}"));
     assert_eq!(m.threading_mode(), ThreadingMode::Parallel);
     let word = |m: &Machine, at: u64| {

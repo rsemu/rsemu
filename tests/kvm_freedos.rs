@@ -3,12 +3,12 @@
 //!
 //! `ROADMAP.md` phase 7 opens *"the phase-6 machines boot under KVM"*, and
 //! phase 6a's gate is FreeDOS reaching a shell on `rsemu-dev-pc/machines/pc-at.machine`
-//! with [`rsemu::fw::pcbios`] in the socket. `rsemu-dev-pc/tests/pc_at_boot.rs`'s
+//! with [`rsemu_fw_pcbios::pcbios`] in the socket. `rsemu-dev-pc/tests/pc_at_boot.rs`'s
 //! `freedos_boots_on_rsemus_own_firmware` is that boot on the interpreter, and
 //! it reaches the FreeDOS 1.3 installer's *"Do you want to proceed [Y,N]?"* in
 //! sixty virtual seconds. This is **the same board, the same firmware and the
 //! same diskette**, with
-//! [`AccelCpus::install`](rsemu::accel::cpu::AccelCpus::install) replacing
+//! [`AccelCpus::install`](rsemu_accel::cpu::AccelCpus::install) replacing
 //! what is underneath its processor.
 //!
 //! # The measured answer: it does not reach the prompt
@@ -36,7 +36,7 @@
 //! system rather than by a test's own `jmp $`.
 //!
 //! [`watchdog`] proves that rather than asserting it: it samples
-//! [`VcpuStats::entries`](rsemu::accel::kvm::VcpuStats::entries), the count of
+//! [`VcpuStats::entries`](rsemu_accel::kvm::VcpuStats::entries), the count of
 //! `KVM_RUN`s that have *returned*, and reports that it has not moved.
 //!
 //! # What would close it, and what would not
@@ -102,7 +102,7 @@
 //! repository: running a program as an emulated guest is ordinary use, while
 //! shipping it here would be redistribution under its terms (`ROADMAP.md` §1).
 //!
-//! [`ThreadingMode::Accel`]: rsemu::core::sched::ThreadingMode::Accel
+//! [`ThreadingMode::Accel`]: rsemu_core::sched::ThreadingMode::Accel
 
 #![cfg(all(
     feature = "accel-kvm",
@@ -115,14 +115,14 @@
     target_arch = "x86_64"
 ))]
 
-use rsemu::accel::cpu::{AccelCpu, AccelCpus};
-use rsemu::accel::kvm::Kvm;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::sched::ThreadingMode;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{BuildOptions, Machine, build};
+use rsemu_accel::cpu::{AccelCpu, AccelCpus};
+use rsemu_accel::kvm::Kvm;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::machine::{BuildOptions, Machine, build};
+use rsemu_core::sched::ThreadingMode;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -150,7 +150,7 @@ fn text_page(m: &Machine) -> Vec<String> {
 
 /// The same, over the address space alone — which is what a thread that is not
 /// the one holding the [`Machine`] can reach.
-fn text_page_of(space: &rsemu::core::space::AddressSpace) -> Vec<String> {
+fn text_page_of(space: &rsemu_core::space::AddressSpace) -> Vec<String> {
     (0..25u64)
         .map(|row| {
             (0..80u64)
@@ -210,7 +210,7 @@ fn options(image: Vec<u8>) -> BuildOptions {
     options
         .realize
         .media
-        .insert("bios", rsemu::fw::pcbios::image());
+        .insert("bios", rsemu_fw_pcbios::pcbios::image());
     // An empty option-ROM socket: 64 KiB of zeroes has no `0x55 0xAA`, which
     // is exactly what the firmware's scan must survive.
     options.realize.media.insert("vgabios", Vec::new());
@@ -236,7 +236,7 @@ fn accelerated(image: Vec<u8>) -> Option<(Machine, Arc<AccelCpu>, Arc<AccelCpus>
     opts.realize.scheduler.mode = ThreadingMode::Parallel;
     accel.install(&mut opts.bindings);
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let mut m = build("pc-at.machine", rsemu::dev::pc::PC_AT, &registry, &opts)
+    let mut m = build("pc-at.machine", rsemu_dev_pc::PC_AT, &registry, &opts)
         .unwrap_or_else(|e| panic!("the board does not realize under acceleration: {e}"));
     m.reset(ResetKind::Cold);
     m.sweep();
@@ -266,7 +266,7 @@ fn accelerated(image: Vec<u8>) -> Option<(Machine, Arc<AccelCpu>, Arc<AccelCpus>
 /// the harness is the only place that *can* watch a blocked scheduler.
 fn watchdog(
     cpu: Arc<AccelCpu>,
-    space: Arc<rsemu::core::space::AddressSpace>,
+    space: Arc<rsemu_core::space::AddressSpace>,
     progress: Arc<AtomicU64>,
     seconds: u64,
 ) {

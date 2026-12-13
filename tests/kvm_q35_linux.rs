@@ -13,7 +13,7 @@
 //!
 //! Guest time and wall clock are the *same* two and a half seconds, and that
 //! is not a coincidence: this board runs under
-//! [`ThreadingMode::Accel`](rsemu::core::sched::ThreadingMode::Accel), where
+//! [`ThreadingMode::Accel`](rsemu_core::sched::ThreadingMode::Accel), where
 //! virtual time is read off the host clock. On its own command line, with no
 //! `no_timer_check` — see below for what that used to cost.
 //!
@@ -43,13 +43,13 @@
 //! # The two things that had to exist first
 //!
 //! Neither is a detail of this board and both are in
-//! [`accel`](rsemu::accel) rather than here.
+//! [`accel`](rsemu_accel) rather than here.
 //!
 //! 1. **A `CPUID` table.** A vCPU that has never been given one answers every
 //!    leaf with zeros, and a kernel's own entry path checks the long-mode bit
 //!    before it does anything else. `KVM_SET_CPUID2`, from
 //!    `KVM_GET_SUPPORTED_CPUID` through
-//!    [`board_cpuid`](rsemu::accel::kvm::board_cpuid), is what makes the
+//!    [`board_cpuid`](rsemu_accel::kvm::board_cpuid), is what makes the
 //!    processor a processor.
 //! 2. **An interpreter for what hardware cannot fetch.** This board's reset
 //!    vector is `x86.linuxboot`'s sixteen synthesised bytes at `0xfffffff0`, a
@@ -80,9 +80,9 @@
 //!
 //! Two changes, one level below `accel/` and one inside it, removed both:
 //!
-//! * [`ThreadingMode::Accel`](rsemu::core::sched::ThreadingMode::Accel) is
+//! * [`ThreadingMode::Accel`](rsemu_core::sched::ThreadingMode::Accel) is
 //!   implemented in `rsemu-core/src/sched.rs`. A round's elapsed virtual time is
-//!   read off the injected [`HostClock`](rsemu::core::sched::HostClock)
+//!   read off the injected [`HostClock`](rsemu_core::sched::HostClock)
 //!   instead of being taken from what the runnables claimed, which is §4.2's
 //!   *"virtual time is slaved to the host clock"*. That is what makes the
 //!   board's clocks move while the guest runs, and — because this engine's
@@ -179,23 +179,23 @@ mod x86boot;
 
 use std::sync::Arc;
 
-use rsemu::accel::board::plan_space;
-use rsemu::accel::cpu::{AccelCpu, AccelCpus};
-use rsemu::accel::kvm::Kvm;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::hosts::HostObjects;
-use rsemu::core::sched::ThreadingMode;
-use rsemu::host::chardev::CharPort;
-use rsemu::machine::Machine;
-use rsemu::machine::build;
+use rsemu_accel::board::plan_space;
+use rsemu_accel::cpu::{AccelCpu, AccelCpus};
+use rsemu_accel::kvm::Kvm;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::host::chardev::CharPort;
+use rsemu_core::hosts::HostObjects;
+use rsemu_core::machine::Machine;
+use rsemu_core::machine::build;
+use rsemu_core::sched::ThreadingMode;
 
 use x86boot::{Drains, Script};
 
 /// How long to let the board run, in virtual milliseconds.
 ///
 /// A ceiling, not a target, and under
-/// [`ThreadingMode::Accel`](rsemu::core::sched::ThreadingMode::Accel) it is a
+/// [`ThreadingMode::Accel`](rsemu_core::sched::ThreadingMode::Accel) it is a
 /// ceiling on **wall clock too**: virtual time is the host clock there, so 200
 /// virtual seconds is 200 real ones. The boot needs about two and a half of
 /// them, and the run ends early when the guest prints `RSEMU_KERNEL_STOP_AT`
@@ -260,7 +260,7 @@ fn board(
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
     let mut machine = build(
         "q35-linux.machine",
-        rsemu::machine::catalog::Q35_LINUX.source,
+        rsemu_dev_pc::machines::Q35_LINUX.source,
         &registry,
         &options,
     )
@@ -271,10 +271,10 @@ fn board(
     // caller to know that was what kept the mode inside tests. Kept here
     // anyway, and deliberately: it is the override path, and a build that
     // stopped honouring it would otherwise go unnoticed.
-    machine.set_host_clock(Box::new(rsemu::host::clock::MonotonicClock::new()));
+    machine.set_host_clock(Box::new(rsemu_core::host::clock::MonotonicClock::new()));
     machine.reset(ResetKind::Cold);
     machine.sweep();
-    let console = rsemu::host::chardev::ports::open(&options.realize.hosts, "console")
+    let console = rsemu_core::host::chardev::ports::open(&options.realize.hosts, "console")
         .expect("the 16550 opened the board's console port");
     let cpu = accel.cpus().pop().expect("the board's processor");
     Ok((machine, accel, cpu, console, options.realize.hosts))

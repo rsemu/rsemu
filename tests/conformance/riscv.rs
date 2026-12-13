@@ -42,7 +42,7 @@
 //! # What is run, and what is deliberately not
 //!
 //! The core this suite is pointed at is **RV64GC with M, S and U mode and
-//! Sv39** (`rsemu::cpu::riscv::Config::rv64gc`). The suite is organised by
+//! Sv39** (`rsemu_cpu_riscv::Config::rv64gc`). The suite is organised by
 //! extension, so the fetch script declares that hart's ISA string
 //! (`RV64IMAFDCZicsr_Zifencei`) and builds the directories that apply to it:
 //!
@@ -461,7 +461,7 @@ pub(crate) fn compare(ours: &[u32], theirs: &[u32]) -> Option<String> {
 // The adapter
 // ---------------------------------------------------------------------------
 
-/// Bridging `rsemu::cpu::riscv::Hart` onto [`Runner`].
+/// Bridging `rsemu_cpu_riscv::Hart` onto [`Runner`].
 ///
 /// A fresh hart, address space and `RamStore` per test. That is not thrift
 /// being ignored: the suite's tests write page tables, program CSRs and take
@@ -480,9 +480,9 @@ pub(crate) fn compare(ours: &[u32], theirs: &[u32]) -> Option<String> {
 mod adapter {
     use std::sync::Arc;
 
-    use rsemu::core::space::{AddressSpace, RamStore, Region, UnassignedPolicy};
-    use rsemu::cpu::riscv::elf::Elf;
-    use rsemu::cpu::riscv::{Config, Hart};
+    use rsemu_core::space::{AddressSpace, RamStore, Region, UnassignedPolicy};
+    use rsemu_cpu_riscv::elf::Elf;
+    use rsemu_cpu_riscv::{Config, Hart};
 
     use super::{Layout, Outcome, RAM_BASE, RAM_SIZE, Runner};
 

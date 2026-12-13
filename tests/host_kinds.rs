@@ -24,48 +24,48 @@
 
 #![cfg(feature = "std")]
 
-use rsemu::core::hosts::HostKind;
+use rsemu_core::hosts::HostKind;
 
 /// Every kind this build ships, with the role its module declared.
 fn inventory() -> Vec<(&'static str, HostKind)> {
     let mut kinds: Vec<(&'static str, HostKind)> = vec![("capture", HostKind::CAPTURE)];
 
     // Doors: host input, as `(instant, payload)`.
-    kinds.push(("chardev", rsemu::host::chardev::ports::KIND));
+    kinds.push(("chardev", rsemu_core::host::chardev::ports::KIND));
     #[cfg(feature = "dev-nes")]
-    kinds.push(("nes pad", rsemu::dev::nes::input::pads::KIND));
+    kinds.push(("nes pad", rsemu_dev_nes::input::pads::KIND));
     #[cfg(feature = "dev-gb")]
-    kinds.push(("gb pad", rsemu::dev::gb::joypad::pads::KIND));
+    kinds.push(("gb pad", rsemu_dev_gb::joypad::pads::KIND));
     #[cfg(feature = "dev-sms")]
-    kinds.push(("sms pad", rsemu::dev::sms::io::pads::KIND));
+    kinds.push(("sms pad", rsemu_dev_sms::io::pads::KIND));
     #[cfg(feature = "dev-net")]
-    kinds.push(("netdev", rsemu::dev::net::link::ports::KIND));
+    kinds.push(("netdev", rsemu_dev_platform::net::link::ports::KIND));
 
     // Rendezvous: two ends of one build finding each other.
     #[cfg(feature = "bus-pci")]
-    kinds.push(("pci-bus", rsemu::bus::pci::buses::KIND));
+    kinds.push(("pci-bus", rsemu_bus::pci::buses::KIND));
     #[cfg(feature = "bus-usb")]
-    kinds.push(("usb-bus", rsemu::bus::usb::buses::KIND));
+    kinds.push(("usb-bus", rsemu_bus::usb::buses::KIND));
     #[cfg(feature = "bus-i2c")]
-    kinds.push(("i2c-bus", rsemu::bus::i2c::buses::KIND));
+    kinds.push(("i2c-bus", rsemu_bus::i2c::buses::KIND));
     #[cfg(feature = "bus-spi")]
-    kinds.push(("spi-bus", rsemu::bus::spi::buses::KIND));
+    kinds.push(("spi-bus", rsemu_bus::spi::buses::KIND));
     #[cfg(feature = "dev-ata-disk")]
-    kinds.push(("ata-bay", rsemu::dev::ata::bays::KIND));
+    kinds.push(("ata-bay", rsemu_dev_storage::ata::bays::KIND));
     #[cfg(feature = "dev-sd-card")]
-    kinds.push(("sd-slot", rsemu::dev::sd::slots::KIND));
+    kinds.push(("sd-slot", rsemu_dev_storage::sd::slots::KIND));
     #[cfg(feature = "dev-pc")]
-    kinds.push(("floppy-drive", rsemu::dev::pc::fdc::drives::KIND));
+    kinds.push(("floppy-drive", rsemu_dev_pc::fdc::drives::KIND));
     #[cfg(feature = "dev-pc")]
-    kinds.push(("apic-bus", rsemu::dev::pc::apic::bus::KIND));
+    kinds.push(("apic-bus", rsemu_dev_pc::apic::bus::KIND));
     #[cfg(feature = "dev-riscv")]
-    kinds.push(("signal", rsemu::dev::riscv::syscon::signals::KIND));
+    kinds.push(("signal", rsemu_dev_platform::riscv::syscon::signals::KIND));
     #[cfg(feature = "dev-riscv")]
-    kinds.push(("riscv.dt", rsemu::dev::riscv::dt::KIND));
+    kinds.push(("riscv.dt", rsemu_dev_platform::riscv::dt::KIND));
 
     // Pulled: host bytes the guest asks for a sector at a time.
     #[cfg(feature = "dev-medium")]
-    kinds.push(("medium", rsemu::dev::medium::KIND));
+    kinds.push(("medium", rsemu_core::dev::medium::KIND));
 
     kinds
 }

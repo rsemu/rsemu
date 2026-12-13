@@ -55,8 +55,8 @@
 // with `-D warnings`.
 #![allow(dead_code)]
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::machine::Machine;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::machine::Machine;
 
 /// How far each leg runs. Long enough for a divided domain to tick many times,
 /// short enough to keep four boards on every commit.
@@ -131,7 +131,7 @@ mod riscv {
             .with_param("ram", "16M".to_string())
             .with_param("engine", engine.to_string());
         let registry = catalog::registry().expect("a registry");
-        rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .expect("the two-hart board realizes")
     }
 
@@ -186,7 +186,7 @@ mod riscv {
 #[cfg(feature = "machine-arm64-virt")]
 mod a64 {
     use super::*;
-    use rsemu::dev::arm::boot::asm;
+    use rsemu_dev_platform::arm::boot::asm;
 
     /// `rsemu-dev-platform/machines/arm64-virt-smp.machine`'s `kernel-addr` and `release-addr`,
     /// and `rsemu-dev-platform/tests/a64_smp.rs`'s placement of the second core's half.
@@ -274,14 +274,14 @@ mod a64 {
             .with_param("secondary-start", "true".to_string())
             .with_param("engine", engine.to_string());
         let registry = catalog::registry().expect("a registry");
-        rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .expect("the two-core board realizes")
     }
 
     /// A 64-bit word of guest memory, read the way a debugger would.
     fn peek(m: &Machine, addr: u64) -> u64 {
-        use rsemu::core::space::MemAttrs;
-        use rsemu::core::value::Width;
+        use rsemu_core::space::MemAttrs;
+        use rsemu_core::value::Width;
         m.space("mem")
             .expect("the board's memory space")
             .read(addr, Width::U64, MemAttrs::DEBUG)
@@ -352,14 +352,14 @@ mod a64 {
 #[cfg(all(feature = "machine-pc-at", feature = "fw-pcbios"))]
 mod pcat {
     use super::*;
-    use rsemu::machine::BuildOptions;
+    use rsemu_core::machine::BuildOptions;
 
     fn options(file: &str, text: &str) -> BuildOptions {
         use rsemu::machine::catalog;
         let mut options = catalog::build_options().expect("this build's classes");
         options.realize.media.insert(
             "bios",
-            rsemu::fw::pcbios::image_for_machine(file, text).expect("the board resolves"),
+            rsemu_fw_pcbios::pcbios::image_for_machine(file, text).expect("the board resolves"),
         );
         options.realize.media.insert("vgabios", Vec::new());
         options.realize.media.insert("optionrom", vec![0u8; 65536]);
@@ -377,7 +377,7 @@ mod pcat {
         let file = format!("{name}.machine");
         let options = options(&file, entry.source);
         let registry = catalog::registry().expect("this build's registry");
-        rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .expect("the board realizes")
     }
 
@@ -409,7 +409,7 @@ mod q35 {
         let mut options = catalog::build_options().expect("this build's classes");
         options.realize.media.insert(
             "bios",
-            rsemu::fw::pcbios::image_for_machine("q35-linux-smp.machine", entry.source)
+            rsemu_fw_pcbios::pcbios::image_for_machine("q35-linux-smp.machine", entry.source)
                 .expect("the board resolves"),
         );
         options.realize.media.insert("vgabios", Vec::new());
@@ -425,7 +425,7 @@ mod q35 {
             .params
             .push((String::from("engine"), String::from(engine)));
         let registry = catalog::registry().expect("this build's registry");
-        rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .expect("the board realizes")
     }
 

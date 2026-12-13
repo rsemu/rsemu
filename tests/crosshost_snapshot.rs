@@ -33,7 +33,7 @@
 //! # Why both machines run forward
 //!
 //! `save -> load -> save` byte equality and
-//! [`Machine::state_hash`](rsemu::machine::Machine::state_hash) are both
+//! [`Machine::state_hash`](rsemu_core::machine::Machine::state_hash) are both
 //! functions of the fields `save` **writes**. A field `save` omits cannot make
 //! either fail, however wrong the restored machine is — that is how a lost
 //! sub-tick clock phase survived every snapshot test in this tree until
@@ -78,8 +78,9 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::machine::{Machine, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::machine::Machine;
 
 /// Where the writer puts its files. Set by `scripts/check.sh crosshost`.
 const WRITE_DIR: &str = "RSEMU_SNAPSHOT_WRITE_DIR";
@@ -120,7 +121,7 @@ fn boards() -> Vec<Board> {
 
     boards.push(Board {
         name: "apple1",
-        media: || vec![("rom", rsemu::dev::apple1::RSMON.to_vec())],
+        media: || vec![("rom", rsemu_dev_apple::apple1::RSMON.to_vec())],
         params: &[],
     });
 
@@ -134,7 +135,7 @@ fn boards() -> Vec<Board> {
     #[cfg(feature = "machine-beneater")]
     boards.push(Board {
         name: "beneater-6502",
-        media: || vec![("rom", rsemu::dev::wdc::RSMON_IMAGE.to_vec())],
+        media: || vec![("rom", rsemu_dev_apple::wdc::RSMON_IMAGE.to_vec())],
         params: &[],
     });
 
@@ -222,14 +223,19 @@ fn boards() -> Vec<Board> {
     #[cfg(feature = "machine-spi-flash")]
     boards.push(Board {
         name: "spi-flash",
-        media: || vec![("firmware", rsemu::dev::stm32::demo::SPI_FLASH_DEMO.to_vec())],
+        media: || vec![("firmware", rsemu_dev_stm32::demo::SPI_FLASH_DEMO.to_vec())],
         params: &[],
     });
 
     #[cfg(feature = "machine-spi-panel")]
     boards.push(Board {
         name: "spi-panel",
-        media: || vec![("firmware", rsemu::dev::lcd::demo::PANEL_DEMO.to_vec())],
+        media: || {
+            vec![(
+                "firmware",
+                rsemu_dev_display::lcd::demo::PANEL_DEMO.to_vec(),
+            )]
+        },
         params: &[],
     });
 
@@ -326,7 +332,7 @@ fn build(board: &Board) -> Machine {
     let entry = catalog::machine(board.name)
         .unwrap_or_else(|| panic!("`{}` is not in this build's catalog", board.name));
     let registry = catalog::registry().expect("a registry");
-    rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .unwrap_or_else(|e| panic!("`{}` realizes: {e}", board.name))
 }
 
@@ -542,7 +548,7 @@ fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
 /// names the device. Same shape as `catalog`'s helper of the same name, and
 /// for the same reason.
 fn differing_chunks(a: &[u8], b: &[u8]) -> Vec<String> {
-    use rsemu::core::state::StateReader;
+    use rsemu_core::state::StateReader;
     let (Ok(ra), Ok(rb)) = (StateReader::new(a), StateReader::new(b)) else {
         return vec![String::from("one of the two is not a snapshot at all")];
     };
@@ -624,7 +630,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 ///
 /// This is the empirical half of the argument in `core::state`'s
 /// "The shape has no migration, and should not": a
-/// [`MachineShape`](rsemu::core::state::MachineShape) is device classes at
+/// [`MachineShape`](rsemu_core::state::MachineShape) is device classes at
 /// instance paths plus region layout, it has no migration mechanism, and adding
 /// one device to a board orphans every old snapshot of it however complete the
 /// class-version table is. Boards change more often than chunk encodings do, so
@@ -644,7 +650,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 /// build.
 #[test]
 fn a_board_that_gained_a_device_refuses_its_older_save_states() {
-    use rsemu::core::state::{MachineShape, StateReader, StateWriter};
+    use rsemu_core::state::{MachineShape, StateReader, StateWriter};
 
     for board in boards() {
         let (at, _) = artefacts(&board);

@@ -15,17 +15,17 @@
 //! # Which threading mode
 //!
 //! Everything concurrent here is the shape
-//! [`ThreadingMode::Parallel`](rsemu::core::sched::ThreadingMode::Parallel)
+//! [`ThreadingMode::Parallel`](rsemu_core::sched::ThreadingMode::Parallel)
 //! gives a machine: one host thread per guest core, running at the same time.
 //! It is opt-in (`--threading parallel`, or a `threading` statement in a
 //! machine file) and no board in `machines/` selects it.
-//! [`Deterministic`](rsemu::core::sched::ThreadingMode::Deterministic) — the
+//! [`Deterministic`](rsemu_core::sched::ThreadingMode::Deterministic) — the
 //! default, and the mode every golden state hash comes from — runs both cores
 //! on one host thread, and [`sequential_interleaving_cannot_produce_it`] is
 //! that mode's *worst case*: a switch after every single instruction. It cannot
 //! produce the outcome and the reason is structural rather than statistical,
 //! so that one is a gate. Under
-//! [`Accel`](rsemu::core::sched::ThreadingMode::Accel) the question does not
+//! [`Accel`](rsemu_core::sched::ThreadingMode::Accel) the question does not
 //! arise: the host's own silicon performs the guest's accesses.
 //!
 //! # What was found, on an x86-64 host
@@ -47,7 +47,7 @@
 //!
 //! **`RamStore` used to contain a barrier on this host, by accident.** Every
 //! one of its writes ends in
-//! [`mark_dirty`](rsemu::core::space::RamStore::mark_dirty), which used to set
+//! [`mark_dirty`](rsemu_core::space::RamStore::mark_dirty), which used to set
 //! its bit with an unconditional `AtomicU64::fetch_or` — a *relaxed* atomic
 //! read-modify-write, which on x86-64 is a `lock or`, and a locked instruction
 //! is a full barrier (*Intel SDM* volume 3 §9.2.5). So a guest store to RAM was
@@ -193,9 +193,9 @@
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Barrier};
 
-use rsemu::core::space::{BusLock, RamStore};
-use rsemu::core::sync as rsync;
-use rsemu::core::sync::LockRank;
+use rsemu_core::space::{BusLock, RamStore};
+use rsemu_core::sync as rsync;
+use rsemu_core::sync::LockRank;
 
 /// Rounds per run: the same 200 000 `rsemu-cpu-x86/tests/memory_model_costs.rs` uses, so the
 /// counts here and there are comparable — in a release build.
@@ -612,9 +612,9 @@ fn a_bus_lock_forbids_it_and_the_same_transaction_unfenced_need_not() {
 mod guest {
     use super::{Arc, AtomicU32, Barrier, Ordering, ROUNDS};
 
-    use rsemu::core::space::{AddressSpace, MemAttrs, RamStore, Region};
-    use rsemu::core::value::Width;
-    use rsemu::cpu::x86::{Config, Features, Variant, X86};
+    use rsemu_core::space::{AddressSpace, MemAttrs, RamStore, Region};
+    use rsemu_core::value::Width;
+    use rsemu_cpu_x86::{Config, Features, Variant, X86};
 
     /// The two flags and the two result slots, in the guest's first sixteen
     /// bits so a real-mode `moffs` encoding can name them.
@@ -923,9 +923,9 @@ mod guest {
 mod guest_a64 {
     use super::{Arc, AtomicU32, Barrier, Ordering, ROUNDS};
 
-    use rsemu::core::space::{AddressSpace, MemAttrs, RamStore, Region};
-    use rsemu::core::value::Width;
-    use rsemu::cpu::arm::a64::{Config, Cpu};
+    use rsemu_core::space::{AddressSpace, MemAttrs, RamStore, Region};
+    use rsemu_core::value::Width;
+    use rsemu_cpu_arm::a64::{Config, Cpu};
 
     /// The two flags and the two result slots. Word-aligned, because an
     /// acquire/release access must be aligned whatever `SCTLR_EL1.A` says.
@@ -1219,7 +1219,7 @@ mod guest_a64 {
 ///
 /// **There is no golden.** `Machine::state_hash` is refused outside a
 /// deterministic mode, so nothing here can be compared against a recorded
-/// number. What replaces it is `docs/techniques/parallel-execution.md`'s
+/// number. What replaces it is `rsemu-core/docs/techniques/parallel-execution.md`'s
 /// ranked list: an outcome a barrier forbids, and underneath it a witness that
 /// the two processors collided at all.
 ///
@@ -1259,7 +1259,7 @@ mod guest_a64 {
 /// so where SB's sensitivity depends on two interpreted instructions landing
 /// within nanoseconds of each other, MP's does not. On a machine that
 /// difference is the whole ballgame, and the measurements in
-/// `docs/techniques/parallel-execution.md` say by how much.
+/// `rsemu-core/docs/techniques/parallel-execution.md` say by how much.
 ///
 /// # What a green run here does and does not prove
 ///
@@ -1274,11 +1274,12 @@ mod guest_a64 {
 /// inside them — is how a run says whether it did.
 #[cfg(any(feature = "cpu-riscv", feature = "cpu-arm-a64"))]
 mod machine {
-    use rsemu::core::device::ResetKind;
-    use rsemu::core::sched::ThreadingMode;
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
-    use rsemu::machine::{Machine, catalog};
+    use rsemu::machine::catalog;
+    use rsemu_core::device::ResetKind;
+    use rsemu_core::machine::Machine;
+    use rsemu_core::sched::ThreadingMode;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
 
     /// Litmus rounds one machine run performs.
     ///
@@ -1287,7 +1288,7 @@ mod machine {
     /// *interpreted* guest instructions per processor plus whatever spinning
     /// the two do to stay in step, where a round up there is two host
     /// instructions and a barrier. What that costs in wall time is measured in
-    /// `docs/techniques/parallel-execution.md`.
+    /// `rsemu-core/docs/techniques/parallel-execution.md`.
     ///
     /// A tenth again under `debug_assertions`, for the reason
     /// [`super::ROUNDS`] gives: an unoptimised interpreter turns this file
@@ -1399,7 +1400,7 @@ mod machine {
         /// Plain, non-atomic increments lost to the other processor.
         ///
         /// The collision witness ranked fourth in
-        /// `docs/techniques/parallel-execution.md`, and the number to read
+        /// `rsemu-core/docs/techniques/parallel-execution.md`, and the number to read
         /// before any of the others: nothing lost is a run in which nothing
         /// here is evidence.
         pub(crate) plain_lost: u64,
@@ -1489,7 +1490,7 @@ mod machine {
         options.realize.scheduler.workers = 2;
         options.realize.media.insert("code", image);
         let registry = catalog::registry().expect("a registry");
-        match rsemu::machine::build(name, source, &registry, &options) {
+        match rsemu_core::machine::build(name, source, &registry, &options) {
             Ok(m) => m,
             Err(e) => panic!("{name} does not realize: {e}"),
         }
@@ -1654,7 +1655,7 @@ mod machine {
             // that never reorders across that window is a host whose zeros are
             // vacuous. Down here a whole interpreted guest instruction and the
             // scheduler's per-access accounting sit in the same gap, and the
-            // measurements in `docs/techniques/parallel-execution.md` say the
+            // measurements in `rsemu-core/docs/techniques/parallel-execution.md` say the
             // window closes on both hosts: zero is the expected reading, so
             // requiring otherwise would gate on how slowly a runner interprets.
             // What can be required is that the two processors collided at all,
@@ -1945,7 +1946,7 @@ mod machine {
         /// Equivalent, that is, **unless the load of the flag tore**. The
         /// reader spins on `flag` while the writer stores it, `RamStore` has
         /// no single-copy atomicity (see
-        /// `docs/techniques/parallel-execution.md`, "what does not work yet"),
+        /// `rsemu-core/docs/techniques/parallel-execution.md`, "what does not work yet"),
         /// and a four-byte load mixing the old word with the new can return a
         /// value *larger* than either — `0x0ff` under `0x100` yields `0x1ff`.
         /// Compared against `f` that reads as a message-passing violation;
@@ -2133,7 +2134,7 @@ mod machine {
         /// word another processor is storing can load a value that was never
         /// in memory.
         ///
-        /// Not a new defect: `docs/techniques/parallel-execution.md` lists it
+        /// Not a new defect: `rsemu-core/docs/techniques/parallel-execution.md` lists it
         /// first under "what does not work yet" and
         /// `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` measures it — a `Vec<AtomicU8>`
         /// accessed by a byte loop, so a four-byte load racing a four-byte

@@ -1,8 +1,8 @@
 //! The register maps for the cores a debugger could not see at all.
 //!
 //! `MachineTarget` presents a device as a GDB thread only when this build has a
-//! register map for its class, so a core with no entry in
-//! `src/host/gdb/arch.rs` attaches with **zero threads**: the session connects,
+//! register map for its class. A core missing from the catalog's GDB hooks
+//! attaches with **zero threads**. The session connects,
 //! `info threads` is empty, and there is nothing to read. That was the state of
 //! `gameboy`, `stm32f407` and `m68k-mini`.
 //!
@@ -29,24 +29,28 @@
     )
 ))]
 
+mod gdb;
+
 #[cfg(any(feature = "cpu-sm83", feature = "cpu-arm-v7m", feature = "cpu-m68k"))]
 use std::sync::Arc;
 
 #[cfg(any(feature = "cpu-sm83", feature = "cpu-arm-v7m", feature = "cpu-m68k"))]
-use rsemu::host::gdb::{DebugTarget, MachineTarget};
+use rsemu::machine::catalog;
 #[cfg(any(feature = "cpu-sm83", feature = "cpu-arm-v7m", feature = "cpu-m68k"))]
-use rsemu::machine::{Machine, catalog};
+use rsemu_core::machine::Machine;
+#[cfg(any(feature = "cpu-sm83", feature = "cpu-arm-v7m", feature = "cpu-m68k"))]
+use rsemu_host::gdb::{DebugTarget, MachineTarget};
 
 /// Build a one-core board, keeping the core so the map can be checked against
 /// it.
 #[cfg(any(feature = "cpu-sm83", feature = "cpu-arm-v7m", feature = "cpu-m68k"))]
-fn board_with_core<T: rsemu::machine::Instance + Send + Sync + 'static>(
+fn board_with_core<T: rsemu_core::machine::Instance + Send + Sync + 'static>(
     name: &str,
     src: &str,
     class: &'static str,
-    make: fn(&rsemu::core::props::Props) -> rsemu::core::Result<T>,
+    make: fn(&rsemu_core::props::Props) -> rsemu_core::Result<T>,
 ) -> (Machine, Arc<T>) {
-    use rsemu::core::Captured;
+    use rsemu_core::Captured;
 
     let cores: Arc<Captured<T>> = Arc::new(Captured::new());
     let kept = Arc::clone(&cores);
@@ -56,11 +60,11 @@ fn board_with_core<T: rsemu::machine::Instance + Send + Sync + 'static>(
         kept.push(&cpu);
         Ok(cpu)
     });
-    let options = rsemu::machine::BuildOptions::new()
+    let options = rsemu_core::machine::BuildOptions::new()
         .with_classes(catalog::classes())
         .with_bindings(bindings);
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build(name, src, &registry, &options)
+    let machine = rsemu_core::machine::build(name, src, &registry, &options)
         .unwrap_or_else(|e| panic!("the {class} fixture does not realize: {e}"));
     let cpu = cores.last().expect("the binding captured the core");
     (machine, cpu)
@@ -102,10 +106,10 @@ machine "gdb-sm83" {
 #[cfg(feature = "cpu-sm83")]
 #[test]
 fn the_sm83_register_map_agrees_with_the_core() {
-    use rsemu::cpu::sm83::Sm83;
+    use rsemu_cpu_sm83::Sm83;
 
     let (mut m, cpu) = board_with_core("gdb-sm83.machine", SM83_MINI, "cpu.sm83", Sm83::from_props);
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
     assert_eq!(target.cpu_count(), 1, "the Game Boy's core is a thread now");
     let arch = target.arch(0).expect("a register map");
     assert_eq!(arch.class.name, "cpu.sm83");
@@ -194,7 +198,7 @@ machine "gdb-v7m" {
 #[cfg(feature = "cpu-arm-v7m")]
 #[test]
 fn the_v7m_register_map_agrees_with_the_core() {
-    use rsemu::cpu::arm::v7m::ArmV7m;
+    use rsemu_cpu_arm::v7m::ArmV7m;
 
     let (mut m, cpu) = board_with_core(
         "gdb-v7m.machine",
@@ -202,7 +206,7 @@ fn the_v7m_register_map_agrees_with_the_core() {
         "cpu.arm.v7m",
         ArmV7m::from_props,
     );
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
     assert_eq!(target.cpu_count(), 1, "the STM32's core is a thread now");
     let arch = target.arch(0).expect("a register map");
     assert_eq!(arch.class.name, "cpu.arm.v7m");
@@ -302,10 +306,10 @@ machine "gdb-m68k" {
 #[cfg(feature = "cpu-m68k")]
 #[test]
 fn the_m68k_register_map_agrees_with_the_core() {
-    use rsemu::cpu::m68k::M68k;
+    use rsemu_cpu_m68k::M68k;
 
     let (mut m, cpu) = board_with_core("gdb-m68k.machine", M68K_MINI, "cpu.m68k", M68k::from_props);
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
     assert_eq!(target.cpu_count(), 1, "the 68000 is a thread now");
     let arch = target.arch(0).expect("a register map");
     assert_eq!(arch.class.name, "cpu.m68k");
@@ -397,7 +401,7 @@ fn the_m68k_register_map_agrees_with_the_core() {
 #[test]
 fn mips_is_deliberately_unmapped() {
     assert!(
-        rsemu::host::gdb::arch::for_class("cpu.mips").is_none(),
+        rsemu_core::debug::for_class(gdb::arches(), "cpu.mips").is_none(),
         "`cpu.mips` has a register map now — good. Delete this test and the \
          paragraph above `SM83` in `src/host/gdb/arch.rs` that explains why it \
          did not."
@@ -420,7 +424,7 @@ fn mips_is_deliberately_unmapped() {
 #[test]
 fn xtensa_is_deliberately_unmapped() {
     assert!(
-        rsemu::host::gdb::arch::for_class("cpu.xtensa").is_none(),
+        rsemu_core::debug::for_class(gdb::arches(), "cpu.xtensa").is_none(),
         "`cpu.xtensa` has a register map now — good. Delete this test."
     );
 }

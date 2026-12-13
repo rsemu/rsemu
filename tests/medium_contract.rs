@@ -37,11 +37,11 @@
 
 use std::sync::Arc;
 
-use rsemu::core::device::ResetKind;
-use rsemu::core::error::BusError;
-use rsemu::core::space::{MemResult, RamStore};
-use rsemu::dev::medium::Medium;
-use rsemu::machine::catalog::CatalogEntry;
+use rsemu_core::dev::medium::Medium;
+use rsemu_core::device::ResetKind;
+use rsemu_core::error::BusError;
+use rsemu_core::machine::compose::CatalogEntry;
+use rsemu_core::space::{MemResult, RamStore};
 
 /// How big the stand-in drive is. A whole number of 512-byte sectors, which
 /// every device on the seam requires, and small enough that three of them cost
@@ -66,28 +66,28 @@ struct Board {
 const BOARDS: &[Board] = &[
     #[cfg(feature = "machine-nvme-mini")]
     Board {
-        entry: &rsemu::machine::catalog::NVME_MINI,
+        entry: &rsemu_dev_pc::machines::NVME_MINI,
         slot: "nvme0",
         device: "nvme.controller",
         empty: &[],
     },
     #[cfg(feature = "machine-ahci-mini")]
     Board {
-        entry: &rsemu::machine::catalog::AHCI_MINI,
+        entry: &rsemu_dev_pc::machines::AHCI_MINI,
         slot: "sata0",
         device: "ata.disk",
         empty: &[],
     },
     #[cfg(feature = "machine-riscv-virt")]
     Board {
-        entry: &rsemu::machine::catalog::RISCV_VIRT,
+        entry: &rsemu_dev_platform::machines::RISCV_VIRT,
         slot: "disk",
         device: "virtio.blk",
         empty: &["flash0", "flash1", "firmware", "initrd"],
     },
     #[cfg(feature = "machine-usb-mini")]
     Board {
-        entry: &rsemu::machine::catalog::USB_MINI,
+        entry: &rsemu_dev_usb::machines::USB_MINI,
         slot: "usb0",
         device: "usb.storage",
         empty: &["firmware"],
@@ -183,9 +183,9 @@ impl Medium for Syncs {
 ///
 /// The medium goes in the way `rsemu run … --drive slot=file` puts one there,
 /// so what is proved is the path a person actually uses.
-fn realize(board: &Board, medium: Arc<dyn Medium>) -> rsemu::machine::Machine {
+fn realize(board: &Board, medium: Arc<dyn Medium>) -> rsemu_core::machine::Machine {
     let mut options = rsemu::machine::catalog::build_options().expect("this build's options");
-    rsemu::dev::medium::install(&options.realize.hosts, board.slot, medium)
+    rsemu_core::dev::medium::install(&options.realize.hosts, board.slot, medium)
         .expect("nothing else claimed the name");
     // Bound to no bytes: the medium above wins, and this is only how the machine
     // file's `image = "…"` finds a slot at all.
@@ -199,7 +199,8 @@ fn realize(board: &Board, medium: Arc<dyn Medium>) -> rsemu::machine::Machine {
 
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
     let mut machine =
-        match rsemu::machine::build(board.entry.name, board.entry.source, &registry, &options) {
+        match rsemu_core::machine::build(board.entry.name, board.entry.source, &registry, &options)
+        {
             Ok(m) => m,
             Err(e) => panic!("{} does not realize: {e}", board.entry.name),
         };

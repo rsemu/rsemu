@@ -17,8 +17,8 @@
 //!   `pc.sysctl`, whose A20 output is wired to two interpreted processors.
 //!
 //! What that demonstrates is the one core change phase 7 needed:
-//! [`RamStore`](rsemu::core::space::RamStore) and
-//! [`RomStore`](rsemu::core::space::RomStore) now allocate host-page aligned,
+//! [`RamStore`](rsemu_core::space::RamStore) and
+//! [`RomStore`](rsemu_core::space::RomStore) now allocate host-page aligned,
 //! so a board's declared memory *can* be a memory slot. Before it, none of the
 //! above was expressible.
 //!
@@ -33,7 +33,7 @@
 //! The consequence is visible in what is not asserted below — no interrupt is
 //! delivered, because the vector comes from the board's local APIC on an
 //! acknowledge cycle and only a CPU *device* can run one.
-//! `rsemu::accel::cpu` is that device and `tests/kvm_smp.rs` is where two of
+//! `rsemu_accel::cpu` is that device and `tests/kvm_smp.rs` is where two of
 //! them run this same board.
 //!
 //! Every test skips cleanly with no `/dev/kvm`.
@@ -48,14 +48,14 @@
 
 use std::sync::Arc;
 
-use rsemu::accel::board;
-use rsemu::accel::kvm::Kvm;
-use rsemu::accel::state;
-use rsemu::core::device::ResetKind;
-use rsemu::core::exec::ExitReason;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{Machine, build};
+use rsemu_accel::board;
+use rsemu_accel::kvm::Kvm;
+use rsemu_accel::state;
+use rsemu_core::device::ResetKind;
+use rsemu_core::exec::ExitReason;
+use rsemu_core::machine::{Machine, build};
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 /// The board, verbatim.
 const PC_APIC: &str = include_str!("../machines/pc-apic.machine");
@@ -241,7 +241,7 @@ fn a_state_transfer_off_the_board_agrees_with_the_interpreter() {
 
     vcpu.run_until_exit(64).expect("the guest runs");
 
-    let cpu = rsemu::cpu::x86::X86::new(rsemu::cpu::x86::Config::I80486);
+    let cpu = rsemu_cpu_x86::X86::new(rsemu_cpu_x86::Config::I80486);
     cpu.attach_space(Arc::clone(&mem));
     cpu.attach_io_space(Arc::clone(io));
     cpu.step(); // the reset sequence, as a restored core would have had

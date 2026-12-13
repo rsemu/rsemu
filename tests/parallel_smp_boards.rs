@@ -52,9 +52,9 @@
 //! message-passing litmus tests as guest programs on a board in `parallel`,
 //! which is the ordering half of the move this file made for atomicity. What
 //! it found, and how much less sensitive a machine is than two threads in a
-//! tight loop, is in `docs/techniques/parallel-execution.md`.
+//! tight loop, is in `rsemu-core/docs/techniques/parallel-execution.md`.
 //!
-//! [`Machine::state_hash`]: rsemu::machine::Machine::state_hash
+//! [`Machine::state_hash`]: rsemu_core::machine::Machine::state_hash
 
 // `std` because `parallel` is a threading mode and a `no_std` build has no
 // threads — the same reason `parallel_threading.rs` gives.
@@ -62,14 +62,15 @@
 
 use std::sync::Arc;
 
-use rsemu::core::Captured;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::sched::ThreadingMode;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::cpu::riscv::Hart;
-use rsemu::machine::{Machine, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::Captured;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::machine::Machine;
+use rsemu_core::sched::ThreadingMode;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
+use rsemu_cpu_riscv::Hart;
 
 /// The fixture: two harts, one crystal, `threading parallel` in the file.
 const SMP_PARALLEL: &str = include_str!("../machines/tests/smp-parallel.machine");
@@ -255,7 +256,7 @@ fn board(workers: usize) -> Machine {
     options.realize.scheduler.workers = workers;
     options.realize.media.insert("code", rom());
     let registry = catalog::registry().expect("a registry");
-    match rsemu::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options) {
+    match rsemu_core::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options) {
         Ok(m) => m,
         Err(e) => panic!("the fixture does not realize: {e}"),
     }
@@ -316,7 +317,7 @@ fn a_run_still_overrides_the_board() {
     options.realize.threading = Some(ThreadingMode::Deterministic);
     options.realize.media.insert("code", rom());
     let registry = catalog::registry().expect("a registry");
-    let m = rsemu::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
+    let m = rsemu_core::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
         .expect("the fixture realizes");
     assert_eq!(m.threading_mode(), ThreadingMode::Deterministic);
     m.state_hash().expect("and the hash comes back");
@@ -331,7 +332,7 @@ fn the_same_board_is_still_bit_reproducible_when_a_run_asks_for_it() {
         options.realize.media.insert("code", rom());
         let registry = catalog::registry().expect("a registry");
         let mut m =
-            rsemu::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
+            rsemu_core::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
                 .expect("the fixture realizes");
         m.reset(ResetKind::Cold);
         m.run_for(GlobalTime::from_nanos(2_000_000)).expect("a run");
@@ -404,8 +405,9 @@ fn the_same_program_reaches_the_same_answer_deterministically() {
     options.realize.threading = Some(ThreadingMode::Deterministic);
     options.realize.media.insert("code", rom());
     let registry = catalog::registry().expect("a registry");
-    let mut m = rsemu::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
-        .expect("the fixture realizes");
+    let mut m =
+        rsemu_core::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
+            .expect("the fixture realizes");
     m.reset(ResetKind::Cold);
     assert!(run_until_both_parked(&mut m), "the harts did not finish");
     assert_eq!(word(&m, SHARED), 2 * N as u64);
@@ -450,8 +452,9 @@ fn one_oscillator_and_no_tick_cap_runs_both_harts() {
     options.realize.scheduler.max_ticks_per_quantum = None;
     options.realize.media.insert("code", rom());
     let registry = catalog::registry().expect("a registry");
-    let mut m = rsemu::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
-        .expect("the fixture realizes");
+    let mut m =
+        rsemu_core::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
+            .expect("the fixture realizes");
     m.reset(ResetKind::Cold);
     for _ in 0..200 {
         m.run_quantum().expect("the machine advances");
@@ -503,8 +506,9 @@ fn two_harts_on_one_crystal_each_retire_the_crystals_whole_rate() {
     });
     options.realize.media.insert("code", counting_rom());
     let registry = catalog::registry().expect("a registry");
-    let mut m = rsemu::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
-        .expect("the fixture realizes");
+    let mut m =
+        rsemu_core::machine::build("smp-parallel.machine", SMP_PARALLEL, &registry, &options)
+            .expect("the fixture realizes");
     m.reset(ResetKind::Cold);
     let harts = harts.all();
     assert_eq!(harts.len(), 2, "both harts were captured");
@@ -567,7 +571,7 @@ fn a_lead_on_a_shared_crystal_survives_a_snapshot() {
         options.realize.threading = Some(ThreadingMode::Deterministic);
         options.realize.media.insert("code", counting_rom());
         let registry = catalog::registry().expect("a registry");
-        let mut m = rsemu::machine::build("smp-lead.machine", &source, &registry, &options)
+        let mut m = rsemu_core::machine::build("smp-lead.machine", &source, &registry, &options)
             .expect("the fixture realizes");
         m.reset(ResetKind::Cold);
         m

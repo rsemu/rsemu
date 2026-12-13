@@ -163,10 +163,10 @@ pub(crate) fn blank_nrom() -> Vec<u8> {
 /// A realized `nes-ntsc`, driven by whole frames.
 #[cfg(all(feature = "machine-nes", feature = "std"))]
 struct Nes {
-    machine: rsemu::machine::Machine,
+    machine: rsemu_core::machine::Machine,
     /// The host end of the controller seam. Buttons are a *level*: whatever is
     /// set here is what the console latches the next time the ROM strobes.
-    pads: std::sync::Arc<rsemu::dev::nes::Pad>,
+    pads: std::sync::Arc<rsemu_dev_nes::Pad>,
 }
 
 #[cfg(all(feature = "machine-nes", feature = "std"))]
@@ -179,13 +179,13 @@ impl Nes {
     /// and the run loop stops on the PPU's own events regardless.
     const FRAME_NS: u64 = 16_639_267;
 
-    fn new(rom: &[u8]) -> Result<Nes, rsemu::Error> {
+    fn new(rom: &[u8]) -> Result<Nes, rsemu_core::Error> {
         let (machine, hosts) =
             rsemu::machine::catalog::build_catalog_with_hosts("nes-ntsc", &[("cart", rom)])?;
         // The pad port this machine's own controllers opened, out of this
         // build's host objects — not a process-wide table another test could be
         // pressing buttons on at the same time.
-        let pads = rsemu::dev::nes::pads::open(&hosts, rsemu::dev::nes::DEFAULT_PAD_PORT)?;
+        let pads = rsemu_dev_nes::pads::open(&hosts, rsemu_dev_nes::DEFAULT_PAD_PORT)?;
         Ok(Nes { pads, machine })
     }
 }
@@ -193,7 +193,7 @@ impl Nes {
 #[cfg(all(feature = "machine-nes", feature = "std"))]
 impl NesMachine for Nes {
     fn run_frames(&mut self, frames: u32) {
-        let span = rsemu::core::clock::GlobalTime::from_nanos(Self::FRAME_NS);
+        let span = rsemu_core::clock::GlobalTime::from_nanos(Self::FRAME_NS);
         for _ in 0..frames {
             self.machine.run_for(span).expect("the machine runs");
         }
@@ -204,7 +204,7 @@ impl NesMachine for Nes {
     }
 
     fn cpu_state(&self) -> Option<String> {
-        use rsemu::core::state::{MachineShape, Migrations, Source as _, StateReader, StateWriter};
+        use rsemu_core::state::{MachineShape, Migrations, Source as _, StateReader, StateWriter};
         let cpu = self.machine.device("cpu")?;
         let class = cpu.device().class();
         // Through the snapshot surface, because the machine holds its devices
@@ -233,8 +233,8 @@ impl NesMachine for Nes {
     }
 
     fn peek(&self, addr: u16) -> u8 {
-        use rsemu::core::space::MemAttrs;
-        use rsemu::core::value::Width;
+        use rsemu_core::space::MemAttrs;
+        use rsemu_core::value::Width;
         self.machine
             .space("cpubus")
             .expect("cpubus")

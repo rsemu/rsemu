@@ -1,7 +1,7 @@
 //! **A phase-6 machine, booting under KVM, on firmware this repository builds.**
 //!
 //! `ROADMAP.md` phase 7's gate opens *"the phase-6 machines boot under KVM"*,
-//! and phase 6a's machine is `pc-at` on [`rsemu::fw::pcbios`] — assembled here,
+//! and phase 6a's machine is `pc-at` on [`rsemu_fw_pcbios::pcbios`] — assembled here,
 //! nothing downloaded and nothing vendored. `rsemu-dev-pc/tests/pc_at_boot.rs` is that boot
 //! under the interpreter, step by step. This is the same board with the same
 //! firmware and the same diskette, with [`AccelCpus`] replacing what is
@@ -46,14 +46,14 @@
     target_arch = "x86_64"
 ))]
 
-use rsemu::accel::cpu::AccelCpus;
-use rsemu::accel::kvm::Kvm;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::sched::ThreadingMode;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{BuildOptions, Machine, build};
+use rsemu_accel::cpu::AccelCpus;
+use rsemu_accel::kvm::Kvm;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::machine::{BuildOptions, Machine, build};
+use rsemu_core::sched::ThreadingMode;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 /// A 1.44 MB diskette whose boot sector says it ran.
 ///
@@ -87,7 +87,7 @@ fn options() -> BuildOptions {
     options
         .realize
         .media
-        .insert("bios", rsemu::fw::pcbios::image());
+        .insert("bios", rsemu_fw_pcbios::pcbios::image());
     // An empty option-ROM socket: 64 KiB of zeroes has no `0x55 0xAA`, which is
     // exactly what the firmware's scan must survive.
     options.realize.media.insert("vgabios", Vec::new());
@@ -154,7 +154,7 @@ fn the_at_boots_on_host_silicon_and_reaches_where_the_interpreter_does() {
     opts.realize.scheduler.mode = ThreadingMode::Parallel;
     accel.install(&mut opts.bindings);
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let mut accelerated = build("pc-at.machine", rsemu::dev::pc::PC_AT, &registry, &opts)
+    let mut accelerated = build("pc-at.machine", rsemu_dev_pc::PC_AT, &registry, &opts)
         .unwrap_or_else(|e| panic!("the board does not realize under acceleration: {e}"));
     accelerated.reset(ResetKind::Cold);
     accelerated.sweep();
@@ -183,13 +183,8 @@ fn the_at_boots_on_host_silicon_and_reaches_where_the_interpreter_does() {
     // The same board, the same firmware, the same diskette, interpreted. The
     // gate is not "it ran" but "it ran to the same place".
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let mut interpreted = build(
-        "pc-at.machine",
-        rsemu::dev::pc::PC_AT,
-        &registry,
-        &options(),
-    )
-    .expect("the interpreted board");
+    let mut interpreted = build("pc-at.machine", rsemu_dev_pc::PC_AT, &registry, &options())
+        .expect("the interpreted board");
     interpreted.reset(ResetKind::Cold);
     interpreted.sweep();
     run(&mut interpreted, 400);

@@ -62,13 +62,14 @@
 
 use std::sync::Arc;
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::hosts::{HostKind, HostObjects};
-use rsemu::core::record::{Channel, InputSink, NullSink, Recorder};
-use rsemu::core::sched::ThreadingMode;
-use rsemu::host::chardev::{CharPort, ports};
-use rsemu::machine::{Machine, Timeline, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::host::chardev::{CharPort, ports};
+use rsemu_core::hosts::{HostKind, HostObjects};
+use rsemu_core::machine::{Machine, Timeline};
+use rsemu_core::record::{Channel, InputSink, NullSink, Recorder};
+use rsemu_core::sched::ThreadingMode;
 
 /// The port name `rsemu-dev-apple/machines/apple1.machine` defaults its `console` param to.
 const CONSOLE: &str = "console";
@@ -106,10 +107,10 @@ fn apple1_with_hosts(mode: ThreadingMode, hosts: Arc<HostObjects>) -> (Machine, 
     options
         .realize
         .media
-        .insert("rom", rsemu::dev::apple1::RSMON.as_slice());
+        .insert("rom", rsemu_dev_apple::apple1::RSMON.as_slice());
     options.realize.hosts = Arc::clone(&hosts);
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .expect("the board realizes");
     (machine, hosts)
 }
@@ -126,12 +127,12 @@ fn apple1_onto(recorder: &Arc<Recorder>) -> (Machine, Arc<HostObjects>) {
     options
         .realize
         .media
-        .insert("rom", rsemu::dev::apple1::RSMON.as_slice());
+        .insert("rom", rsemu_dev_apple::apple1::RSMON.as_slice());
     let hosts = Arc::new(HostObjects::new());
     options.realize.hosts = Arc::clone(&hosts);
     options.realize.recorder = Some(Arc::clone(recorder));
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .expect("the board realizes onto the recorder");
     (machine, hosts)
 }
@@ -245,7 +246,7 @@ fn a_recorded_session_replays_to_the_same_state_hash() {
     // The recording goes through the file format on the way, so what is
     // replayed is what a `.trace` on disk would hold rather than a live object.
     let bytes = recorder.log().encode().expect("a recording encodes");
-    let log = rsemu::core::record::InputLog::decode(&bytes).expect("and decodes");
+    let log = rsemu_core::record::InputLog::decode(&bytes).expect("and decodes");
     assert!(!log.is_empty(), "there is something to replay");
 
     // Replay, on a machine that shares nothing with the first: its own host
@@ -288,7 +289,7 @@ fn a_recorded_session_replays_to_the_same_state_hash() {
 
 #[test]
 fn a_replay_refuses_live_input() {
-    let log = rsemu::core::record::InputLog::new();
+    let log = rsemu_core::record::InputLog::new();
     let replay = Recorder::replaying(log);
     replay
         .register(console_channel(), Arc::new(NullSink) as Arc<dyn InputSink>)
@@ -459,11 +460,11 @@ fn a_board_whose_input_has_no_channel_refuses_to_build() {
     options
         .realize
         .media
-        .insert("rom", rsemu::dev::apple1::RSMON.as_slice());
+        .insert("rom", rsemu_dev_apple::apple1::RSMON.as_slice());
     options.realize.hosts = Arc::clone(&hosts);
     let registry = catalog::registry().expect("a registry");
 
-    let err = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let err = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .expect_err("the board's keyboard has no channel");
     let text = format!("{err}");
     assert!(
@@ -537,7 +538,7 @@ fn realize_wires_a_console_nobody_named_and_the_recording_replays() {
     assert!(!recorded_output.is_empty(), "the guest printed something");
 
     let bytes = recorder.log().encode().expect("a recording encodes");
-    let log = rsemu::core::record::InputLog::decode(&bytes).expect("and decodes");
+    let log = rsemu_core::record::InputLog::decode(&bytes).expect("and decodes");
     assert_eq!(
         log.len(),
         TYPED.iter().filter(|k| !k.is_empty()).count(),
@@ -577,12 +578,12 @@ fn a_parallel_board_cannot_be_built_onto_a_recorder() {
     options
         .realize
         .media
-        .insert("rom", rsemu::dev::apple1::RSMON.as_slice());
+        .insert("rom", rsemu_dev_apple::apple1::RSMON.as_slice());
     options.realize.hosts = Arc::new(HostObjects::new());
     options.realize.recorder = Some(Arc::new(Recorder::recording()));
     let registry = catalog::registry().expect("a registry");
 
-    let err = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+    let err = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
         .expect_err("a parallel run cannot be recorded");
     let text = format!("{err}");
     assert!(
@@ -685,7 +686,7 @@ const FROZEN_OUTPUT: &[u8] =
 
 #[test]
 fn a_recording_out_of_a_bug_report_replays_to_a_pinned_state() {
-    let log = rsemu::core::record::InputLog::decode(FROZEN_SESSION)
+    let log = rsemu_core::record::InputLog::decode(FROZEN_SESSION)
         .expect("the frozen recording still parses");
 
     let (mut machine, hosts) = apple1(ThreadingMode::Deterministic);
@@ -760,12 +761,12 @@ fn a_recording_of_another_board_is_refused_with_a_diff() {
     // recording of one machine replayed into another delivered its input to
     // whatever device answered to the same channel name — a silently different
     // run, which is the one outcome a replay must never produce.
-    let mut shape = rsemu::core::state::MachineShape::new();
+    let mut shape = rsemu_core::state::MachineShape::new();
     shape
         .add_device("cpu", "cpu.z80")
         .expect("a shape takes a device");
-    let mut log = rsemu::core::record::InputLog::for_shape(shape);
-    log.push(rsemu::core::record::InputEvent {
+    let mut log = rsemu_core::record::InputLog::for_shape(shape);
+    log.push(rsemu_core::record::InputEvent {
         at: GlobalTime::from_nanos(1_000_000),
         channel: console_channel(),
         payload: b"x".to_vec(),
@@ -784,7 +785,7 @@ fn a_recording_of_another_board_is_refused_with_a_diff() {
 
     // A log built by hand carries no shape at all, and unknown provenance is
     // not a mismatch: a unit test and a fuzz case must still be replayable.
-    let bare = rsemu::core::record::InputLog::new();
+    let bare = rsemu_core::record::InputLog::new();
     machine
         .set_recorder(Arc::new(Recorder::replaying(bare)))
         .expect("an unshaped log is unknown provenance, not a wrong board");

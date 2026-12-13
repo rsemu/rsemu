@@ -168,7 +168,7 @@ pub(crate) struct OpcodeReport {
 #[cfg(feature = "cpu-spc700")]
 mod run {
     use super::*;
-    use rsemu::cpu::spc700::{Bus, Core, Mode, Regs};
+    use rsemu_cpu_spc700::{Bus, Core, Mode, Regs};
 
     /// Flat 64 KiB that records every cycle.
     pub(super) struct TraceBus {

@@ -46,7 +46,7 @@ fn cartridge(dir: &Path) -> PathBuf {
     let cart = dir.join("bump.gb");
     std::fs::write(
         &cart,
-        rsemu::dev::gb::cart::synthetic_image(2, 0x10, 0x02, &BUMP),
+        rsemu_dev_gb::cart::synthetic_image(2, 0x10, 0x02, &BUMP),
     )
     .expect("writable");
     cart

@@ -6,10 +6,11 @@
 
 #![cfg(all(feature = "machine-nrf52832", feature = "machine-stm32u5g9-tz"))]
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::value::Width;
-use rsemu::machine::{Machine, build, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::machine::{Machine, build};
+use rsemu_core::space::MemAttrs;
+use rsemu_core::value::Width;
 
 const BOARD: &str = r#"
 include "stm32u5g9-tz.machine"

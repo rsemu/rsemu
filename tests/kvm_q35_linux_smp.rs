@@ -41,7 +41,7 @@
 //! [`ThreadingMode::Accel`], which reads a round's elapsed virtual time off
 //! the host clock, and `accel::preempt`, which bounds a guest that takes no
 //! exits at all. This test was running in
-//! [`ThreadingMode::Parallel`](rsemu::core::sched::ThreadingMode::Parallel),
+//! [`ThreadingMode::Parallel`](rsemu_core::sched::ThreadingMode::Parallel),
 //! where neither applies; in `Accel` the same board and the same kernel reach
 //! userspace with two processors.
 //!
@@ -112,15 +112,15 @@ mod x86boot;
 
 use std::sync::Arc;
 
-use rsemu::accel::cpu::AccelCpus;
-use rsemu::accel::kvm::Kvm;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::hosts::HostObjects;
-use rsemu::core::sched::ThreadingMode;
-use rsemu::host::chardev::CharPort;
-use rsemu::machine::Machine;
-use rsemu::machine::build;
+use rsemu_accel::cpu::AccelCpus;
+use rsemu_accel::kvm::Kvm;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::host::chardev::CharPort;
+use rsemu_core::hosts::HostObjects;
+use rsemu_core::machine::Machine;
+use rsemu_core::machine::build;
+use rsemu_core::sched::ThreadingMode;
 
 use x86boot::{Drains, Script};
 
@@ -148,7 +148,7 @@ const DEFAULT_MS: u64 = 60_000;
 /// addresses, so `cpu1` reaching `0xfee00000` reaches `lapic0`. Everything
 /// else is identical, which is what makes the difference attributable.
 fn board_text() -> String {
-    let text = String::from(rsemu::machine::catalog::Q35_LINUX_SMP.source);
+    let text = String::from(rsemu_dev_pc::machines::Q35_LINUX_SMP.source);
     if std::env::var("RSEMU_SMP_NO_WINDOW").is_err() {
         return text;
     }
@@ -200,7 +200,7 @@ fn built(
     // than an omission.
     m.reset(ResetKind::Cold);
     m.sweep();
-    let console = rsemu::host::chardev::ports::open(&options.realize.hosts, "console")
+    let console = rsemu_core::host::chardev::ports::open(&options.realize.hosts, "console")
         .expect("the 16550 opened the board's console port");
     Ok((m, accel, console, options.realize.hosts))
 }
@@ -212,10 +212,10 @@ fn built(
 /// a diff nobody can see is how they stop being comparable.
 #[test]
 fn the_shipped_board_differs_from_q35_linux_in_the_six_stated_ways() {
-    let smp = rsemu::machine::catalog::Q35_LINUX_SMP.source;
+    let smp = rsemu_dev_pc::machines::Q35_LINUX_SMP.source;
     #[cfg(feature = "machine-q35-linux")]
     {
-        let one = rsemu::machine::catalog::Q35_LINUX.source;
+        let one = rsemu_dev_pc::machines::Q35_LINUX.source;
         assert!(
             one.contains("size 0x1000   = lapic0.regs"),
             "the one-processor mapping"

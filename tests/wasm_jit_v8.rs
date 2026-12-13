@@ -35,8 +35,8 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-use rsemu::ir::{Block, BlockBuilder, Cond, Const, InsnStart, MemOp, Opcode, RegSlot, Temp, Type};
-use rsemu::jit::wasm::exec;
+use rsemu_ir::{Block, BlockBuilder, Cond, Const, InsnStart, MemOp, Opcode, RegSlot, Temp, Type};
+use rsemu_jit::wasm::exec;
 
 /// The `node` binary, or `None` if this machine has none.
 fn node() -> Option<String> {
@@ -198,7 +198,7 @@ fn corpus() -> Vec<(&'static str, Block)> {
         &[wide],
         None,
         None,
-        rsemu::ir::bitfield_aux(12, 20),
+        rsemu_ir::bitfield_aux(12, 20),
     );
     let put = b.temp(Type::I64);
     b.emit_raw(
@@ -209,7 +209,7 @@ fn corpus() -> Vec<(&'static str, Block)> {
         &[wide, narrow],
         None,
         None,
-        rsemu::ir::bitfield_aux(8, 16),
+        rsemu_ir::bitfield_aux(8, 16),
     );
     let ext = b.unary(Opcode::EXT_S, Type::I64, narrow);
     b.insn_start(at(
@@ -227,12 +227,12 @@ fn corpus() -> Vec<(&'static str, Block)> {
     b.charge(5);
     b.insn_start(at(0x104, &[(3, slot)]));
     let addr = b.imm(Type::I64, Const::Int(0x2000));
-    let v = b.load(Type::I64, addr, MemOp::load(rsemu::core::value::Width::U32));
+    let v = b.load(Type::I64, addr, MemOp::load(rsemu_core::value::Width::U32));
     b.store(
         Type::I64,
         addr,
         v,
-        MemOp::store(rsemu::core::value::Width::U16),
+        MemOp::store(rsemu_core::value::Width::U16),
     );
     b.insn_start(at(0x108, &[(3, slot), (4, v)]));
     b.exit_tb();
@@ -306,7 +306,7 @@ fn every_generated_module_is_valid_webassembly() {
     );
     let corpus = corpus();
     for (name, block) in &corpus {
-        let compiled = rsemu::jit::wasm::compile(block)
+        let compiled = rsemu_jit::wasm::compile(block)
             .unwrap_or_else(|e| panic!("`{name}` is built from the compiled set: {e}"));
         script.push_str(&format!("add({name:?}, {:?});\n", hex(compiled.module())));
     }
@@ -341,7 +341,7 @@ fn v8_and_the_reference_executor_agree_about_a_module_they_both_run() {
         .iter()
         .find(|(n, _)| *n == "arith64")
         .expect("the corpus has it");
-    let compiled = rsemu::jit::wasm::compile(block).expect("compiles");
+    let compiled = rsemu_jit::wasm::compile(block).expect("compiles");
     let program = exec::parse(compiled.module()).expect("decodes");
 
     struct Stub;

@@ -67,14 +67,17 @@
 
 #![cfg(all(feature = "gdb", any(feature = "cpu-x86", feature = "cpu-arm-a64")))]
 
+mod gdb;
+
 #[cfg(feature = "cpu-x86")]
 use std::io::Write as _;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use rsemu::host::gdb::{GdbServer, MachineTarget, Progress};
-use rsemu::machine::{Machine, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::machine::Machine;
+use rsemu_host::gdb::{GdbServer, MachineTarget, Progress};
 
 /// The board: an 8086, a megabyte of RAM and sixteen bytes of ROM that matter.
 #[cfg(feature = "cpu-x86")]
@@ -157,7 +160,7 @@ fn board() -> Machine {
     let mut options = catalog::build_options().expect("the catalog agrees with itself");
     options.realize.media.insert("firmware", boot_rom());
     let registry = catalog::registry().expect("a registry");
-    match rsemu::machine::build("x86-mini.machine", X86_MINI, &registry, &options) {
+    match rsemu_core::machine::build("x86-mini.machine", X86_MINI, &registry, &options) {
         Ok(m) => m,
         Err(e) => panic!("the fixture does not realize: {e}"),
     }
@@ -187,7 +190,7 @@ impl Server {
             .spawn(move || {
                 let mut server = server;
                 let mut machine = build();
-                let mut target = MachineTarget::new(&mut machine, rsemu::host::gdb::arch::all());
+                let mut target = MachineTarget::new(&mut machine, gdb::arches());
                 while !flag.load(Ordering::Relaxed) {
                     match server.poll(&mut target) {
                         Ok(Progress::Kill) => break,
@@ -236,10 +239,10 @@ const GUEST_PROGRAM: [u8; 7] = [0xb0, SENTINEL, 0xa2, 0x00, 0x06, 0xeb, 0xf9];
 #[cfg(feature = "cpu-x86")]
 #[test]
 fn the_fixture_board_realizes_and_resets_into_its_rom() {
-    use rsemu::host::gdb::DebugTarget;
+    use rsemu_host::gdb::DebugTarget;
 
     let mut m = board();
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
     assert_eq!(target.cpu_count(), 1, "one 8086");
     assert_eq!(target.arch(0).expect("an arch").class.name, "cpu.x86");
 
@@ -470,7 +473,7 @@ fn a_real_gdb_debugs_a_guest_end_to_end() {
 /// A board whose core is an x86-64 part on a 64-bit bus.
 ///
 /// The one difference from [`X86_MINI`] that the debugger cares about is
-/// `width = 64`: `host::gdb::arch::for_cpu` reads the width of a CPU's address
+/// `width = 64`: `rsemu_core::debug::for_cpu` reads the width of a CPU's address
 /// space to decide which of `cpu.x86`'s two register views to serve, because
 /// nothing reachable from a `Machine` says which variant the machine file asked
 /// for. Every board in `machines/` that says `variant = "x86-64"` gives its
@@ -528,9 +531,9 @@ const X64_R14: u64 = 0xfeed_face_1234_5678;
 
 /// Build an x86 board from `src`, keeping the core.
 #[cfg(feature = "cpu-x86")]
-fn x86_board_with_core(name: &str, src: &str) -> (Machine, Arc<rsemu::cpu::x86::X86>) {
-    use rsemu::core::Captured;
-    use rsemu::cpu::x86::X86;
+fn x86_board_with_core(name: &str, src: &str) -> (Machine, Arc<rsemu_cpu_x86::X86>) {
+    use rsemu_core::Captured;
+    use rsemu_cpu_x86::X86;
 
     let cores: Arc<Captured<X86>> = Arc::new(Captured::new());
     let kept = Arc::clone(&cores);
@@ -540,11 +543,11 @@ fn x86_board_with_core(name: &str, src: &str) -> (Machine, Arc<rsemu::cpu::x86::
         kept.push(&cpu);
         Ok(cpu)
     });
-    let options = rsemu::machine::BuildOptions::new()
+    let options = rsemu_core::machine::BuildOptions::new()
         .with_classes(catalog::classes())
         .with_bindings(bindings);
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build(name, src, &registry, &options)
+    let machine = rsemu_core::machine::build(name, src, &registry, &options)
         .unwrap_or_else(|e| panic!("the fixture does not realize: {e}"));
     let cpu = cores.last().expect("the binding captured the core");
     (machine, cpu)
@@ -563,8 +566,8 @@ fn x86_board_with_core(name: &str, src: &str) -> (Machine, Arc<rsemu::cpu::x86::
 #[cfg(feature = "cpu-x86")]
 #[test]
 fn the_x86_64_register_map_agrees_with_the_core() {
-    use rsemu::cpu::x86::Reg;
-    use rsemu::host::gdb::DebugTarget;
+    use rsemu_cpu_x86::Reg;
+    use rsemu_host::gdb::DebugTarget;
 
     /// gdb's AMD64 core numbering, which is the DWARF one and not ModRM's.
     const GDB_ORDER: [Reg; 16] = [
@@ -587,7 +590,7 @@ fn the_x86_64_register_map_agrees_with_the_core() {
     ];
 
     let (mut m, cpu) = x86_board_with_core("gdb-x86-64.machine", X86_64_MINI);
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
     assert_eq!(target.cpu_count(), 1, "one core");
     let arch = target.arch(0).expect("a register map");
     assert_eq!(arch.class.name, "cpu.x86");
@@ -731,16 +734,16 @@ fn the_x86_64_register_map_agrees_with_the_core() {
 #[cfg(feature = "cpu-x86")]
 #[test]
 fn the_register_view_follows_the_address_space_width() {
-    use rsemu::host::gdb::DebugTarget;
+    use rsemu_host::gdb::DebugTarget;
 
     let (mut wide, _) = x86_board_with_core("gdb-x86-64.machine", X86_64_MINI);
-    let target = MachineTarget::new(&mut wide, rsemu::host::gdb::arch::all());
+    let target = MachineTarget::new(&mut wide, gdb::arches());
     let arch = target.arch(0).expect("a map");
     assert_eq!(arch.architecture, Some("i386:x86-64"));
     assert_eq!(arch.regs[0].name, "rax");
 
     let (mut narrow, _) = x86_board_with_core("gdb-x86-32.machine", X86_32_MINI);
-    let target = MachineTarget::new(&mut narrow, rsemu::host::gdb::arch::all());
+    let target = MachineTarget::new(&mut narrow, gdb::arches());
     let arch = target.arch(0).expect("a map");
     assert_eq!(arch.architecture, None);
     assert_eq!(arch.regs[0].name, "eax");
@@ -754,7 +757,7 @@ fn the_register_view_follows_the_address_space_width() {
     // And the 20-bit fixture the session test drives, which is the case that
     // would break loudly if the threshold ever moved.
     let mut mini = board();
-    let target = MachineTarget::new(&mut mini, rsemu::host::gdb::arch::all());
+    let target = MachineTarget::new(&mut mini, gdb::arches());
     assert_eq!(target.arch(0).expect("a map").regs[0].name, "eax");
 }
 
@@ -763,8 +766,9 @@ fn the_register_view_follows_the_address_space_width() {
 #[cfg(feature = "cpu-x86")]
 #[test]
 fn the_older_class_name_is_debuggable_too() {
-    let x86 = rsemu::host::gdb::arch::for_class("cpu.x86").expect("cpu.x86 has a map");
-    let i8086 = rsemu::host::gdb::arch::for_class("cpu.i8086").expect("cpu.i8086 has a map");
+    let x86 = rsemu_core::debug::for_class(gdb::arches(), "cpu.x86").expect("cpu.x86 has a map");
+    let i8086 =
+        rsemu_core::debug::for_class(gdb::arches(), "cpu.i8086").expect("cpu.i8086 has a map");
     assert_eq!(i8086.regs.len(), x86.regs.len());
     assert_eq!(i8086.features[0].name, x86.features[0].name);
     assert_eq!(i8086.pc, x86.pc);
@@ -799,8 +803,8 @@ fn the_older_class_name_is_debuggable_too() {
 #[cfg(feature = "cpu-x86")]
 #[test]
 fn a_real_gdb_sees_a_sixty_four_bit_register_file() {
-    use rsemu::core::Captured;
-    use rsemu::cpu::x86::{Reg, X86};
+    use rsemu_core::Captured;
+    use rsemu_cpu_x86::{Reg, X86};
 
     let Some(gdb) = find_gdb() else {
         println!("skipping: no gdb binary. Set $RSEMU_GDB, or install gdb.");
@@ -973,11 +977,11 @@ const A64_PROGRAM: [u32; 5] = [
 
 /// Build the board, and keep the core so a test can ask it what it thinks.
 #[cfg(feature = "cpu-arm-a64")]
-fn a64_board_with_core() -> (Machine, Arc<rsemu::cpu::arm::a64::Cpu>) {
-    use rsemu::core::Captured;
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
-    use rsemu::cpu::arm::a64::Cpu;
+fn a64_board_with_core() -> (Machine, Arc<rsemu_cpu_arm::a64::Cpu>) {
+    use rsemu_core::Captured;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
+    use rsemu_cpu_arm::a64::Cpu;
 
     let cores: Arc<Captured<Cpu>> = Arc::new(Captured::new());
     let kept = Arc::clone(&cores);
@@ -987,11 +991,11 @@ fn a64_board_with_core() -> (Machine, Arc<rsemu::cpu::arm::a64::Cpu>) {
         kept.push(&cpu);
         Ok(cpu)
     });
-    let options = rsemu::machine::BuildOptions::new()
+    let options = rsemu_core::machine::BuildOptions::new()
         .with_classes(catalog::classes())
         .with_bindings(bindings);
     let registry = catalog::registry().expect("a registry");
-    let machine = rsemu::machine::build("gdb-a64.machine", A64_MINI, &registry, &options)
+    let machine = rsemu_core::machine::build("gdb-a64.machine", A64_MINI, &registry, &options)
         .unwrap_or_else(|e| panic!("the AArch64 fixture does not realize: {e}"));
     let cpu = cores.take().expect("the binding captured the core");
 
@@ -1029,7 +1033,7 @@ fn a64_board() -> Machine {
 #[cfg(feature = "cpu-arm-a64")]
 #[test]
 fn the_aarch64_register_map_agrees_with_the_core() {
-    use rsemu::host::gdb::DebugTarget;
+    use rsemu_host::gdb::DebugTarget;
 
     /// Register numbers, as `org.gnu.gdb.aarch64.core` numbers them.
     const SP: usize = 31;
@@ -1037,7 +1041,7 @@ fn the_aarch64_register_map_agrees_with_the_core() {
     const CPSR: usize = 33;
 
     let (mut m, cpu) = a64_board_with_core();
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
     assert_eq!(target.cpu_count(), 1, "one AArch64 core");
     let arch = target.arch(0).expect("a register map");
     assert_eq!(arch.class.name, "cpu.arm.a64");
@@ -1138,10 +1142,10 @@ fn the_aarch64_register_map_agrees_with_the_core() {
 #[cfg(feature = "cpu-arm-a64")]
 #[test]
 fn a_whole_register_file_write_lands_the_stack_pointer_in_the_selected_bank() {
-    use rsemu::host::gdb::DebugTarget;
+    use rsemu_host::gdb::DebugTarget;
 
     let (mut m, cpu) = a64_board_with_core();
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
 
     // Start at EL1t, so `SP` names `SP_EL0` and the packet below has to move
     // the selection before its stack pointer means anything.
@@ -1184,13 +1188,13 @@ fn a_whole_register_file_write_lands_the_stack_pointer_in_the_selected_bank() {
 #[cfg(feature = "cpu-arm-a64")]
 #[test]
 fn the_exclusive_monitor_does_not_move_the_register_map() {
-    use rsemu::host::gdb::DebugTarget;
+    use rsemu_host::gdb::DebugTarget;
 
     const SP: usize = 31;
     const CPSR: usize = 33;
 
     let (mut m, cpu) = a64_board_with_core();
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
     let mut sys = cpu.sysregs();
     sys.sp_el1 = 0x4444_0000;
     sys.spsel = true;
@@ -1252,10 +1256,10 @@ fn the_exclusive_monitor_does_not_move_the_register_map() {
 #[cfg(feature = "cpu-arm-a64")]
 #[test]
 fn an_aarch64_guest_stops_where_the_breakpoint_is() {
-    use rsemu::host::gdb::{DebugTarget, StopKind};
+    use rsemu_host::gdb::{DebugTarget, StopKind};
 
     let (mut m, cpu) = a64_board_with_core();
-    let mut target = MachineTarget::new(&mut m, rsemu::host::gdb::arch::all());
+    let mut target = MachineTarget::new(&mut m, gdb::arches());
     assert_eq!(cpu.pc(), 0, "the core resets to its RVBAR");
 
     // `strb w0, [x1]`, the third instruction: reached only by going round the
@@ -1549,8 +1553,8 @@ fn flash_elf() -> Vec<u8> {
 #[cfg(all(feature = "cpu-x86", feature = "dev-stm32-flash"))]
 #[test]
 fn a_real_gdb_loads_an_image_into_flash() {
-    use rsemu::core::Captured;
-    use rsemu::dev::stm32::flash::Flash;
+    use rsemu_core::Captured;
+    use rsemu_dev_stm32::flash::Flash;
 
     let Some(gdb) = find_gdb() else {
         println!("skipping: no gdb binary. Set $RSEMU_GDB, or install gdb.");
@@ -1579,11 +1583,11 @@ fn a_real_gdb_loads_an_image_into_flash() {
             seen.push(&part);
             Ok(part)
         });
-        let options = rsemu::machine::BuildOptions::new()
+        let options = rsemu_core::machine::BuildOptions::new()
             .with_classes(catalog::classes())
             .with_bindings(bindings);
         let registry = catalog::registry().expect("a registry");
-        rsemu::machine::build("gdb-x86-flash.machine", X86_64_FLASH, &registry, &options)
+        rsemu_core::machine::build("gdb-x86-flash.machine", X86_64_FLASH, &registry, &options)
             .unwrap_or_else(|e| panic!("the flash fixture does not realize: {e}"))
     });
     let port = server.addr.port();

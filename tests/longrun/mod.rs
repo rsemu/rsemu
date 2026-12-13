@@ -56,9 +56,9 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::state::{MachineShape, Migrations, Source, StateReader, StateWriter};
-use rsemu::machine::Machine;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::machine::Machine;
+use rsemu_core::state::{MachineShape, Migrations, Source, StateReader, StateWriter};
 
 /// The largest chunk this harness will re-serialise every quantum.
 ///
@@ -318,7 +318,7 @@ pub(crate) fn lockstep(
 /// The hook is what a **host** does between quanta, and a synthetic guest has
 /// no need of one: it is here for the console. A 16550 whose host never takes
 /// a byte fills its port and starts refusing bytes
-/// ([`CharPort::write`](rsemu::host::chardev::CharPort) is short when the
+/// ([`CharPort::write`](rsemu_core::host::chardev::CharPort) is short when the
 /// queue is full), so a kernel that prints its way through a boot would spend
 /// the run waiting on a transmitter that never drains. That is the same on
 /// both sides, so nothing *diverges* — and two machines wedged the same way
@@ -624,7 +624,7 @@ fn decode(class: &str, data: &[u8]) -> Option<Vec<(String, u64)>> {
 /// diff — a decoder that has drifted from `save` must not turn a real
 /// divergence into a confident lie.
 fn decode_a64(data: &[u8]) -> Option<Vec<(String, u64)>> {
-    use rsemu::core::state::ChunkReader;
+    use rsemu_core::state::ChunkReader;
 
     const SYSREGS: [&str; 30] = [
         "sp_el0",
@@ -728,7 +728,7 @@ fn decode_a64(data: &[u8]) -> Option<Vec<(String, u64)>> {
 /// diff — a decoder that has drifted from `save` must not turn a real
 /// divergence into a confident lie.
 fn decode_x86(data: &[u8]) -> Option<Vec<(String, u64)>> {
-    use rsemu::core::state::ChunkReader;
+    use rsemu_core::state::ChunkReader;
 
     /// `Reg::ALL`, which is gdb's i386 core ordering and the order the chunk
     /// opens with.
@@ -893,7 +893,7 @@ fn decode_x86(data: &[u8]) -> Option<Vec<(String, u64)>> {
 /// diff — a decoder that has drifted from `save` must not turn a real
 /// divergence into a confident lie.
 fn decode_riscv(data: &[u8]) -> Option<Vec<(String, u64)>> {
-    use rsemu::core::state::ChunkReader;
+    use rsemu_core::state::ChunkReader;
 
     /// The ABI names, in register-number order.
     const ABI: [&str; 32] = [

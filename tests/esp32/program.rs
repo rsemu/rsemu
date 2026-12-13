@@ -31,8 +31,8 @@
 
 use std::collections::BTreeMap;
 
-use rsemu::cpu::xtensa::asm::{Asm, L};
-use rsemu::dev::esp32::boot::build_image;
+use rsemu_cpu_xtensa::asm::{Asm, L};
+use rsemu_dev_esp32::boot::build_image;
 
 /// Which part: the addresses the program uses.
 #[derive(Debug, Clone, Copy)]

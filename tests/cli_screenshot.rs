@@ -74,7 +74,7 @@ fn run(args: &[&str]) -> (bool, String) {
 #[test]
 fn the_spi_panel_gets_a_screenshot() {
     let firmware = scratch("panel.bin");
-    std::fs::write(&firmware, rsemu::dev::lcd::demo::PANEL_DEMO)
+    std::fs::write(&firmware, rsemu_dev_display::lcd::demo::PANEL_DEMO)
         .expect("the scratch directory is writable");
     let png = scratch("panel.png");
     let _ = std::fs::remove_file(&png);
@@ -103,7 +103,8 @@ fn the_spi_panel_gets_a_screenshot() {
     // written down here, so this keeps meaning what it says if the encoder's
     // filter choices ever change.
     let blank = {
-        use rsemu::host::display::{PixelFormat, Surface, png};
+        use rsemu_core::host::display::{PixelFormat, Surface};
+        use rsemu_host::display::png;
         png::encode(&Surface::new(PixelFormat::RGB888, 320, 240)).expect("a blank frame encodes")
     };
     assert_ne!(bytes, blank, "the demo's gradient never reached the file");

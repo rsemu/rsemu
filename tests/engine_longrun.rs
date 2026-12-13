@@ -112,13 +112,13 @@ mod longrun;
 mod a64 {
     use std::sync::Arc;
 
-    use rsemu::core::Captured;
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
-    use rsemu::cpu::arm::a64::Cpu;
-    use rsemu::cpu::arm::a64::mmu::desc;
-    use rsemu::cpu::arm::a64::sysreg::{cntctl, sctlr};
-    use rsemu::machine::{Machine, build};
+    use rsemu_core::Captured;
+    use rsemu_core::machine::{Machine, build};
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
+    use rsemu_cpu_arm::a64::Cpu;
+    use rsemu_cpu_arm::a64::mmu::desc;
+    use rsemu_cpu_arm::a64::sysreg::{cntctl, sctlr};
 
     /// A board with RAM, a clock and one core, and nothing else.
     ///
@@ -279,7 +279,7 @@ machine "a64-longrun" {
             kept.push(&cpu);
             Ok(cpu)
         });
-        let options = rsemu::machine::BuildOptions::new()
+        let options = rsemu_core::machine::BuildOptions::new()
             .with_classes(rsemu::machine::catalog::classes())
             .with_bindings(bindings)
             .with_param("engine", engine);
@@ -504,8 +504,8 @@ mod a64_tests {
         // and *only* then, which is what says the two tiers are both load
         // bearing.
         {
-            use rsemu::core::space::MemAttrs;
-            use rsemu::core::value::Width;
+            use rsemu_core::space::MemAttrs;
+            use rsemu_core::value::Width;
 
             let (mut oracle, _) = a64::board("interp", "plant.b.oracle", Tlbi::Never);
             let (mut copy, cpu) = a64::board("interp", "plant.b.copy", Tlbi::Never);
@@ -556,7 +556,8 @@ mod a64_tests {
 #[cfg(all(feature = "machine-arm64-virt", feature = "cpu-arm-a64-lift"))]
 mod arm64_virt {
     use super::longrun::{self, Options};
-    use rsemu::machine::{Machine, catalog};
+    use rsemu::machine::catalog;
+    use rsemu_core::machine::Machine;
 
     /// Build `arm64-virt` on `engine` with `kernel` and `initrd` in its slots.
     ///
@@ -581,7 +582,7 @@ mod arm64_virt {
             .with_param("console", format!("longrun.{tag}"))
             .with_param("power", format!("longrun.{tag}"));
         let registry = catalog::registry().expect("a registry");
-        rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .unwrap_or_else(|e| panic!("arm64-virt does not build with engine={engine}: {e}"))
     }
 
@@ -657,9 +658,10 @@ mod arm64_virt {
 mod riscv {
     use std::sync::Arc;
 
-    use rsemu::core::Captured;
-    use rsemu::cpu::riscv::Hart;
-    use rsemu::machine::{Machine, catalog};
+    use rsemu::machine::catalog;
+    use rsemu_core::Captured;
+    use rsemu_core::machine::Machine;
+    use rsemu_cpu_riscv::Hart;
 
     /// One `addi x0, x0, 0`, which is what a seam this build turns off is
     /// replaced by.
@@ -1287,7 +1289,7 @@ mod riscv {
             options.resolve.params.push((String::from(name), value));
         }
         let registry = catalog::registry().expect("a registry");
-        let machine = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .unwrap_or_else(|e| panic!("riscv-virt does not build with engine={engine}: {e}"));
         let hart = harts.take().expect("the binding captured the hart");
         (machine, hart)
@@ -1557,10 +1559,11 @@ mod riscv_virt_linux {
     use std::sync::Arc;
 
     use super::longrun::{self, Options};
-    use rsemu::core::Captured;
-    use rsemu::cpu::riscv::Hart;
-    use rsemu::host::chardev::CharPort;
-    use rsemu::machine::{Machine, catalog};
+    use rsemu::machine::catalog;
+    use rsemu_core::Captured;
+    use rsemu_core::host::chardev::CharPort;
+    use rsemu_core::machine::Machine;
+    use rsemu_cpu_riscv::Hart;
 
     /// Where OpenSBI's `fw_jump` hands control on, in S-mode.
     ///
@@ -1647,9 +1650,9 @@ mod riscv_virt_linux {
         }
         let source = with_payload(entry.source, "payload0", PAYLOAD_ADDR);
         let registry = catalog::registry().expect("a registry");
-        let machine = rsemu::machine::build(entry.name, &source, &registry, &options)
+        let machine = rsemu_core::machine::build(entry.name, &source, &registry, &options)
             .unwrap_or_else(|e| panic!("riscv-virt does not build with engine={engine}: {e}"));
-        let console = rsemu::host::chardev::ports::open(&options.realize.hosts, &port)
+        let console = rsemu_core::host::chardev::ports::open(&options.realize.hosts, &port)
             .expect("the 16550 opened this port under the same name");
         let hart = harts.take().expect("the binding captured the hart");
         (machine, hart, console)
@@ -1900,12 +1903,12 @@ mod riscv_virt_linux {
 mod x86 {
     use std::sync::Arc;
 
-    use rsemu::core::Captured;
-    use rsemu::core::space::{AddressSpace, MemAttrs};
-    use rsemu::core::value::Width;
-    use rsemu::cpu::x86::prot::{SegReg, Sys, ar, cr0, cr4, efer, sys_type};
-    use rsemu::cpu::x86::{Reg, Regs, Variant, X86, flags, isa::seg};
-    use rsemu::machine::{Machine, build};
+    use rsemu_core::Captured;
+    use rsemu_core::machine::{Machine, build};
+    use rsemu_core::space::{AddressSpace, MemAttrs};
+    use rsemu_core::value::Width;
+    use rsemu_cpu_x86::prot::{SegReg, Sys, ar, cr0, cr4, efer, sys_type};
+    use rsemu_cpu_x86::{Reg, Regs, Variant, X86, flags, isa::seg};
 
     /// A board built for the engine comparison rather than taken from
     /// `machines/`.
@@ -2411,7 +2414,7 @@ machine "x86-longrun" {
             kept.push(&cpu);
             Ok(cpu)
         });
-        let options = rsemu::machine::BuildOptions::new()
+        let options = rsemu_core::machine::BuildOptions::new()
             .with_classes(rsemu::machine::catalog::classes())
             .with_bindings(bindings)
             .with_param("engine", engine);
@@ -2715,10 +2718,11 @@ mod pc64 {
     use std::sync::Arc;
 
     use super::longrun::{self, Options};
-    use rsemu::core::Captured;
-    use rsemu::cpu::x86::{Variant, X86};
-    use rsemu::host::chardev::CharPort;
-    use rsemu::machine::{Machine, catalog};
+    use rsemu::machine::catalog;
+    use rsemu_core::Captured;
+    use rsemu_core::host::chardev::CharPort;
+    use rsemu_core::machine::Machine;
+    use rsemu_cpu_x86::{Variant, X86};
 
     /// Build `pc64` on `engine` with `kernel` and `initrd` in its slots, and
     /// hand back its processor and the host end of its console.
@@ -2772,9 +2776,9 @@ mod pc64 {
             )
             .with_param("console", port.clone());
         let registry = catalog::registry().expect("a registry");
-        let machine = rsemu::machine::build(entry.name, entry.source, &registry, &options)
+        let machine = rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
             .unwrap_or_else(|e| panic!("pc64 does not build with engine={engine}: {e}"));
-        let console = rsemu::host::chardev::ports::open(&options.realize.hosts, &port)
+        let console = rsemu_core::host::chardev::ports::open(&options.realize.hosts, &port)
             .expect("the 16550 opened this port under the same name");
         let cpu = cpus.take().expect("the binding captured the core");
         (machine, cpu, console)

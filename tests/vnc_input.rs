@@ -17,7 +17,7 @@
 //! # What is proved about determinism, and by what
 //!
 //! The frontend no longer keeps a log of its own: an event is posted to the
-//! machine's [`Recorder`](rsemu::core::record::Recorder) and the *machine*
+//! machine's [`Recorder`](rsemu_core::record::Recorder) and the *machine*
 //! decides which scheduling-round boundary it lands on. So what is asserted
 //! below is a whole-session recording in the general format — the one
 //! `rsemu replay` reads, carrying the machine's shape, that a bug report
@@ -29,9 +29,9 @@
 
 #![cfg(feature = "vnc")]
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::record::InputLog;
-use rsemu::host::input::{self, Feed, InputEvent, Keysym};
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::input::{self, Feed, InputEvent, Keysym};
+use rsemu_core::record::InputLog;
 
 // A build with `vnc` but no keyboard and no pad still runs the payload tests
 // below, and must not carry imports for the guests it does not have — the
@@ -42,7 +42,7 @@ use rsemu::host::input::{self, Feed, InputEvent, Keysym};
     all(feature = "cpu-sm83", feature = "dev-gb"),
     all(feature = "cpu-z80", feature = "dev-sms")
 ))]
-use rsemu::host::input::InputSink;
+use rsemu_core::host::input::InputSink;
 use std::sync::Arc;
 
 /// How much virtual time each turn of the test's loop advances.
@@ -127,27 +127,27 @@ fn rom() -> Vec<u8> {
 /// Build the board, and hand back the keyboard's character port.
 #[cfg(all(feature = "cpu-x86", feature = "dev-pc"))]
 fn a_pc() -> (
-    rsemu::machine::Machine,
-    std::sync::Arc<rsemu::host::chardev::CharPort>,
+    rsemu_core::machine::Machine,
+    std::sync::Arc<rsemu_core::host::chardev::CharPort>,
 ) {
     let image = rom();
-    let mut options = rsemu::machine::BuildOptions::new()
+    let mut options = rsemu_core::machine::BuildOptions::new()
         .with_classes(rsemu::machine::catalog::classes())
         .with_bindings(rsemu::machine::catalog::bindings().expect("this build's bindings"));
     options.realize.media.insert("firmware", image.as_slice());
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let machine = rsemu::machine::build("x86-kbd.machine", X86_KBD, &registry, &options)
+    let machine = rsemu_core::machine::build("x86-kbd.machine", X86_KBD, &registry, &options)
         .expect("a board with a keyboard on it");
-    let port = rsemu::host::chardev::ports::open(&options.realize.hosts, "keyboard")
+    let port = rsemu_core::host::chardev::ports::open(&options.realize.hosts, "keyboard")
         .expect("the 8042 opened its port");
     (machine, port)
 }
 
 /// One byte of the guest's memory, without side effects.
 #[cfg(all(feature = "cpu-x86", feature = "dev-pc"))]
-fn peek(machine: &rsemu::machine::Machine, addr: u64) -> u8 {
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
+fn peek(machine: &rsemu_core::machine::Machine, addr: u64) -> u8 {
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
     machine
         .space("mem")
         .expect("the memory space")
@@ -159,7 +159,7 @@ fn peek(machine: &rsemu::machine::Machine, addr: u64) -> u8 {
 #[test]
 fn a_key_pressed_in_a_client_is_read_by_the_guest() {
     let (mut machine, port) = a_pc();
-    let keyboard = rsemu::host::input::KeyboardSink::new(port);
+    let keyboard = rsemu_core::host::input::KeyboardSink::new(port);
 
     // Let the guest reach its polling loop first, so what is asserted is a
     // keystroke arriving at a running machine rather than one that happened to
@@ -197,7 +197,7 @@ fn a_key_pressed_in_a_client_is_read_by_the_guest() {
 #[test]
 fn a_key_the_keyboard_does_not_have_reaches_no_one() {
     let (mut machine, port) = a_pc();
-    let keyboard = rsemu::host::input::KeyboardSink::new(port);
+    let keyboard = rsemu_core::host::input::KeyboardSink::new(port);
     machine.run_until(SLICE).expect("the guest starts");
     // A keysym with no position on a 101-key board. Sending the guest a scan
     // code for it would be inventing a keypress.
@@ -236,21 +236,20 @@ machine "nes-pads" {
 #[cfg(feature = "dev-nes")]
 #[test]
 fn a_key_held_in_a_client_holds_a_button_on_a_controller() {
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
-    use rsemu::dev::nes::input::{Pad, buttons, pads};
-    use rsemu::host::input::{PadSink, Pads};
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
+    use rsemu_dev_nes::input::{Pad, buttons, pads};
     use std::sync::Arc;
 
-    let options = rsemu::machine::BuildOptions::new()
+    let options = rsemu_core::machine::BuildOptions::new()
         .with_classes(rsemu::machine::catalog::classes())
         .with_bindings(rsemu::machine::catalog::bindings().expect("this build's bindings"));
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let machine = rsemu::machine::build("nes-pads.machine", NES_PADS, &registry, &options)
+    let machine = rsemu_core::machine::build("nes-pads.machine", NES_PADS, &registry, &options)
         .expect("a board with two controller ports");
     let pad: Arc<Pad> =
         pads::open(&options.realize.hosts, "nes-pads").expect("the ports opened their pad seam");
-    let sink = PadSink::new(Pads::Nes(Arc::clone(&pad)), 0);
+    let sink = input::PadPortSink::new(Arc::<Pad>::clone(&pad), 0);
 
     // What a VNC client sends when someone holds the right arrow and X.
     sink.deliver(InputEvent::Key {
@@ -308,9 +307,9 @@ fn a_key_held_in_a_client_holds_a_button_on_a_controller() {
     all(feature = "cpu-z80", feature = "dev-sms")
 ))]
 fn poll_until(
-    machine: &mut rsemu::machine::Machine,
+    machine: &mut rsemu_core::machine::Machine,
     step: GlobalTime,
-    peek: &dyn Fn(&rsemu::machine::Machine) -> u8,
+    peek: &dyn Fn(&rsemu_core::machine::Machine) -> u8,
     want: u8,
 ) -> u8 {
     for _ in 0..64 {
@@ -323,15 +322,24 @@ fn poll_until(
     peek(machine)
 }
 
+#[cfg(any(
+    all(feature = "cpu-sm83", feature = "dev-gb"),
+    all(feature = "cpu-z80", feature = "dev-sms")
+))]
+fn pad_sink(hosts: &rsemu_core::HostObjects) -> Option<input::PadPortSink> {
+    let catalog = rsemu::machine::catalog::compose().expect("the shipped catalog composes");
+    let pad = input::take_pad(catalog.hooks().pads(), hosts)?;
+    Some(input::PadPortSink::new(pad, 0))
+}
+
 /// The defect these two tests exist for.
 ///
 /// A Game Boy and a Master System file their controller port under the *same*
 /// host kind a NES does — `pad` — so the frontend loop that listed that kind
 /// and then asked for a NES-typed pad got their names and failed the downcast
 /// in silence. A picture, and no buttons. So what is exercised here is
-/// [`PadSink::open`], which is the discovery that replaced it: the sink is
-/// found the way `rsemu --vnc` finds it, and nothing in the test names a
-/// concrete pad type.
+/// [`input::take_pad`]. It discovers the port through the composed catalog
+/// without naming a concrete pad type.
 ///
 /// And what asserts it worked is the **guest**, polling its own port in a loop,
 /// exactly as the 8086 above executes `IN AL, 60h`. A pad the host can read
@@ -376,18 +384,18 @@ const GB_PROGRAM: [u8; 13] = [
 /// file is found in it by kind and name, never by reaching into the machine.
 #[cfg(all(feature = "cpu-sm83", feature = "dev-gb"))]
 fn a_game_boy() -> (
-    rsemu::machine::Machine,
-    std::sync::Arc<rsemu::core::hosts::HostObjects>,
+    rsemu_core::machine::Machine,
+    std::sync::Arc<rsemu_core::hosts::HostObjects>,
 ) {
     let mut cart = vec![0xffu8; 0x8000];
     cart[0x0100..0x0100 + GB_PROGRAM.len()].copy_from_slice(&GB_PROGRAM);
 
-    let mut options = rsemu::machine::BuildOptions::new()
+    let mut options = rsemu_core::machine::BuildOptions::new()
         .with_classes(rsemu::machine::catalog::classes())
         .with_bindings(rsemu::machine::catalog::bindings().expect("this build's bindings"));
     options.realize.media.insert("cart", cart.as_slice());
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let machine = rsemu::machine::build("gb-pad.machine", GB_PAD, &registry, &options)
+    let machine = rsemu_core::machine::build("gb-pad.machine", GB_PAD, &registry, &options)
         .expect("a board with a joypad on it");
     let hosts = Arc::clone(&options.realize.hosts);
     (machine, hosts)
@@ -395,9 +403,9 @@ fn a_game_boy() -> (
 
 /// The low nibble of `$FF00` as the guest last stored it.
 #[cfg(all(feature = "cpu-sm83", feature = "dev-gb"))]
-fn gb_peek(machine: &rsemu::machine::Machine) -> u8 {
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
+fn gb_peek(machine: &rsemu_core::machine::Machine) -> u8 {
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
     machine
         .space("cpubus")
         .expect("the CPU bus")
@@ -408,13 +416,9 @@ fn gb_peek(machine: &rsemu::machine::Machine) -> u8 {
 #[cfg(all(feature = "cpu-sm83", feature = "dev-gb"))]
 #[test]
 fn a_key_held_in_a_client_is_polled_by_a_game_boy() {
-    use rsemu::host::input::PadSink;
-
     let (mut machine, hosts) = a_game_boy();
 
-    // Exactly what `rsemu --vnc` does, and the whole point: no console-specific
-    // type is named here.
-    let sink = PadSink::open(&hosts, 0).expect("the joypad opened its pad port");
+    let sink = pad_sink(&hosts).expect("the joypad opened its pad port");
 
     let peek = gb_peek;
     let step = GlobalTime::from_nanos(1_000_000);
@@ -477,24 +481,23 @@ const SMS_PROGRAM: [u8; 10] = [0x01, 0xdc, 0x00, 0xed, 0x78, 0x32, 0x00, 0xc0, 0
 #[cfg(all(feature = "cpu-z80", feature = "dev-sms"))]
 #[test]
 fn a_key_held_in_a_client_is_polled_by_a_master_system() {
-    use rsemu::core::space::MemAttrs;
-    use rsemu::core::value::Width;
-    use rsemu::host::input::PadSink;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
 
     let mut cart = vec![0xffu8; 0x4000];
     cart[..SMS_PROGRAM.len()].copy_from_slice(&SMS_PROGRAM);
 
-    let mut options = rsemu::machine::BuildOptions::new()
+    let mut options = rsemu_core::machine::BuildOptions::new()
         .with_classes(rsemu::machine::catalog::classes())
         .with_bindings(rsemu::machine::catalog::bindings().expect("this build's bindings"));
     options.realize.media.insert("cart", cart.as_slice());
     let registry = rsemu::machine::catalog::registry().expect("this build's registry");
-    let mut machine = rsemu::machine::build("sms-pad.machine", SMS_PAD, &registry, &options)
+    let mut machine = rsemu_core::machine::build("sms-pad.machine", SMS_PAD, &registry, &options)
         .expect("a board with two controller ports");
 
-    let sink = PadSink::open(&options.realize.hosts, 0).expect("the I/O chip opened its pad port");
+    let sink = pad_sink(&options.realize.hosts).expect("the I/O chip opened its pad port");
 
-    let peek = |m: &rsemu::machine::Machine| {
+    let peek = |m: &rsemu_core::machine::Machine| {
         m.space("mem")
             .expect("the memory space")
             .read(0xc000, Width::U8, MemAttrs::DEBUG)
@@ -546,17 +549,17 @@ fn a_key_held_in_a_client_is_polled_by_a_master_system() {
 #[cfg(all(feature = "cpu-x86", feature = "dev-pc"))]
 mod determinism {
     use super::*;
-    use rsemu::core::record::Recorder;
+    use rsemu_core::record::Recorder;
 
     /// A PC whose keyboard is the far end of the `input:vnc` channel.
     ///
     /// The whole wiring a frontend does: a `Feed` holding the sinks, registered
     /// with the recorder under the channel's name, and the recorder attached to
     /// the machine.
-    fn a_recorded_pc(recorder: &Arc<Recorder>) -> rsemu::machine::Machine {
+    fn a_recorded_pc(recorder: &Arc<Recorder>) -> rsemu_core::machine::Machine {
         let (mut machine, port) = a_pc();
         let feed = Arc::new(Feed::new());
-        feed.attach(Arc::new(rsemu::host::input::KeyboardSink::new(port)));
+        feed.attach(Arc::new(rsemu_core::host::input::KeyboardSink::new(port)));
         recorder
             .register(input::channel(input::DEFAULT_STREAM), input::sink(&feed))
             .expect("a fresh recorder takes channels");
@@ -580,7 +583,7 @@ mod determinism {
 
     /// Run 24 turns, posting the script's events before the turn they belong
     /// to. Returns the final state hash.
-    fn drive(machine: &mut rsemu::machine::Machine, recorder: &Recorder, typing: bool) -> u64 {
+    fn drive(machine: &mut rsemu_core::machine::Machine, recorder: &Recorder, typing: bool) -> u64 {
         let channel = input::channel(input::DEFAULT_STREAM);
         for turn in 0..24u32 {
             if typing {
@@ -677,25 +680,24 @@ mod determinism {
 /// `rsemu-dev-gb/tests/joypad_replay.rs` already proves a Game Boy replays bit for bit
 /// through **its own** channel, `pad:gb-joypad`. This is the other door: a VNC
 /// client's keysyms on `input:vnc`, translated to the console's matrix by
-/// [`PadSink`](rsemu::host::input::PadSink) at delivery time. A translation that
+/// [`input::PadPortSink`] at delivery time. A translation that
 /// happened at *post* time instead would record the wrong thing and replay
 /// differently, and this is what would notice.
 #[cfg(all(feature = "cpu-sm83", feature = "dev-gb"))]
 mod console_determinism {
     use super::*;
-    use rsemu::core::record::Recorder;
-    use rsemu::host::input::PadSink;
+    use rsemu_core::record::Recorder;
 
     /// A millisecond a turn, twenty-four turns — the same cadence the PC above
     /// is driven at.
     const SLICE: GlobalTime = GlobalTime::from_nanos(1_000_000);
 
     /// A Game Boy whose joypad is the far end of the `input:vnc` channel.
-    fn a_recorded_game_boy(recorder: &Arc<Recorder>) -> rsemu::machine::Machine {
+    fn a_recorded_game_boy(recorder: &Arc<Recorder>) -> rsemu_core::machine::Machine {
         let (mut machine, hosts) = a_game_boy();
         let feed = Arc::new(Feed::new());
         feed.attach(Arc::new(
-            PadSink::open(&hosts, 0).expect("the joypad opened its pad port"),
+            pad_sink(&hosts).expect("the joypad opened its pad port"),
         ));
         recorder
             .register(input::channel(input::DEFAULT_STREAM), input::sink(&feed))
@@ -714,7 +716,11 @@ mod console_determinism {
         (9, Keysym::from_ascii(b'z'), true),
     ];
 
-    fn drive(machine: &mut rsemu::machine::Machine, recorder: &Recorder, pressing: bool) -> u64 {
+    fn drive(
+        machine: &mut rsemu_core::machine::Machine,
+        recorder: &Recorder,
+        pressing: bool,
+    ) -> u64 {
         let channel = input::channel(input::DEFAULT_STREAM);
         for turn in 0..24u32 {
             if pressing {
@@ -796,7 +802,7 @@ fn a_recordings_instants_survive_a_round_trip_exactly() {
         "the instant this test is about is one nanoseconds cannot hold"
     );
     let mut log = InputLog::new();
-    log.push(rsemu::core::record::InputEvent {
+    log.push(rsemu_core::record::InputEvent {
         at: odd,
         channel: input::channel(input::DEFAULT_STREAM),
         payload: InputEvent::Key {
@@ -827,9 +833,9 @@ fn a_batch_of_events_is_one_payload() {
             .encode(),
         );
     }
-    assert_eq!(payload.len(), 2 * rsemu::host::input::EVENT_BYTES);
+    assert_eq!(payload.len(), 2 * rsemu_core::host::input::EVENT_BYTES);
     // Nothing attached: the feed is where the seam puts a payload, and a
     // machine with no keyboard must not be a panic.
-    rsemu::core::record::InputSink::deliver(&*feed, &payload);
+    rsemu_core::record::InputSink::deliver(&*feed, &payload);
     assert!(feed.is_empty());
 }

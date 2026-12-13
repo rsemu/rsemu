@@ -237,7 +237,7 @@ const TWO_UARTS: &str = concat!(
 
 /// How many bytes the guest writes to the port nobody is watching.
 ///
-/// **Twice `rsemu::host::chardev::PORT_CAPACITY`**, and that is the whole design
+/// **Twice `rsemu_core::host::chardev::PORT_CAPACITY`**, and that is the whole design
 /// of the test: a run that did not drain that port would fill it after 64 KiB,
 /// the 16550 would hold the next byte in its transmit register with `THRE`
 /// clear, and the guest — which polls that bit — would still be in this loop
