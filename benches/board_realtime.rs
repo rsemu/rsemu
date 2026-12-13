@@ -26,7 +26,8 @@
 //! On `stm32wb55` every workload first switches the clock tree to the 64 MHz
 //! the part runs at with its radio on — HSE, PLL ×8 ÷2 ÷2, `SW = PLL` — and
 //! `busy-msi` is the same busy loop left on the reset 4 MHz MSI, for the
-//! contrast. `stm32f407` declares a fixed 168 MHz core.
+//! contrast. On `stm32f407` the firmware switches from the 16 MHz reset HSI
+//! to 168 MHz from the 8 MHz crystal, with TIM2 running at 84 MHz.
 //!
 //! `wait-dma` is the `wait` loop on a crystal the core **shares**: an enabled
 //! `st.dma` stream is a second runnable on it, so the scheduler gives the
@@ -135,6 +136,13 @@ const TIM2: u32 = 0x4000_0000;
 /// TIM2's interrupt rate in the `tim` workload.
 const TIM2_HZ: u64 = 10_000;
 
+/// The two RCC layouts and their PLL configurations.
+#[derive(Clone, Copy)]
+enum Pll {
+    Wb55,
+    F407,
+}
+
 /// What differs between two parts, as far as this firmware is concerned.
 struct Board {
     /// The catalog name.
@@ -145,8 +153,8 @@ struct Board {
     hclk: u64,
     /// TIM2's kernel clock at that point.
     timclk: u64,
-    /// Whether the firmware has to switch to the PLL to get there.
-    pll: bool,
+    /// How the firmware switches to the PLL.
+    pll: Pll,
     /// The RCC register holding `TIM2EN` in bit 0.
     tim2en: u32,
     /// The RCC register and bit that clock the USART the `poll` loop reads.
@@ -165,7 +173,7 @@ const BOARDS: &[Board] = &[
         reset_hclk: 4_000_000,
         hclk: 64_000_000,
         timclk: 64_000_000,
-        pll: true,
+        pll: Pll::Wb55,
         tim2en: 0x5800_0058,                           // RCC_APB1ENR1
         usart_en: (0x5800_0060, 1 << 14),              // RCC_APB2ENR.USART1EN
         status: [0x4001_381c, 0x4000_280c],            // USART1_ISR, RTC_ISR
@@ -173,10 +181,10 @@ const BOARDS: &[Board] = &[
     },
     Board {
         name: "stm32f407",
-        reset_hclk: 168_000_000,
+        reset_hclk: 16_000_000,
         hclk: 168_000_000,
         timclk: 84_000_000,
-        pll: false,
+        pll: Pll::F407,
         tim2en: 0x4002_3840,                            // RCC_APB1ENR
         usart_en: (0x4002_3840, 1 << 17),               // RCC_APB1ENR.USART2EN
         status: [0x4000_4400, 0x4000_280c],             // USART2_SR, RTC_ISR
@@ -285,31 +293,39 @@ impl Asm {
 ///          str  r1, [r0, #4]
 ///          bx   lr
 ///
-/// reset:                            ; -- a board with `pll`: 64 MHz off HSE
-///          mov32 r0, 0x58000000     ; RCC
+/// reset:                            ; -- except busy-msi (WB55 only)
+///          mov32 r0, RCC            ; WB55: 0x58000000, F407: 0x40023800
 ///          ldr  r1, [r0]
 ///          orr  r1, r1, #0x10000    ; CR.HSEON
 ///          str  r1, [r0]
 /// 1:       ldr  r1, [r0]
 ///          tst  r1, #0x20000        ; CR.HSERDY
 ///          beq  1b
-///          mov32 r1, 0x30000813     ; PLLCFGR: R = /2, REN, N = 8, M = /2, SRC = HSE
-///          str  r1, [r0, #0x0c]
+///          mov32 r1, PLLCFGR        ; WB55: 0x30000813, F407: 0x07405408
+///          str  r1, [r0, #offset]   ; WB55: 0x0c, F407: 0x04
 ///          ldr  r1, [r0]
 ///          orr  r1, r1, #0x1000000  ; CR.PLLON
 ///          str  r1, [r0]
 /// 2:       ldr  r1, [r0]
 ///          tst  r1, #0x2000000      ; CR.PLLRDY
 ///          beq  2b
+///                                   ; -- WB55
 ///          mov32 r2, 0x58004000     ; FLASH_ACR
 ///          movs r1, #3
 ///          str  r1, [r2]            ; LATENCY = 3
 ///          ldr  r1, [r0, #8]
 ///          orr  r1, r1, #3          ; CFGR.SW = PLL
 ///          str  r1, [r0, #8]
+///                                   ; -- F407 instead
+///          mov32 r2, 0x40023c00     ; FLASH_ACR
+///          movs r1, #5
+///          str  r1, [r2]            ; LATENCY = 5
+///          mov32 r1, 0x9402         ; APB1 /4, APB2 /2, SW = PLL
+///          str  r1, [r0, #8]
+///                                   ; -- both
 /// 3:       ldr  r1, [r0, #8]
 ///          and  r1, r1, #0xc
-///          cmp  r1, #0xc            ; CFGR.SWS = PLL
+///          cmp  r1, #sws            ; CFGR.SWS = PLL: WB55 0xc, F407 0x8
 ///          bne  3b
 ///                                   ; -- `systick` and `tim`
 ///          mov32 r0, 0xe000e010     ; SysTick
@@ -420,16 +436,45 @@ fn image(board: &Board, workload: Workload) -> Vec<u8> {
     code.code(&[0x6841, 0x3101, 0x6041, 0x4770]);
 
     let reset = code.here();
-    if board.pll && workload != Workload::BusyReset {
-        code.mov32(0, 0x5800_0000);
+    if workload != Workload::BusyReset {
+        let rcc = match board.pll {
+            Pll::Wb55 => 0x5800_0000,
+            Pll::F407 => 0x4002_3800,
+        };
+        code.mov32(0, rcc);
         code.code(&[0x6801, 0xf441, 0x3180, 0x6001]);
         code.code(&[0x6801, 0xf411, 0x3f00, 0xd0fb]);
-        code.mov32(1, 0x3000_0813);
-        code.code(&[0x60c1, 0x6801, 0xf041, 0x7180, 0x6001]);
+        match board.pll {
+            Pll::Wb55 => {
+                code.mov32(1, 0x3000_0813);
+                code.code(&[0x60c1]);
+            }
+            Pll::F407 => {
+                // RM0090 §7.2 and §7.3.2. HSE / M * N / P gives 168 MHz
+                // with M = 8, N = 336, P = 2 (encoded as zero) and Q = 7.
+                code.mov32(1, 8 | (336 << 6) | (1 << 22) | (7 << 24));
+                code.code(&[0x6041]);
+            }
+        }
+        code.code(&[0x6801, 0xf041, 0x7180, 0x6001]);
         code.code(&[0x6801, 0xf011, 0x7f00, 0xd0fb]);
-        code.mov32(2, 0x5800_4000);
-        code.code(&[0x2103, 0x6011, 0x6881, 0xf041, 0x0103, 0x6081]);
-        code.code(&[0x6881, 0xf001, 0x010c, 0x290c, 0xd1fa]);
+        let sws = match board.pll {
+            Pll::Wb55 => {
+                code.mov32(2, 0x5800_4000);
+                code.code(&[0x2103, 0x6011, 0x6881, 0xf041, 0x0103, 0x6081]);
+                3 << 2
+            }
+            Pll::F407 => {
+                // Raise flash latency before switching. APB1 at HCLK / 4
+                // gives TIM2 twice PCLK1, or 84 MHz (RM0090 §7.2, §7.3.3).
+                code.mov32(2, 0x4002_3c00);
+                code.code(&[0x2105, 0x6011]);
+                code.mov32(1, (5 << 10) | (4 << 13) | 2);
+                code.code(&[0x6081]);
+                2 << 2
+            }
+        };
+        code.code(&[0x6881, 0xf001, 0x010c, 0x2900 | sws, 0xd1fa]);
     }
     if workload.systick() {
         code.mov32(0, 0xe000_e010);
@@ -531,12 +576,12 @@ fn cpu_ticks(m: &Machine) -> u64 {
     m.clocks().ticks(domain).expect("the forest knows it")
 }
 
-/// The core's rate, in hertz, as the forest has it now.
-fn cpu_hz(m: &Machine) -> u64 {
+/// A device's rate, in hertz, as the forest has it now.
+fn device_hz(m: &Machine, name: &str) -> u64 {
     let domain = m
-        .device("cpu")
+        .device(name)
         .and_then(|d| d.domain())
-        .expect("the core has a clock domain");
+        .expect("the device has a clock domain");
     let f = m.clocks().domain_frequency(domain).expect("a frequency");
     f.num() / f.den()
 }
@@ -552,8 +597,14 @@ const WARM_UP_MS: u64 = 20;
 /// its listing says.
 fn warmed(board: &Board, workload: Workload) -> Machine {
     let mut m = boot(board, workload);
+    assert_eq!(
+        device_hz(&m, "cpu"),
+        board.reset_hclk,
+        "{}: the core's reset rate",
+        board.name
+    );
     m.run_for(nanos(WARM_UP_MS * 1_000_000)).expect("it runs");
-    let hz = cpu_hz(&m);
+    let hz = device_hz(&m, "cpu");
     let expect = if workload == Workload::BusyReset {
         board.reset_hclk
     } else {
@@ -566,6 +617,15 @@ fn warmed(board: &Board, workload: Workload) -> Machine {
         board.name,
         workload.name()
     );
+    if workload != Workload::BusyReset {
+        assert_eq!(
+            device_hz(&m, "timclk1"),
+            board.timclk,
+            "{}/{}: TIM2's clock",
+            board.name,
+            workload.name()
+        );
+    }
     m
 }
 
@@ -620,7 +680,7 @@ struct Measured {
 fn measure(board: &Board, workload: Workload, runs: usize, ms: u64) -> Measured {
     let mut m = warmed(board, workload);
     let mut out = Measured {
-        hz: cpu_hz(&m),
+        hz: device_hz(&m, "cpu"),
         rate: Vec::new(),
         ratio: Vec::new(),
     };
@@ -798,7 +858,7 @@ fn main() {
 
 fn workloads(board: &Board) -> Vec<Workload> {
     let mut all = Vec::new();
-    if board.pll {
+    if matches!(board.pll, Pll::Wb55) {
         all.push(Workload::BusyReset);
     }
     all.extend([
