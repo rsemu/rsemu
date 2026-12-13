@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.37](https://github.com/rsemu/rsemu/compare/v0.0.36...v0.0.37) - 2026-12-13
+
+### Other
+
+- [**breaking**] remove the legacy family re-exports and duplicate hook tables
+- publish releases using crates.io trusted publishing
+
 ## [0.0.36](https://github.com/rsemu/rsemu/compare/v0.0.35...v0.0.36) - 2026-12-13
 
 ### Added
