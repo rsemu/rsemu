@@ -183,10 +183,10 @@
 //!
 //! **The message-passing shape is the one that found something**, because its
 //! reader is already spinning when its writer stores and so needs no
-//! rendezvous at all. What it found was a torn load rather than a reordering —
-//! `RamStore` has no single-copy atomicity — and
-//! `machine::rv::a_torn_flag_load_is_visible_through_a_whole_machine` is that,
-//! reproduced and `#[ignore]`d.
+//! rendezvous at all. In byte-backed RAM a torn flag can look like a
+//! reordering. The whole-machine tests compare the payload to the flag the
+//! guest actually read on both RV64 and A64. They require zero violations
+//! with `ram-wide` and remain opt-in diagnostics for the byte fallback.
 
 #![cfg(feature = "std")]
 
@@ -1671,6 +1671,40 @@ mod machine {
         }
     }
 
+    /// Compare the payload with the flag the reader actually sampled. A
+    /// fence orders publication on both boards. With `ram-wide`, both
+    /// aligned words must also be indivisible. In byte mode we search for
+    /// the characteristic carry-boundary tear over several runs, without
+    /// requiring the host to overlap its threads.
+    fn check_observed_flag(label: &str, run: impl Fn() -> Litmus) {
+        let wide = cfg!(feature = "ram-wide");
+        let attempts = if wide { 1 } else { super::ATTEMPTS };
+        for attempt in 1..=attempts {
+            let out = run();
+            common(label, &out);
+            let (flag, data) = out.mp_saw;
+            println!(
+                "{label}: {} apparent violations / {ROUNDS} (attempt {attempt}/{attempts}), \
+                 last was flag={flag} payload={data}",
+                out.mp_bad
+            );
+            if wide {
+                assert_eq!(
+                    out.mp_bad, 0,
+                    "{label}: the payload fell behind the observed flag in aligned wide RAM"
+                );
+            } else if out.mp_bad > 0 {
+                // Below 65536 rounds, a torn load can overshoot only by
+                // retaining the previous low byte (0xff) across a carry.
+                // A flag exactly one ahead would indicate stale data.
+                assert!(
+                    data & 0xff == 0 && flag == data + 0xff,
+                    "{label}: flag={flag} payload={data} is not a byte-carry tear"
+                );
+            }
+        }
+    }
+
     /// Two RV64 harts of `machines/tests/smp-parallel.machine`, running SB and
     /// MP as guest code.
     ///
@@ -1944,18 +1978,17 @@ mod machine {
         /// acknowledged round `i`, so when the spin exits, `f == i`.
         ///
         /// Equivalent, that is, **unless the load of the flag tore**. The
-        /// reader spins on `flag` while the writer stores it, `RamStore` has
-        /// no single-copy atomicity (see
-        /// `rsemu-core/docs/techniques/parallel-execution.md`, "what does not work yet"),
-        /// and a four-byte load mixing the old word with the new can return a
+        /// reader spins on `flag` while the writer stores it. Without
+        /// `ram-wide` the store and load each access four independent bytes,
+        /// and a load mixing the old word with the new can return a
         /// value *larger* than either — `0x0ff` under `0x100` yields `0x1ff`.
         /// Compared against `f` that reads as a message-passing violation;
         /// compared against `i` it does not.
         ///
-        /// So the rows that gate use `i`, which cannot manufacture a violation
-        /// out of a torn load and loses nothing by the argument above, and
-        /// `a_torn_flag_load_is_visible_through_a_whole_machine` uses `f` and
-        /// exists to report the tear rather than to gate on it.
+        /// The ordering tests use `i` to isolate ordering from tearing.
+        /// `a_torn_flag_load_is_visible_through_a_whole_machine` uses `f`
+        /// to check single-copy atomicity with `ram-wide` and measure the
+        /// byte fallback separately.
         ///
         /// `fence w,w` on the writer and `fence r,r` on the reader are the
         /// architecturally correct sets. This core retires both as a full host
@@ -2129,36 +2162,15 @@ mod machine {
             );
         }
 
-        /// **A defect, reproduced through a whole machine and not fixed here.**
-        /// `RamStore` has no single-copy atomicity, and a guest spinning on a
-        /// word another processor is storing can load a value that was never
-        /// in memory.
+        /// Race aligned flag stores and loads on a parallel RV64 board.
+        /// A fence orders the payload before the flag. With `ram-wide`,
+        /// a reader observing the flag must see at least that payload.
         ///
-        /// Not a new defect: `rsemu-core/docs/techniques/parallel-execution.md` lists it
-        /// first under "what does not work yet" and
-        /// `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` measures it — a `Vec<AtomicU8>`
-        /// accessed by a byte loop, so a four-byte load racing a four-byte
-        /// store returns a mixture of the two words, which *Intel SDM* vol. 3
-        /// §9.1.1, ARM DDI 0487 B2.2.1 and *RISC-V Unprivileged ISA* §1.4 each
-        /// forbid outright. What is new is the level: that file spawns two host
-        /// threads over one `AddressSpace`, and this one is a board, in
-        /// `parallel`, running a guest program a kernel would recognise.
+        /// Without `ram-wide`, an aligned four-byte access can tear. The
+        /// first sign was an apparent ordering violation in a fenced run
+        /// on x86-64. The recorded pair identified a torn flag.
         ///
-        /// It is worth having at this level because a torn load here is not a
-        /// curiosity. It is indistinguishable, to the guest, from the
-        /// message-passing violation a missing barrier would cause — and it
-        /// found this file first: the `FENCE` row asserted zero, saw one
-        /// violation in twenty thousand rounds on an x86-64 host where store
-        /// ordering cannot be the cause, and the recorded pair below was what
-        /// said which of the two it was.
-        ///
-        /// `#[ignore]` because it is a search for a rare event rather than a
-        /// gate, and because reporting a known defect must not turn the suite
-        /// red. Run it with `--ignored`; it fails only if the run did not
-        /// complete, or if the pair it recorded was an ordering violation
-        /// rather than a tear.
-        ///
-        /// **Measured**, x86-64 Linux, release: 11 tears in two million RISC-V
+        /// **Measured without `ram-wide`**, x86-64 Linux, release: 11 tears in two million RISC-V
         /// rounds and 13 in two million A64 ones — twenty-five invocations of
         /// each, four runs of twenty thousand apiece. Every single recorded
         /// pair was a byte-carry boundary, which is what makes the diagnosis
@@ -2170,52 +2182,26 @@ mod machine {
         /// round in 256 crosses such a boundary, so the rate among rounds that
         /// could possibly tear is about 1 500 per million.
         ///
+        /// To repeat the byte-mode search on both boards:
+        ///
         /// ```text
-        /// cargo test --release --all-features --test memory_model_litmus \
-        ///     -- --ignored --nocapture a_torn_flag_load
+        /// cargo test --release --no-default-features --features std,cpu-riscv,cpu-arm-a64 \
+        ///     --test memory_model_litmus -- --ignored --nocapture a_torn_flag_load
         /// ```
         #[test]
-        #[ignore = "a search for a rare known defect, not a gate; see the doc comment"]
+        #[cfg_attr(
+            not(feature = "ram-wide"),
+            ignore = "diagnostic for torn loads in byte-backed RAM"
+        )]
         fn a_torn_flag_load_is_visible_through_a_whole_machine() {
-            // Fenced, so that ordering cannot be an explanation for anything
-            // seen: on x86-64 a store-store reordering is forbidden outright,
-            // and the guest asked for one anyway.
-            let mut tears = 0u64;
-            for attempt in 1..=super::super::ATTEMPTS {
-                let out = run(
+            super::check_observed_flag("machine rv, MP, observed flag", || {
+                run(
                     "smp-parallel.machine",
                     BOARD,
                     rom(&message_passing(Barrier::Fence, ROUNDS, true)),
                     ROUNDS,
-                );
-                common("machine rv, MP, torn    ", &out);
-                let (flag, data) = out.mp_saw;
-                println!(
-                    "machine rv, MP, torn    : {} apparent violations / {ROUNDS} \
-                     (attempt {attempt}/{}); last was flag={flag} payload={data}",
-                    out.mp_bad,
-                    super::super::ATTEMPTS,
-                );
-                if out.mp_bad > 0 {
-                    // The ping-pong pins the observed flag to the reader's own
-                    // round number, and the payload is written before the flag
-                    // with a fence between: `payload + 1 == flag` would be an
-                    // ordering violation, and anything else is a torn load.
-                    assert_ne!(
-                        flag,
-                        data + 1,
-                        "the flag was exactly one ahead of the payload, which is a \
-                         genuine store-store reordering rather than a torn load. On \
-                         an x86-64 host that cannot happen; on a weakly ordered one it \
-                         would be a defect in `Op::Fence`, not in `RamStore`."
-                    );
-                    tears += out.mp_bad;
-                }
-            }
-            println!(
-                "machine rv: {tears} torn flag loads over {} runs of {ROUNDS} rounds",
-                super::super::ATTEMPTS
-            );
+                )
+            });
         }
     }
 
@@ -2495,8 +2481,8 @@ mod machine {
         /// `sensitive` picks what the reader compares the payload against —
         /// the flag value it observed, or its own round number. The RISC-V
         /// module's `message_passing` argues at length why those are the same
-        /// thing except when the flag load tore, and why the rows that gate
-        /// use the round number.
+        /// thing except when the flag load tore. The ordering tests use the
+        /// round number and the atomicity test uses the observed flag.
         fn message_passing(barrier: Barrier, rounds: u32, sensitive: bool) -> Vec<u32> {
             assemble(move |a| {
                 preamble(a, rounds, "reader");
@@ -2684,48 +2670,22 @@ mod machine {
             );
         }
 
-        /// The A64 half of the RISC-V module's
-        /// `a_torn_flag_load_is_visible_through_a_whole_machine`, and it is
-        /// the same defect: `RamStore` is architecture-independent, so a guest
-        /// spinning on a word another processor is storing can load a value
-        /// that was never in memory whichever core is doing the spinning.
-        ///
-        /// `#[ignore]` for the same two reasons — it is a search for a rare
-        /// event, and reporting a known defect must not turn the suite red.
+        /// Check the same observed flag on A64 with DMB ISH on both cores.
+        /// See the RV64 test for the byte-mode diagnostic and its signature.
         #[test]
-        #[ignore = "a search for a rare known defect, not a gate; see the doc comment"]
+        #[cfg_attr(
+            not(feature = "ram-wide"),
+            ignore = "diagnostic for torn loads in byte-backed RAM"
+        )]
         fn a_torn_flag_load_is_visible_through_a_whole_machine() {
-            let mut tears = 0u64;
-            for attempt in 1..=super::super::ATTEMPTS {
-                let out = run(
+            super::check_observed_flag("machine a64, MP, observed flag", || {
+                run(
                     "smp-parallel-a64.machine",
                     BOARD,
                     rom(&message_passing(Barrier::Fence, ROUNDS, true)),
                     ROUNDS,
-                );
-                common("machine a64, MP, torn   ", &out);
-                let (flag, data) = out.mp_saw;
-                println!(
-                    "machine a64, MP, torn   : {} apparent violations / {ROUNDS} \
-                     (attempt {attempt}/{}); last was flag={flag} payload={data}",
-                    out.mp_bad,
-                    super::super::ATTEMPTS,
-                );
-                if out.mp_bad > 0 {
-                    assert_ne!(
-                        flag,
-                        data + 1,
-                        "the flag was exactly one ahead of the payload, which is a \
-                         genuine store-store reordering rather than a torn load — a \
-                         defect in `Op::Dmb`, not in `RamStore`"
-                    );
-                    tears += out.mp_bad;
-                }
-            }
-            println!(
-                "machine a64: {tears} torn flag loads over {} runs of {ROUNDS} rounds",
-                super::super::ATTEMPTS
-            );
+                )
+            });
         }
     }
 }
