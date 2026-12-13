@@ -36,8 +36,9 @@ own ROM, cartridge, kernel or disk.
 
 ## What it runs
 
-Early, but it runs things. A machine is a `.machine` file under
-[`machines/`](machines/), described rather than compiled in.
+Each board's `.machine` file lives in the `machines/` directory of the
+[family crate](docs/README.md) that registers it. The CLI includes the
+descriptions for the boards selected at build time.
 
 | Family | Machines | Where it stands |
 | --- | --- | --- |
@@ -64,8 +65,8 @@ the measured results are in [`docs/status.md`](docs/status.md).
 
 ## Design, in brief
 
-- **Pure Rust, no foreign code.** The baseline build depends on nothing;
-  every dependency is feature-gated.
+- **Pure Rust.** The frontend links the framework and the family crates
+  selected by Cargo features.
 - **Deterministic by default.** Runs are bit-reproducible across hosts and
   execution engines, which is what makes save states, record/replay and the
   regression suite possible.
@@ -76,10 +77,41 @@ the measured results are in [`docs/status.md`](docs/status.md).
 - **`no_std` + `alloc` core**, multithreaded by design, and it runs in the
   browser: `wasm32-unknown-unknown` is a CI target.
 - **`unsafe` is quarantined** to seven named subsystems.
-- **One crate, one feature per component.** A NES build links a 6502 and
-  nothing else.
+- **One crate per family, one feature per component.** For example,
+  `machine-nes` enables the NES devices and the 6502 CPU.
 
 The reasoning behind each is in [`rsemu-core`: `rsemu-core/docs/design.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/design.md).
+
+## Embedding in Rust
+
+Use [`rsemu-core`](https://docs.rs/rsemu-core) with the family crates for
+your hardware. The [crate index](docs/README.md) lists the owners of the
+CPU cores, devices and boards. For example, an Apple 1 embedder can use
+the following dependencies.
+
+```toml
+[dependencies]
+rsemu-core = "0.2"
+rsemu-dev-apple = { version = "0.2", features = ["machine-apple1"] }
+```
+
+```rust
+fn main() -> rsemu_core::Result<()> {
+    let mut catalog = rsemu_core::machine::Catalog::new();
+    rsemu_dev_apple::register(&mut catalog)?;
+    assert!(catalog.machine("apple1").is_some());
+    Ok(())
+}
+```
+
+For the complete set of families selected by the frontend, call
+`rsemu::compose()?`. The CLI, browser and C ABI use that same catalog.
+`rsemu::VERSION` and `rsemu::build_info()` describe the frontend build.
+
+Version 0.0.33 was the last monolith. The old imports remain available
+during the transition and are hidden from the API docs. Migrate uses of
+`rsemu::core` to `rsemu_core`, `rsemu::cpu::arm` to `rsemu_cpu_arm` and
+`rsemu::dev::stm32` to `rsemu_dev_stm32`.
 
 ## Build
 

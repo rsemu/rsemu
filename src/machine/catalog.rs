@@ -647,24 +647,17 @@ pub fn build_options() -> Result<BuildOptions> {
     Ok(compose()?.build_options())
 }
 
-/// This build's whole catalog as a [`Catalog`] value: every enabled
-/// family's `register`, in `families()` order — their classes, bindings,
-/// schemas, snapshot migrations, boards, chip templates, built-in images and
-/// generated firmware.
+/// Compose the families enabled by this build into a new [`Catalog`].
 ///
-/// Every other function here is a view of it: [`registry`], [`bindings`],
-/// [`classes`], [`machines`], [`templates`], [`builtins`],
-/// [`generated_bios`] and
-/// [`default_migrations`](crate::machine::default_migrations) are its
-/// tables, composed afresh on each call, and [`Catalog::build`] on it builds exactly what
-/// [`build_catalog_with_hosts`] does.
+/// Each family registers its classes, bindings, schemas, snapshot migrations,
+/// boards, chip templates, built-in images and host hooks. Reuse the result
+/// to list [`Catalog::machines`] or [`Catalog::build`] several machines
+/// with the same registry.
 ///
 /// # Errors
 ///
-/// [`Error::Config`](rsemu_core::Error::Config) if two families claim one
-/// class name or one board, and [`Error::State`](rsemu_core::Error::State)
-/// if two claim one migration step: a bug in the build, not in a machine
-/// description.
+/// Returns [`rsemu_core::Error::Config`] for conflicting classes or boards
+/// and [`rsemu_core::Error::State`] for conflicting migration steps.
 pub fn compose() -> Result<Catalog> {
     let mut catalog = Catalog::new();
     for (_, register) in families() {

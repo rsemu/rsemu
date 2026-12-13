@@ -84,7 +84,7 @@ use rsemu_core::error::Result;
 use rsemu_core::state::Migrations;
 
 /// Every upgrade step the classes in this build register: the composed
-/// catalog's ([`catalog::compose`](crate::machine::catalog::compose)).
+/// catalog's ([`crate::compose`]).
 ///
 /// [`Machine::load`](rsemu_core::machine::Machine::load) calls this, so an ordinary
 /// load already migrates. A caller with steps of its own — a tool converting a
@@ -99,9 +99,9 @@ use rsemu_core::state::Migrations;
 ///
 /// [`rsemu_core::Error::State`] if two classes register the same step, which is a
 /// bug in a family's `register` rather than in any snapshot, or anything else
-/// [`catalog::compose`](crate::machine::catalog::compose) refuses.
+/// [`crate::compose`] refuses.
 pub fn default_migrations() -> Result<Migrations> {
-    Ok(crate::machine::catalog::compose()?.migrations().clone())
+    Ok(crate::compose()?.migrations().clone())
 }
 
 #[cfg(test)]

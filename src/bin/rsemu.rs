@@ -401,7 +401,7 @@ fn surplus(usage: &str, rest: &[String]) -> Option<ExitCode> {
 
 /// This build's catalog, composed once per process.
 ///
-/// `catalog::compose` assembles every family's classes, boards and hooks
+/// `rsemu::compose` assembles every family's classes, boards and hooks
 /// afresh on each call, and a run asks it for the registry, the build options,
 /// the board, the firmware and three hook tables; one composition answers all
 /// of them. A composition that fails is not cached — it is a bug in the build,
@@ -411,7 +411,7 @@ fn shipped() -> rsemu_core::Result<&'static Catalog> {
     if let Some(catalog) = CATALOG.get() {
         return Ok(catalog);
     }
-    let composed = catalog::compose()?;
+    let composed = rsemu::compose()?;
     Ok(CATALOG.get_or_init(|| composed))
 }
 

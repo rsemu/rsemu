@@ -297,7 +297,7 @@ static STATE: Global<State> = Global::with_rank(LockRank::MACHINE, State::new())
 /// Every catalog question the page asks — how many machines, what is machine
 /// `i` called, which slots and built-in images it has, and then the build
 /// itself with its display and audio hooks — is answered from one
-/// composition. `catalog::compose` assembles every family afresh on each
+/// composition. `crate::compose` assembles every family afresh on each
 /// call, and the picker asks per index.
 ///
 /// Its own slot rather than a field of [`State`], because several of those
@@ -313,7 +313,7 @@ fn shipped() -> rsemu_core::Result<alloc::sync::Arc<rsemu_core::machine::Catalog
     if let Some(catalog) = CATALOG.lock().as_ref() {
         return Ok(alloc::sync::Arc::clone(catalog));
     }
-    let composed = alloc::sync::Arc::new(crate::machine::catalog::compose()?);
+    let composed = alloc::sync::Arc::new(crate::compose()?);
     let mut slot = CATALOG.lock();
     Ok(alloc::sync::Arc::clone(slot.get_or_insert(composed)))
 }

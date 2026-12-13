@@ -1,6 +1,6 @@
 # rsemu
 
-> rsemu is a multi-architecture machine emulator in pure Rust, MIT-licensed. Machines are described in `.machine` files instead of being compiled in. The framework (address spaces, clock domains, wires, devices, scheduler, snapshots) comes first, and CPU cores, buses and boards are components on top of it. Runs are deterministic: the same inputs give the same state hash on every host, wasm included. It ships as 44 crates under github.com/rsemu (0.2 on crates.io), plus the `rsemu` umbrella: the CLI, the browser frontend, and re-exports of every family behind Cargo features.
+> rsemu is a multi-architecture machine emulator in pure Rust, MIT-licensed. Machines are described in `.machine` files instead of being compiled in. The framework (address spaces, clock domains, wires, devices, scheduler, snapshots) comes first, and CPU cores, buses and boards are components on top of it. Runs are deterministic: the same inputs give the same state hash on every host, wasm included. It ships as 44 independently versioned crates under github.com/rsemu, plus `rsemu` for the CLI, browser frontend, C ABI and catalog composition.
 
 **What it is:** a system emulator. It runs NES, SNES, Game Boy, Master System, Apple 1, Amiga, Macintosh Plus/Classic, PC/AT and Q35 PCs, RISC-V and AArch64 `virt` Linux machines, and STM32, nRF52, SAMD51, RP2350, ESP32, K210 and Raspberry Pi Zero boards. Its CPU cores are 6502, 65C816, Z80, SM83, SPC700, x86 (8086 to x86-64), 680x0, MIPS R3000A, SH-4A, Xtensa, RV64GC and ARM (v5TE to v7-A, v6-M/v7-M/v8-M, AArch64). It also offers a user-mode ("level 3") seam: a guest program can run with no guest kernel while your Rust code services its syscalls.
 
@@ -22,9 +22,9 @@
 | gdb stub, monitor console, VNC, native window, PNG capture | `rsemu-host` (`gdb`, `monitor`, `vnc`, `window`, `display-png`) |
 | KVM acceleration (Linux x86-64) | `rsemu-accel` |
 | C ABI | `rsemu-ffi` |
-| Every board at once, the composed catalog, the CLI | `rsemu` with features (`rsemu::machine::catalog::compose()`) |
+| Every board at once, the composed catalog, the CLI | `rsemu` with features (`rsemu::compose()`) |
 
-The `rsemu` umbrella on crates.io is still the 0.0.x line, and 0.0.33 was the last release built as one crate. On `master` it re-exports the 0.2 family crates at the old paths (`rsemu::core`, `rsemu::machine`, `rsemu::cpu::*`, `rsemu::dev::*`). A family crate registers itself into a `rsemu_core::machine::Catalog` with `rsemu_dev_x::register(&mut catalog)?`. `catalog.build(name, &[(slot, bytes)])` then returns `(Machine, Arc<HostObjects>)`. Drive the machine with `run_for(GlobalTime)`, and use `save`/`load`/`state_hash` for snapshots.
+Version 0.0.33 was the last monolith. Import from the owning crate directly. The old re-exports are hidden for the transition. A family crate registers itself into a `rsemu_core::machine::Catalog` with `rsemu_dev_x::register(&mut catalog)?`. `catalog.build(name, &[(slot, bytes)])` then returns `(Machine, Arc<HostObjects>)`. Drive the machine with `run_for(GlobalTime)`, and use `save`/`load`/`state_hash` for snapshots.
 
 **CLI:** `cargo install rsemu` installs the CLI. Then `rsemu machines` lists the boards in your build, `rsemu run <machine|file.machine> [--cart|--rom|--disk|--bios|--hd0|--media <slot>=<file>] [-p name=value] [--for 1s]` runs one, and `rsemu debug <machine>` starts it stopped under GDB on :1234. `rsemu monitor <machine>` opens the monitor console. `rsemu devices` and `rsemu describe <class>` list the device classes, and `rsemu convert <machine>` translates between the text and JSON forms. The run flags include `--console`, `--headless`, `--capture <port>[=<file>]`, `--screenshot <png>`, `--record-audio <wav>`, `--record-input`/`--replay-input <log>`, `--gdb`, `--vnc`, `--window`, `--trace`, `--threading` and `--accel kvm`.
 

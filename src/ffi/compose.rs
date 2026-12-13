@@ -3,7 +3,7 @@
 //! The ABI asks the library it is linked into for its catalog and its build
 //! description (`rsemu-ffi`'s `provider` module has the contract). This is the
 //! umbrella's answer — every family this build enabled
-//! ([`catalog::compose`](crate::machine::catalog::compose)) and the umbrella's
+//! ([`crate::compose`]) and the umbrella's
 //! [`build_info`](crate::build_info) — and is the only file of the C ABI that
 //! names either. An embedder exporting the ABI over fewer families writes its
 //! own two functions instead.
@@ -26,7 +26,7 @@ fn __rsemu_ffi_catalog() -> rsemu_core::Result<&'static Catalog> {
     if let Some(catalog) = CATALOG.get() {
         return Ok(catalog);
     }
-    let catalog = crate::machine::catalog::compose()?;
+    let catalog = crate::compose()?;
     Ok(CATALOG.get_or_init(|| catalog))
 }
 

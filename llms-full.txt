@@ -1,6 +1,6 @@
 # rsemu: the guide for LLMs and agents
 
-> rsemu is a multi-architecture machine emulator in pure Rust, MIT-licensed, built bottom-up on a generic framework. This file is self-contained. Every Rust example in it was compiled and run against the 0.2 crates on crates.io. The index version is https://raw.githubusercontent.com/rsemu/rsemu/master/llms.txt.
+> rsemu is a multi-architecture machine emulator in pure Rust, MIT-licensed, built bottom-up on a generic framework. This file is self-contained. The examples use the individual library crates and the current frontend. The index version is https://raw.githubusercontent.com/rsemu/rsemu/master/llms.txt.
 
 ## 1. What rsemu is, and is not
 
@@ -13,7 +13,7 @@
 
 ## 2. The crates
 
-All crates are at 0.2 on crates.io, one repository each under https://github.com/rsemu, with docs at `https://docs.rs/<crate>`.
+Each family has its own version on crates.io and its own repository under https://github.com/rsemu, with docs at `https://docs.rs/<crate>`.
 
 | Crate | Contents |
 | --- | --- |
@@ -27,7 +27,7 @@ All crates are at 0.2 on crates.io, one repository each under https://github.com
 | `rsemu-dev-{nes,snes,gb,sms,apple,amiga,mac,pc,stm32,rp2,esp32,k210,samd51,nrf52,bcm2835,rcar}` | board families: their devices, `.machine` files and frontend hooks |
 | `rsemu-host` | frontends: gdb stub, monitor, VNC, `minifb` window, PNG capture, media loaders |
 | `rsemu-ffi` | the C ABI |
-| `rsemu` | the umbrella: the CLI binary, the wasm frontend, the composed catalog, and every family re-exported at its old path (`rsemu::cpu::riscv`, `rsemu::dev::stm32`, ...) |
+| `rsemu` | the CLI, WebAssembly exports, C ABI and composed catalog (`rsemu::compose()`) |
 
 **Features.** Every component is a Cargo feature, and the name is the same in every crate: `cpu-riscv`, `dev-nes`, `machine-stm32f407`, and so on. A feature that names another crate's component turns that crate on. `std` is a default feature. With `default-features = false` you get `no_std + alloc`.
 
@@ -42,7 +42,7 @@ rsemu-dev-nes   = { version = "0.2", features = ["std", "machine-nes"] }
 
 Some other board features are `rsemu-dev-stm32/machine-stm32f407`, `rsemu-dev-pc/machine-pc-at` and `machine-q35-linux`, `rsemu-dev-platform/machine-riscv-virt` and `machine-arm64-virt`, `rsemu-dev-gb/machine-gameboy`, `rsemu-dev-sms/machine-sms`, `rsemu-dev-snes/machine-snes`, `rsemu-dev-amiga/machine-amiga-a500`, `rsemu-dev-mac/machine-mac-plus`, `rsemu-dev-rp2/machine-rp2350a`, `rsemu-dev-esp32/machine-esp32`, `rsemu-dev-k210/machine-k210` and `rsemu-dev-bcm2835/machine-raspi0`.
 
-The `rsemu` crate on crates.io is still the 0.0.x line, and 0.0.33 was the last release built as a single crate. On `master` it is the umbrella over the 0.2 crates.
+The last monolithic release was 0.0.33. Import family APIs directly. For example, replace `rsemu::cpu::arm` with `rsemu_cpu_arm`. Compatibility re-exports are hidden during the transition.
 
 ## 3. The CLI
 
@@ -550,23 +550,21 @@ The block above is an abridged copy of `rsemu-dev-apple/machines/apple1.machine`
 - `wasm32-wasip1-threads` with the `wasm-threads` feature is the stable threaded target. The non-threaded `wasm32-unknown-unknown` build is supported, not a fallback.
 - The C library is `cargo rustc --lib --release --features ffi --crate-type staticlib` (or `cdylib`), with the header `include/rsemu.h`.
 
-## 11. The umbrella crate
+## 11. The frontend catalog
 
-With the `rsemu` crate, every family the features enable is composed for you. This builds against `rsemu` on `master` with `default-features = false, features = ["std", "machine-apple1"]`:
+To compose every enabled family, add `rsemu-core = "0.2"` and the current `rsemu` frontend. This example runs with `default-features = false, features = ["std", "machine-apple1"]` on `rsemu`.
 
 ```rust
-use rsemu::core::clock::GlobalTime;
-use rsemu::host::chardev::ports;
-use rsemu::machine::catalog;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::chardev::ports;
 
-fn main() -> rsemu::Result<()> {
-    // Every family this build's features enabled, composed into one Catalog.
-    let catalog = catalog::compose()?;
+fn main() -> rsemu_core::Result<()> {
+    let catalog = rsemu::compose()?;
     for entry in catalog.machines() {
         println!("{:<16} {}", entry.name, entry.summary);
     }
 
-    let rom = catalog::builtins("apple1")[0].bytes;
+    let rom = catalog.builtins("apple1")[0].bytes;
     let (mut m, hosts) = catalog.build("apple1", &[("rom", rom)])?;
     let console = ports::open(&hosts, "console")?;
     console.feed(b"FF00\r");
@@ -577,7 +575,7 @@ fn main() -> rsemu::Result<()> {
 }
 ```
 
-`rsemu::machine::catalog` also has `build_catalog(name, media)`, `build_catalog_with_hosts`, `machines()`, `registry()` and `build_options()`.
+Reuse the same catalog to access `registry()`, `build_options()`, `hooks()` and `migrations()`.
 
 ## 12. Rules for agents working on rsemu itself
 

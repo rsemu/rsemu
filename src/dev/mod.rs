@@ -123,7 +123,7 @@ pub use rsemu_dev_storage::ata;
 
 #[cfg(feature = "dev-fdt")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-fdt")))]
-pub use crate::core::dt::fdt;
+pub use rsemu_core::dt::fdt;
 
 #[cfg(feature = "dev-medium")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-medium")))]

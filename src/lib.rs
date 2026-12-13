@@ -1,152 +1,83 @@
-//! rsemu — a multiplatform emulator built bottom-up on a generic framework.
+//! The `rsemu` command-line emulator, browser frontend and C library.
 //!
-//! The crate is organised as one always-compiled emulation [`core`], with every
-//! other component behind its own Cargo feature. See `ROADMAP.md` for the
-//! architecture and `CLAUDE.md` for the rules this code is written under.
-//! An LLM or agent should start at `llms.txt`, which ships with the crate.
+//! [`compose`] collects the boards, devices, CPU cores and host hooks enabled
+//! by this build's Cargo features. [`build_info`] lists those features and
+//! [`VERSION`] identifies the frontend release.
 //!
-//! # Status
+//! ```
+//! # fn main() -> rsemu_core::Result<()> {
+//! let catalog = rsemu::compose()?;
+//! for board in catalog.machines() {
+//!     println!("{}", board.name);
+//! }
+//! # Ok(())
+//! # }
+//! ```
 //!
-//! Most of the phase-1 core exists: address spaces and regions ([`core::space`]),
-//! the oscillator forest and scheduler ([`core::clock`], [`core::sched`]), wires
-//! ([`core::wire`]), the concurrency seam ([`core::sync`]), properties
-//! ([`core::props`]), snapshots ([`core::state`]), and the machine-description
-//! front end ([`machine`]).
+//! # Embedding
 //!
-//! The first CPU core is in: `cpu::mos6502`, a cycle-accurate 6502 interpreter
-//! behind the `cpu-mos6502` feature (enable it to see [`cpu`]). With
-//! `machine-nes`, [`machine::catalog`] ships a NES that a real cartridge boots
-//! on: `rsemu run nes-ntsc --cart smb.nes`.
+//! Depend on [`rsemu-core`](https://docs.rs/rsemu-core) for the framework and
+//! add the family crates for the hardware you need. For example, enable
+//! `machine-apple1` on [`rsemu-dev-apple`](https://docs.rs/rsemu-dev-apple)
+//! and call `rsemu_dev_apple::register(&mut catalog)?` on a new
+//! [`rsemu_core::machine::Catalog`]. The
+//! [crate index](https://github.com/rsemu/rsemu/blob/master/docs/README.md)
+//! lists the owners of other boards and devices.
 //!
-//! With `machine-apple1`, [`machine::catalog`] also ships an Apple 1 — a 6502,
-//! 4 KiB of RAM, an MC6821 and a 256-byte monitor ROM — which is the first
-//! machine a person can actually type at: `rsemu run apple1`. It reaches the
-//! terminal through [`host::chardev`], the character-stream seam a 16550 will
-//! use next.
-//!
-//! The picture comes out through [`host::display`], the scanout seam: a device
-//! emits whatever the silicon does — the 2C02 emits a palette index, not a
-//! colour — and the host converts it, captures it as a PNG (`display-png`), or
-//! hands it to a canvas. `web/` is the browser demo that does the last of those,
-//! from the `demo` feature.
-//!
-//! The sound comes out through [`host::audio`], which is the same seam again: a
-//! device emits what the silicon does — the RP2A03 emits an unsigned level out
-//! of a non-linear DAC pair at 894 886.36… Hz — and the host centres it, applies
-//! the console's own RC network, resamples it to 44.1 or 48 kHz with an exact
-//! integer phase, and writes it to a `.wav` or hands it to WebAudio. Every float
-//! in that path is an amplitude, never a time, so a machine's state hash does
-//! not depend on whether anybody is listening.
-//!
-//! With `ffi`, [`ffi`] is the C ABI: `rsemu run` expressed as twenty-three
-//! `extern "C"` functions, so a program that is not written in Rust can build a
-//! machine, run it for an amount of virtual time, read and write its memory,
-//! snapshot it and hash it. `include/rsemu.h` is generated from the Rust and
-//! checked against it by a test. This is the third of the tri-modal shape
-//! `purecrypto` and `kataan` set (`ROADMAP.md` §2, phase 9).
-//!
-//! With `gdb`, [`host::gdb`] speaks the GDB remote serial protocol over TCP, so
-//! `rsemu debug apple1 --gdb :1234` is a guest a debugger can step through.
-//!
-//! With `monitor`, [`host::monitor`] is the console `ROADMAP.md` §8 asks for:
-//! `rsemu monitor apple1` stops the machine at a prompt that answers what a
-//! debugger has no packet for — the device tree and one device's whole current
-//! state, the clock forest's rates and positions, the wire graph, the
-//! scheduler's queue, the `--trace` counters live, and `rewind`.
-//!
-//! With `vnc`, [`host::vnc`] speaks RFB (RFC 6143) over TCP, so
-//! `rsemu run pc-at --vnc :5900` is a guest anybody with a viewer can watch and
-//! type at. What they type reaches the machine through [`host::input`], at a
-//! virtual instant the scheduler chose rather than the one the network chose —
-//! which is what makes `--record-input` and `--replay-input` reproduce a
-//! session bit for bit.
-//!
-//! With `usermode`, [`usermode`] is level-3 execution: a program runs with **no
-//! guest kernel under it**, its `ecall` leaves the core through
-//! [`core::exec`], and something in Rust services it. rsemu supplies the
-//! machine half — the exit, a memory map with no devices in it, a scheduling
-//! contract for guest threads, and the record/replay funnel; the syscall
-//! kernel is a downstream crate's (`ROADMAP.md` §2.1).
-//!
-//! With `jit`, the translation runtime is in: a per-CPU software TLB, a block
-//! cache keyed on `(guest PC, `Block::key`)` with its exits patched straight to
-//! their successors, and a page filter that throws a translation away when the
-//! guest writes into the page it was lifted from — `ROADMAP.md` §9.1's first
-//! three mechanisms, in front of the IR interpreter. With `jit-x86` on an
-//! x86-64 Linux host there is a **host code generator** behind them as well:
-//! an IR block becomes machine code in a W^X buffer, with the TLB's fast path
-//! inlined into it. A block it declines runs on the interpreter, which stays
-//! the oracle both are tested against. See [`jit`].
-//!
-//! With `accel-kvm` on a Linux x86-64 host, [`accel`] runs guest code on the
-//! host's own silicon: `/dev/kvm` reached by raw `ioctl` through `oscall` — no
-//! libc, no header, no build script — page-aligned guest RAM handed to the kernel and still
-//! reachable by byte offset from `core::space`, and MMIO and port exits routed
-//! straight back into the address space, so an accelerated guest talks to the
-//! same device models the interpreter does. `accel::state` carries a vCPU's
-//! architectural registers into `cpu::x86` and back, which is how a guest can
-//! start under one engine and finish under the other.
-//!
-//! Not yet: a native window or a native sound card — both need either a
-//! GUI/audio dependency the policy forbids or a seventh `unsafe` subsystem the
-//! ceiling forbids; the JIT's *host code generators*, so everything is still
-//! interpreted — the translation IR they lower from is under [`ir`] and the
-//! runtime they slot into is under [`jit`].
-//!
-//! # `no_std`
-//!
-//! The emulation core is `no_std + alloc`. `std` is a default feature; building
-//! with `--no-default-features` must always work, and CI enforces it.
-
+//! Older paths such as `rsemu::core` and `rsemu::cpu::arm` still resolve
+//! during the transition. Use `rsemu_core` and `rsemu_cpu_arm` in new code.
+//! The core supports `no_std` with `alloc`. To compose a catalog in that
+//! environment, disable default features and select the desired boards.
 #![cfg_attr(not(feature = "std"), no_std)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 extern crate alloc;
 
-// Linux on x86-64 only: everything in it is a raw `ioctl` on `/dev/kvm` and a
-// `syscall` instruction, so the module does not exist elsewhere rather than
-// existing and refusing. A build with the feature on and the wrong target gets
-// a crate without `accel`, which is what "run guest code on the host's own
-// silicon" means when the host is a browser.
-#[cfg(all(feature = "accel-kvm", target_os = "linux", target_arch = "x86_64"))]
-#[cfg_attr(docsrs, doc(cfg(feature = "accel-kvm")))]
-pub use rsemu_accel as accel;
-
-pub mod bus;
-pub mod core;
-pub mod cpu;
-pub mod dev;
-
-#[cfg(feature = "fw-pcbios")]
-#[cfg_attr(docsrs, doc(cfg(feature = "fw-pcbios")))]
-pub use rsemu_fw_pcbios as fw;
+#[doc(inline)]
+pub use crate::core::build::{VERSION, build_info};
+#[doc(inline)]
+pub use crate::machine::catalog::compose;
 
 #[cfg(feature = "ffi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "ffi")))]
 pub mod ffi;
 
-pub mod host;
-pub mod machine;
-
-#[cfg(feature = "float")]
-#[cfg_attr(docsrs, doc(cfg(feature = "float")))]
-pub use rsemu_float as float;
-
-#[cfg(feature = "ir")]
-#[cfg_attr(docsrs, doc(cfg(feature = "ir")))]
-pub use rsemu_ir as ir;
-
-#[cfg(feature = "jit")]
-#[cfg_attr(docsrs, doc(cfg(feature = "jit")))]
-pub use rsemu_jit as jit;
-
-#[cfg(feature = "usermode")]
-#[cfg_attr(docsrs, doc(cfg(feature = "usermode")))]
-pub use rsemu_usermode as usermode;
-
 #[cfg(feature = "wasm")]
 #[cfg_attr(docsrs, doc(cfg(feature = "wasm")))]
 pub mod wasm;
 
-pub use crate::core::build::{VERSION, build_info};
-pub use crate::core::{Error, Result};
+// Compatibility paths for users moving from 0.0.33 and earlier. Keep the
+// original feature gates until these paths are retired (split design §8.3).
+#[doc(hidden)]
+pub mod bus;
+#[doc(hidden)]
+pub mod core;
+#[doc(hidden)]
+pub mod cpu;
+#[doc(hidden)]
+pub mod dev;
+#[doc(hidden)]
+pub mod host;
+#[doc(hidden)]
+pub mod machine;
+
+#[cfg(all(feature = "accel-kvm", target_os = "linux", target_arch = "x86_64"))]
+#[doc(hidden)]
+pub use rsemu_accel as accel;
+#[doc(hidden)]
+pub use rsemu_core::{Error, Result};
+#[cfg(feature = "float")]
+#[doc(hidden)]
+pub use rsemu_float as float;
+#[cfg(feature = "fw-pcbios")]
+#[doc(hidden)]
+pub use rsemu_fw_pcbios as fw;
+#[cfg(feature = "ir")]
+#[doc(hidden)]
+pub use rsemu_ir as ir;
+#[cfg(feature = "jit")]
+#[doc(hidden)]
+pub use rsemu_jit as jit;
+#[cfg(feature = "usermode")]
+#[doc(hidden)]
+pub use rsemu_usermode as usermode;
