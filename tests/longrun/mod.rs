@@ -456,6 +456,17 @@ fn cheap_devices(m: &Machine) -> (MachineShape, Vec<Cheap>, Vec<String>) {
         let path = entry.path().to_string();
         match one_chunk(m, &path, class, version) {
             Some(bytes) if bytes.len() <= CHEAP_CHUNK => {
+                if matches!(class, "cpu.arm.a64" | "cpu.x86" | "cpu.riscv") {
+                    let reader = StateReader::new(&bytes).expect("fresh snapshot");
+                    let migrations = Migrations::new();
+                    let chunk = reader
+                        .load(&path, class, version, &migrations)
+                        .expect("fresh chunk");
+                    assert!(
+                        decode(class, chunk.data()).is_some(),
+                        "{class} decoder has drifted from save"
+                    );
+                }
                 shape
                     .add_device(&path, class)
                     .expect("a machine's own instance paths are unique");
@@ -606,7 +617,7 @@ fn decode(class: &str, data: &[u8]) -> Option<Vec<(String, u64)>> {
 /// The order is `Cpu::save`'s: X0-X30, the 32 SIMD&FP registers as two words
 /// each, `PC`, three counters, two flags, `PSTATE`, then the thirty system
 /// registers `Cpu::sysreg_words` writes, then the interrupt lines and the power
-/// state. Read with a `ChunkReader` rather than at fixed offsets, because the
+/// state and the pointer-authentication keys. Read with a `ChunkReader` because the
 /// exclusive monitor is an `Option` and moves everything after it.
 ///
 /// Returns `None` on anything unexpected, and the caller falls back to a byte
@@ -679,6 +690,11 @@ fn decode_a64(data: &[u8]) -> Option<Vec<(String, u64)>> {
     out.push(("power pending".to_string(), u64::from(r.read_bool().ok()?)));
     out.push(("power entry".to_string(), r.read_u64().ok()?));
     out.push(("power context".to_string(), r.read_u64().ok()?));
+    for key in ["ia", "ib", "da", "db", "ga"] {
+        for half in ["lo", "hi"] {
+            out.push((format!("ap{key}key{half}_el1"), r.read_u64().ok()?));
+        }
+    }
     // A decoder that stopped early has drifted from `save`, and a partial field
     // list would name the wrong column. Say so by declining.
     r.end().ok()?;
@@ -687,16 +703,16 @@ fn decode_a64(data: &[u8]) -> Option<Vec<(String, u64)>> {
 
 /// `cpu.x86`'s chunk, field by field.
 ///
-/// The order is `X86::save`'s, and that chunk has grown five times, so the
-/// layout is a prefix followed by four appended blocks rather than anything
-/// tidy: the gdb i386 core block (eight general registers as doublewords,
+/// The order is `X86::save`'s, starting with the gdb i386 core block
+/// (eight general registers as doublewords,
 /// `EIP`, `EFLAGS`, the six selectors), the cycle counter, the six segment
 /// descriptor caches with `LDTR` and the task register, the two table
 /// registers, the control, debug and test registers, the run-state flags, the
 /// open bus, the fault counters, the **variable-length** prefetch queue, the
 /// debt, the interrupt pins and the A20 gate — then the long-mode block, the
 /// floating-point block, the multiprocessor block, `IA32_MISC_ENABLE` and the
-/// memory-type range registers.
+/// memory-type range registers, `XCR0`, the upper halves of `YMM`,
+/// `IA32_TSC_AUX`, pending debug traps and the random stream position.
 ///
 /// Read with a `ChunkReader` rather than at fixed offsets, because the
 /// prefetch queue is length-prefixed and moves everything after it — the same
@@ -835,6 +851,14 @@ fn decode_x86(data: &[u8]) -> Option<Vec<(String, u64)>> {
     for n in 0..11 {
         out.push((format!("mtrr_fix{n}"), r.read_u64().ok()?));
     }
+    out.push(("xcr0".to_string(), r.read_u64().ok()?));
+    for n in 0..16 {
+        out.push((format!("ymm{n}.hi0"), r.read_u64().ok()?));
+        out.push((format!("ymm{n}.hi1"), r.read_u64().ok()?));
+    }
+    out.push(("tsc_aux".to_string(), r.read_u64().ok()?));
+    out.push(("pending_db".to_string(), u64::from(r.read_u32().ok()?)));
+    out.push(("rng_draws".to_string(), r.read_u64().ok()?));
     // A decoder that stopped early has drifted from `save`, and a partial
     // field list would name the wrong column. Say so by declining.
     r.end().ok()?;
