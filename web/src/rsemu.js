@@ -343,10 +343,10 @@ export class Rsemu {
   /**
    * Controller bits. The low byte is the NES shift register's own output
    * order — A is the first bit out, so it is the high bit, the same constants
-   * as `dev::nes::input::buttons` — and it is the ABI's order for every
+   * as `rsemu_dev_nes::input::buttons` — and it is the ABI's order for every
    * machine. The next nibble is the four buttons only a SNES pad has.
-   * `src/wasm.rs`'s `rsemu_set_buttons` documents both, and `host::input`'s
-   * `Pads` translates them onto each console's own pins.
+   * `rsemu_set_buttons` in `src/wasm.rs` documents both. Each console's
+   * `rsemu_core::host::input::PadPort` maps the bits onto its own pins.
    */
   static BUTTONS = {
     a: 0x80,
@@ -430,9 +430,8 @@ export class Rsemu {
   /**
    * The named X11 keysyms a browser's `KeyboardEvent.key` maps onto.
    *
-   * X11's, not ours — the same numbers `host::input::Keysym` names and the
-   * same ones a VNC client sends, so a browser and a VNC session type at a PC
-   * through one table on the Rust side.
+   * `rsemu_core::host::input::Keysym` uses the same X11 numbers as VNC.
+   * The browser and VNC share one translation table on the Rust side.
    */
   static KEYSYMS = {
     Enter: 0xff0d,

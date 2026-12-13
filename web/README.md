@@ -315,7 +315,7 @@ now built**, and neither was a board:
 * **A keyboard path — built.** `pc.kbc` opens a character port carrying **raw
   AT scan codes**, so the page could not type at a PC the way it types at an
   Apple 1. `rsemu_key(keysym, down)` hands one key transition to
-  `host::input::KeyboardSink`, which is the same object and the same
+  `rsemu_core::host::input::KeyboardSink`, which is the same object and the same
   keysym→set-2 table the VNC front end uses — so a browser and a VNC client now
   type at a PC through one piece of code. X11 keysyms for printable ASCII *are*
   the ASCII codes, so `src/rsemu.js` needs a table only for the keys with names.
@@ -426,7 +426,7 @@ and `No bootable device.` comes back. No font table at either end.
   backslash and whose `FF00.FF0F` prints the bytes the *Apple-1 Operation
   Manual* prints. The console pane's help text follows whichever is running.
 * **`pc-at`** — the third display path, and the only one that is a *PC*:
-  `host::display::pc::capture` hands the module the VGA's scanout, which
+  `rsemu_dev_pc::display::capture` hands the module the VGA's scanout, which
   reshapes itself when the guest sets a mode, so the page reads
   `rsemu_frame_width` back after a frame and resizes its canvas from it.
 
@@ -444,13 +444,13 @@ and `No bootable device.` comes back. No font table at either end.
 
   It has no console, and that is deliberate. `pc.kbc` opens a character port,
   but every byte on it is a raw AT scan code in set 2 rather than a character
-  (`dev::pc::kbc`), so `src/wasm.rs` skips a port named `keyboard` when it looks
+  (`rsemu_dev_pc::kbc`), so `src/wasm.rs` skips a port named `keyboard` when it looks
   for one — the same line `src/bin/rsemu.rs` draws, by the same name. A terminal
   pane in front of it would show an empty screen and send `0x41` for `A` meaning
   the `9` key.
 
   It does have a **keyboard**, which is that same port read as the hardware it
-  is. `rsemu_key` hands a keysym to `host::input::KeyboardSink`, which puts the
+  is. `rsemu_key` hands a keysym to `rsemu_core::host::input::KeyboardSink`, which puts the
   set-2 make or break codes on the wire, and the 8042 on the other end reads
   them exactly as it would off a real keyboard's clock and data lines. So
   `rsemu_has_console` still answers `0` for this board and `rsemu_has_keyboard`
@@ -460,28 +460,23 @@ and `No bootable device.` comes back. No font table at either end.
   prefers": this board's scanout engine would rather hand out `RGB888`, and an
   `ImageData` built over three-byte pixels is a sheared picture. The module
   fixes the surface format and every adapter converts on capture.
-* **Game Boy and Master System** — pictures, and this is what changed: the DMG
-  had no `host::display` adapter at all, and the Master System's was written but
-  reached neither the CLI nor this module. Both are wired now, so `--screenshot`,
-  the VNC server and this page all see the same frame. The Game Boy is 160×144
-  in four greys — the panel drives four evenly spaced levels and a DMG's green
-  tint belongs to its glass rather than to the chip, so `host::display::gb` emits
-  the greyscale and says why. The Master System is 256×192, or 224 or 240 lines
-  when a game asks for them, and the adapter reports the height the VDP is
-  actually in.
+* **Game Boy and Master System** — the browser, `--screenshot` and VNC use
+  the same display adapters. `rsemu_dev_gb::display` produces 160×144 pixels
+  in four greys. `rsemu_dev_sms::display` reports the height selected by the
+  game, with 192, 224 or 240 lines of 256 pixels.
 
-  Neither has sound here: `host::audio` has an adapter for the RP2A03 and not
-  yet for the DMG's four channels or the SN76489, so `rsemu_has_audio` answers
-  `0` and the page says the machine has no audio device. That is honest rather
-  than silent, and it is the next thing either console wants.
+  Both families register audio sources in the catalog. `rsemu_dev_gb::audio`
+  delivers the DMG's stereo mix and `rsemu_dev_sms::audio` delivers the
+  SN76489's mono signal.
 
-  Both are on the same eight-bit pad the NES is, translated per console in
-  `src/wasm.rs` — a Game Boy's matrix reads its columns out in the opposite
-  order, a Master System pad has six lines and no Select, and its Start is the
-  console's Pause switch on `/NMI`. `rsemu_has_pad` is true for both, so the
+  Both use the NES's eight-bit button mask. Each family implements
+  `rsemu_core::host::input::PadPort` to translate it for the console.
+  A Game Boy's matrix reads its columns in the opposite order. A Master
+  System pad has six lines and no Select. Start triggers the console's
+  Pause switch on `/NMI`. `rsemu_has_pad` is true for both, so the
   d-pad is drawn and the arrow keys belong to the guest.
-* **Sound** — yes, through `WebAudio`. The APU produces one sample per APU
-  cycle at 894 886.36… Hz on an NTSC console; `src/host/audio` applies the
+* **Sound** — the NES APU produces one sample per APU cycle at
+  894 886.36… Hz on an NTSC console. `rsemu_core::host::audio` applies the
   board's own RC network (90 Hz and 440 Hz high-pass, 14 kHz low-pass — NESdev,
   "APU Mixer") and resamples to whatever this browser's `AudioContext` runs at,
   with an **exact integer phase** and no float anywhere near a duration. The
@@ -501,7 +496,7 @@ and `No bootable device.` comes back. No font table at either end.
   S-DSP's 32 kHz stereo, resampled in Rust like every other chip's; the page
   copies two interleaved channels into the `AudioBuffer`. The pad is the same
   `rsemu_set_buttons` every console uses, with X, Y, L and R in bits
-  `0x100`–`0x800` above the eight the NES defined; `host::input`'s `Pads`
+  `0x100`–`0x800` above the eight the NES defined. `rsemu_dev_snes::input::Pad`
   puts them in the pad's own B-first order.
 
   It is the heaviest machine on the page: the generated test cartridge runs a

@@ -1,9 +1,7 @@
 // The speaker: WebAudio's half of the audio seam.
 //
-// rsemu hands out interleaved `f32` frames already resampled to whatever rate
-// it was told the page runs at (`src/host/audio`), so there is nothing to
-// convert here. What is left is the one thing only a browser can do: decide
-// *when* each block is heard.
+// `rsemu_core::host::audio` resamples interleaved `f32` frames to the
+// browser's sample rate. The page decides when each block is heard.
 //
 // The scheduling model is a playhead. Every animation frame the page copies
 // whatever has accumulated into an `AudioBuffer` and starts it at
@@ -24,7 +22,7 @@
 //
 // **None of this reaches the guest.** A dropped block is a host that could not
 // keep up; the machine ran exactly as it would have with the tab muted, and its
-// state hash says so. That is the property `src/host/audio` exists to keep.
+// state hash says so. That is the property `rsemu_core::host::audio` exists to keep.
 
 // How far ahead of `currentTime` a restarted playhead is placed. Enough to
 // cover one animation frame plus the browser's own block size; less than this

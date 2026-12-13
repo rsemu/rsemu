@@ -20,7 +20,7 @@
 //
 // What is described: RV64GC (or RV32GC with `--rv32` plus sail-rv32.json) with
 // machine, supervisor and user mode, Zicsr, Zifencei and Sv39 — which is
-// exactly `rsemu::cpu::riscv::Config::rv64gc`.
+// exactly `rsemu_cpu_riscv::Config::rv64gc`.
 {
   "base": {
     // rsemu's `misa` ignores writes (rsemu-cpu-riscv's src/csr.rs, `num::MISA => {}`),

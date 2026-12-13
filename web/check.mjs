@@ -548,7 +548,7 @@ for (const [machine, image, label, shape] of [
 // the automatic joypad read and writes JOY1 into CGRAM colour 0, the backdrop,
 // so the **picture is the pad**. Pressing a button through the ABI and reading
 // the colour back off the framebuffer proves the whole path — `rsemu_set_buttons`,
-// `host::input`'s translation into the pad's B-first order, the S-CPU's
+// `rsemu_dev_snes`'s translation into the pad's B-first order, the S-CPU's
 // serial read at $4218, and the S-PPU's output — with no peek export, and it
 // proves X, Y, L and R survive the trip as well as the eight the other
 // consoles share.

@@ -1,10 +1,9 @@
 # What the 6502 core must expose
 
-The conformance harness was written before the core existed, against the
-smallest interface that can drive all three suites. This page is the contract in
-prose; [`tests/conformance/cpu.rs`](../../tests/conformance/cpu.rs) is the same
-thing in Rust, and its `adapter` module is where `rsemu::cpu::mos6502` is bound
-to it.
+The conformance harness uses one interface for all three suites.
+[`tests/conformance/cpu.rs`](../../tests/conformance/cpu.rs) defines the
+contract in Rust. Its `adapter` module connects the harness to
+[`rsemu_cpu_mos6502::Mos6502`](https://github.com/rsemu/rsemu-cpu-mos6502).
 
 Four methods, one of them optional. Nothing a runner can work out for itself —
 elapsed cycles, instruction bytes, disassembly text — is in the trait.
@@ -43,7 +42,7 @@ pub trait Cpu6502: Send {
     fn disassemble(&self, pc: u16, bytes: &[u8]) -> Option<String> { None }
 }
 
-/// The seam. Returns `None` today; return a core and every suite starts running.
+/// Returns a core when both `cpu-mos6502` and `std` are enabled.
 pub fn new_cpu(variant: Variant) -> Option<Box<dyn Cpu6502>>;
 
 pub enum Variant { Nmos6502, Ricoh2A03 }
@@ -124,8 +123,8 @@ is shared between them, so `Send` is enough — `Sync` is not required.
 
 ## Wiring it up
 
-`new_cpu` is bound to `rsemu::cpu::mos6502` under `#[cfg(feature =
-"cpu-mos6502")]`; the adapter is the `adapter` module in the same file.
+With both `cpu-mos6502` and `std` enabled, `new_cpu` constructs the adapter
+around `rsemu_cpu_mos6502::Mos6502`. Other builds return `None`.
 
 The adapter stays in the test tree on purpose. The shape the corpus wants — a
 `&mut dyn Bus6502` and a whole instruction per call — is a *testing* shape, not

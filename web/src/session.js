@@ -661,7 +661,7 @@ export class Session {
     // A console machine gets characters, not scancodes. The device does the
     // rest: the Apple 1's keyboard is upper case with bit 7 strapped high, and
     // that belongs to the keyboard rather than to this page — see
-    // `dev::apple1::pia`.
+    // `rsemu_dev_apple::apple1::pia`.
     let text = null;
     if (event.key.length === 1) text = event.key;
     else if (event.key === "Enter") text = "\r";
@@ -824,7 +824,7 @@ function isTextControl(target) {
  * Guest bytes as a host would show them.
  *
  * A 1970s console ends its lines with a bare carriage return and has no lower
- * case. Translating that is the backend's job — `host::terminal` does the same
+ * case. Translating that is the backend's job — `rsemu_host::terminal` does the same
  * thing for a real terminal — never the stream's.
  *
  * Three line endings, because this pane will eventually hold more than a 6502

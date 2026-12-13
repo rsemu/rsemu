@@ -41,7 +41,7 @@ export const FAMILY_NAMES = {
 /**
  * The buttons each family's pad actually has, by ABI name, in the order the
  * remap table lists them. A Master System pad has no Select, and its Start is
- * the console's Pause switch — `host::input`'s `Pads` routes it there.
+ * the console's Pause switch, as mapped by `rsemu_dev_sms::io::SmsPads`.
  */
 export const FAMILY_BUTTONS = {
   nes: ["up", "down", "left", "right", "select", "start", "b", "a"],
