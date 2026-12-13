@@ -68,12 +68,12 @@ use std::sync::OnceLock;
 
 use libfuzzer_sys::fuzz_target;
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::state::StateReader;
-use rsemu::core::value::Width;
-use rsemu::machine::Machine;
 use rsemu::machine::catalog;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::machine::Machine;
+use rsemu_core::space::MemAttrs;
+use rsemu_core::state::StateReader;
+use rsemu_core::value::Width;
 
 /// A Cortex-M vector table and `b .`: stack pointer, reset vector, one
 /// instruction. Enough for the board to realize and for its core to sit still
@@ -159,9 +159,9 @@ static BOARDS: &[Board] = &[
 
 /// Realize `board` the way `rsemu run` does: the catalog's own text, registry
 /// and build options, with the media and parameters above.
-fn realize(board: &Board) -> rsemu::core::Result<Machine> {
+fn realize(board: &Board) -> rsemu_core::Result<Machine> {
     let name = board.name;
-    let entry = catalog::machine(name).ok_or_else(|| rsemu::core::Error::Config {
+    let entry = catalog::machine(name).ok_or_else(|| rsemu_core::Error::Config {
         at: String::from("fuzz"),
         message: format!("`{name}` is not in this build's catalog"),
     })?;
@@ -177,7 +177,7 @@ fn realize(board: &Board) -> rsemu::core::Result<Machine> {
     for (param, value) in board.params {
         options = options.with_param(*param, *value);
     }
-    rsemu::machine::build(entry.name, entry.source, registry(), &options)
+    rsemu_core::machine::build(entry.name, entry.source, registry(), &options)
 }
 
 /// The class registry, built once.
@@ -186,8 +186,8 @@ fn realize(board: &Board) -> rsemu::core::Result<Machine> {
 /// are *not* shared this way, and must not be: they carry the table of host
 /// objects a build's devices rendezvous through, so a second machine built
 /// from the same options would meet the first one's buses.
-fn registry() -> &'static rsemu::core::Registry {
-    static REGISTRY: OnceLock<rsemu::core::Registry> = OnceLock::new();
+fn registry() -> &'static rsemu_core::Registry {
+    static REGISTRY: OnceLock<rsemu_core::Registry> = OnceLock::new();
     REGISTRY.get_or_init(|| catalog::registry().expect("no two classes share a name"))
 }
 

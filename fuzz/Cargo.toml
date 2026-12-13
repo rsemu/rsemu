@@ -28,6 +28,16 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 
+# The harnesses use these types directly. Keep the matching features on
+# rsemu below so the composed catalog registers their migration steps.
+rsemu-core = { version = "0.2.3", default-features = false, features = ["std"] }
+rsemu-bus = { version = "0.2.2", default-features = false, features = ["bus-spi"] }
+rsemu-cpu-arm = { version = "0.4.1", default-features = false, features = ["cpu-arm-aprofile"] }
+rsemu-cpu-x86 = { version = "0.4.2", default-features = false, features = ["cpu-x86"] }
+rsemu-dev-rcar = { version = "0.2.4", default-features = false, features = ["dev-rcar", "dev-sgx"] }
+rsemu-dev-stm32 = { version = "0.3.0", default-features = false, features = ["dev-stm32-octospi"] }
+rsemu-dev-storage = { version = "0.2.2", default-features = false, features = ["dev-flash-spinor"] }
+
 # Only the targets that need the composed catalog live here; every other target
 # moved to the crate that owns what it drives (docs/split/design.md §1.3, the
 # `fuzz/` row): `state_migration` needs `machine::default_migrations`, and the

@@ -13,7 +13,7 @@
 //! file that caused it.
 //!
 //! `CLAUDE.md` puts the bar where a user needs it: a snapshot is a file, and
-//! `load` returns [`Error::State`](rsemu::core::Error::State) for one it cannot
+//! `load` returns [`Error::State`](rsemu_core::Error::State) for one it cannot
 //! honour. It never panics, and neither does the machine it accepted.
 //!
 //! # What one input does
@@ -70,14 +70,14 @@ use std::sync::OnceLock;
 
 use libfuzzer_sys::fuzz_target;
 
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::device::ResetKind;
-use rsemu::core::space::MemAttrs;
-use rsemu::core::state::{StateReader, StateWriter};
-use rsemu::core::value::Width;
-use rsemu::machine::Machine;
 use rsemu::machine::catalog;
-use rsemu::machine::machine::{CLOCK_PATH, SCHED_PATH, WIRE_PATH};
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::device::ResetKind;
+use rsemu_core::machine::Machine;
+use rsemu_core::machine::machine::{CLOCK_PATH, SCHED_PATH, WIRE_PATH};
+use rsemu_core::space::MemAttrs;
+use rsemu_core::state::{StateReader, StateWriter};
+use rsemu_core::value::Width;
 
 /// An iNES image the NES can read its cartridge's wiring out of: the sixteen
 /// byte header (`NES<EOF>`, one 16 KiB PRG unit, one 8 KiB CHR unit) and
@@ -127,8 +127,8 @@ static BOARDS: &[Board] = &[
 ];
 
 /// The class registry, built once: the same for every board, and read only.
-fn registry() -> &'static rsemu::core::Registry {
-    static REGISTRY: OnceLock<rsemu::core::Registry> = OnceLock::new();
+fn registry() -> &'static rsemu_core::Registry {
+    static REGISTRY: OnceLock<rsemu_core::Registry> = OnceLock::new();
     REGISTRY.get_or_init(|| catalog::registry().expect("no two classes share a name"))
 }
 
@@ -149,7 +149,7 @@ fn realize(board: &Board) -> Machine {
     for (param, value) in board.params {
         options = options.with_param(*param, *value);
     }
-    let mut machine = rsemu::machine::build(entry.name, entry.source, registry(), &options)
+    let mut machine = rsemu_core::machine::build(entry.name, entry.source, registry(), &options)
         .unwrap_or_else(|e| panic!("`{name}` does not realize: {e}"));
     machine.reset(ResetKind::Cold);
     machine.sweep();

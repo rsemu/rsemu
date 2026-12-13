@@ -44,11 +44,11 @@
 
 use libfuzzer_sys::fuzz_target;
 
-use rsemu::core::device::{Device, DeviceClass};
-use rsemu::core::props::{Props, Value};
-use rsemu::core::state::{MachineShape, StateReader, StateWriter};
-use rsemu::dev::flash::spinor::{CLASS, CLASS_NAME, SpiNor};
 use rsemu::machine::default_migrations;
+use rsemu_core::device::{Device, DeviceClass};
+use rsemu_core::props::{Props, Value};
+use rsemu_core::state::{MachineShape, StateReader, StateWriter};
+use rsemu_dev_storage::flash::spinor::{CLASS, CLASS_NAME, SpiNor};
 
 /// The instance path every chunk here is written at.
 const PATH: &str = "nor";
@@ -58,11 +58,11 @@ const PATH: &str = "nor";
 /// below sixteen is still a chunk of that class, as every committed seed is.
 static CLASSES: &[&DeviceClass] = &[
     &CLASS,
-    &rsemu::dev::stm32::octospi::CLASS,
-    &rsemu::dev::rcar::scif::CLASS,
-    &rsemu::cpu::arm::aprofile::CLASS,
-    &rsemu::cpu::x86::CLASS,
-    &rsemu::dev::sgx::CLASS,
+    &rsemu_dev_stm32::octospi::CLASS,
+    &rsemu_dev_rcar::rcar::scif::CLASS,
+    &rsemu_cpu_arm::aprofile::CLASS,
+    &rsemu_cpu_x86::CLASS,
+    &rsemu_dev_rcar::sgx::CLASS,
 ];
 
 /// A part small enough that building one per iteration is cheap, and a power of
@@ -141,7 +141,7 @@ fuzz_target!(|data: &[u8]| {
     let slave = part.slave();
     slave.select(true);
     for word in [0x9fu32, 0, 0, 0] {
-        let _ = rsemu::bus::spi::exchange(&*slave, word);
+        let _ = rsemu_bus::spi::exchange(&*slave, word);
     }
     slave.select(false);
 
