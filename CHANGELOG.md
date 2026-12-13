@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.36](https://github.com/rsemu/rsemu/compare/v0.0.35...v0.0.36) - 2026-12-13
+
+### Added
+
+- expose compose and document direct imports for library users
+
+### Other
+
+- record the completed family migration and remaining release setup
+- use family crates directly in the frontends and catalog
+- link the remaining device and scheduler guides to their owners
+- point the web and conformance harnesses at their family crates
+- import split crates directly in integration suites and benchmarks
+- *(fuzz)* use family crates directly in the composed catalog targets
+
 ## [0.0.35](https://github.com/rsemu/rsemu/compare/v0.0.34...v0.0.35) - 2026-12-13
 
 ### Added
