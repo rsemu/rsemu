@@ -127,13 +127,13 @@ rsemu-cpu-riscv = { version = "0.2", default-features = false, optional = true }
 # x86 (16/32/64-bit) CPU core for the rsemu emulator, which was
 # `crate::cpu::x86` here; the old paths re-export it. The code lives at
 # github.com/rsemu/rsemu-cpu-x86.
-rsemu-cpu-x86 = { version = "0.2", default-features = false, optional = true }
+rsemu-cpu-x86 = { version = "0.4", default-features = false, optional = true }
 
 # ARM (A64, A-profile AArch32, v6-M/v7-M/v8-M) CPU core for the rsemu emulator,
 # which was `crate::cpu::arm` here; the old paths re-export it. The code lives
 # at github.com/rsemu/rsemu-cpu-arm. Not optional: the module was not
 # feature-gated here.
-rsemu-cpu-arm = { version = "0.2", default-features = false }
+rsemu-cpu-arm = { version = "0.4", default-features = false }
 
 # Linux user-mode emulation for the rsemu emulator, which was `crate::usermode`
 # here; the old paths re-export it. The code lives at
