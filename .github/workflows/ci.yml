@@ -896,28 +896,22 @@ jobs:
             echo "::error title=weak memory::the litmus failed on aarch64 - read the printed counts above before assuming a regression"
           fi
           exit "$rc"
-      # The known-defect searches, which are `#[ignore]`d and therefore invisible
-      # to the step above. Both look for a torn load — `RamStore` is a
-      # `Vec<AtomicU8>` accessed by a byte loop, so a guest spinning on a word
-      # another processor is storing can observe a value that was never in
-      # memory — through a whole machine, which is the level
-      # `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` does not reach.
-      #
-      # A gate rather than an advisory step, and narrowly: they pass whether or
-      # not they find a tear, and fail only when the run did not complete or
-      # when the pair they recorded was an *ordering* violation rather than a
-      # tear. On this runner that second case would be a defect in `Op::Fence`
-      # or `Op::Dmb` reached through a real board, which is precisely the thing
-      # no x86-64 job can look for.
-      - name: torn-load searches, through a machine
+      # The preceding all-features run checks that aligned wide RAM never
+      # tears. Run both boards again in byte mode, where a partial load can
+      # look like an ordering violation. Both searches are ignored only in
+      # this configuration. They check the recorded flag and payload for
+      # the carry-boundary signature without requiring a tear.
+      - name: torn-load searches, byte-backed RV64 and A64 boards
         run: |
           set -uo pipefail
+          features=std,cpu-riscv,cpu-arm-a64
           # The filter must match something. libtest reports "running 0 tests"
           # and exits 0 when it does not, so renaming either search would turn
           # this step into a green one that searched for nothing. Two, because
           # there is one per board (RV64 and A64). Captured rather than piped
           # into `grep -q`, for the SIGPIPE reason the preflight above gives.
-          listing=$(cargo test --release --all-features --test memory_model_litmus \
+          listing=$(cargo test --release --no-default-features --features "$features" \
+            --test memory_model_litmus \
             -- --list --ignored) || exit 1
           found=$(printf '%s\n' "$listing" | grep -c 'a_torn_flag.*: test$' || true)
           if [ "$found" -lt 2 ]; then
@@ -925,7 +919,8 @@ jobs:
             exit 1
           fi
           rc=0
-          cargo test --release --all-features --test memory_model_litmus \
+          cargo test --release --no-default-features --features "$features" \
+            --test memory_model_litmus \
             -- --ignored --nocapture --test-threads=1 a_torn_flag || rc=$?
           if [ "$rc" -ne 0 ]; then
             echo "::error title=weak memory::a machine-level torn-load search failed - read the recorded flag/payload pair above"
