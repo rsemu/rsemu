@@ -38,7 +38,9 @@
 //! | [`ppu`] | `dev-nes` | the RP2C02 picture unit: the per-dot pipeline |
 //! | [`psram`] | `dev-psram-qspi` | QSPI pseudo-static RAM: an APS6404L-class part, quad frames and tCEM |
 //! | [`lcd`] | `dev-lcdc`, `dev-ssd1306`, `dev-ssd1322`, `dev-ssd16xx`, `dev-st77xx`, `dev-uc81xx`, `dev-ili9488`, `dev-sharp-memlcd` | display controllers: a generic RGB scanout engine, and the device-owned-framebuffer seam every smart panel presents |
-//! | [`dsipanel`] | `dev-dsi-panel` | MIPI DSI panel controllers, the OTM8009A and NT35510: 480×800 of their own frame memory, DCS over a DSI link |
+//! | [`dsipanel`] | `dev-dsi-panel` | MIPI DSI panels with frame memory (OTM8009A and NT35510) or a direct video stream (ST7701S) |
+//! | [`drv2624`] | `dev-drv2624` | TI DRV2624/5 haptic driver with waveform RAM and timed playback |
+//! | [`stwlc32`] | `dev-stwlc32` | ST wireless power receiver with pad detection and monitor readings |
 //! | [`ilitek`] | `dev-ili9488` | the ILI9488 320×480 TFT controller: its own frame memory over a 3-line serial interface |
 //! | [`solomon`] | `dev-ssd1306`, `dev-ssd1322`, `dev-ssd16xx` | the SSD1306/SSD1309 and SH1106 monochrome OLED: its own GDDRAM over SPI or I²C; the SSD1322 greyscale OLED on the 8080 bus or SPI; and an SSD16xx-class e-paper controller |
 //! | [`ultrachip`] | `dev-uc81xx` | a UC81xx-class SPI e-paper controller: windowed grey image memory, and a glass that takes it on a timed refresh |
@@ -436,6 +438,14 @@ pub use rsemu_dev_periph::pca9420;
 #[cfg(feature = "dev-sgm7220")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-sgm7220")))]
 pub use rsemu_dev_periph::sgm7220;
+
+#[cfg(feature = "dev-drv2624")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-drv2624")))]
+pub use rsemu_dev_periph::drv2624;
+
+#[cfg(feature = "dev-stwlc32")]
+#[cfg_attr(docsrs, doc(cfg(feature = "dev-stwlc32")))]
+pub use rsemu_dev_periph::stwlc32;
 
 #[cfg(feature = "dev-bq2560x")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-bq2560x")))]

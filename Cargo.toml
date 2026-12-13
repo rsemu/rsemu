@@ -386,6 +386,8 @@ full = [
     "dev-st21nfc",
     "dev-pca9420",
     "dev-sgm7220",
+    "dev-drv2624",
+    "dev-stwlc32",
     "dev-bq2560x",
     "dev-gm65",
     "dev-sharp-memlcd",
@@ -2255,7 +2257,9 @@ dev-thd89 = ["bus-i2c", "rsemu-dev-periph/dev-thd89"]
 # read back, the read-ID registers drivers use to tell the two apart, the
 # maximum return packet size, and video mode, where the glass shows the host's
 # stream. Presents the device-owned framebuffer seam, so a host shows the
-# panel. From the datasheets' DCS numbering and ST's BSD-3-Clause component
+# panel. The Sitronix ST7701S (`sitronix.st7701s`) receives video directly,
+# with board-selected columns and firmware-programmed lines.
+# From the datasheets' DCS numbering and ST's BSD-3-Clause component
 # drivers' constants; no emulator source was consulted (ROADMAP.md S1).
 # `no_std + alloc`, no dependencies.
 dev-dsi-panel = ["bus-dsi", "rsemu-dev-display/dev-dsi-panel"]
@@ -2317,6 +2321,14 @@ dev-pca9420 = ["bus-i2c", "rsemu-dev-periph/dev-pca9420"]
 # set. Nothing is ever plugged in, so the port reads unattached. `no_std +
 # alloc`, no dependencies beyond the I2C bus.
 dev-sgm7220 = ["bus-i2c", "rsemu-dev-periph/dev-sgm7220"]
+
+# TI DRV2624/5 haptic driver with waveform RAM, timed playback and an
+# observable vibrating output.
+dev-drv2624 = ["bus-i2c", "rsemu-dev-periph/dev-drv2624"]
+
+# ST wireless power receiver with pad input, programmable status,
+# monitoring registers and an active-low interrupt.
+dev-stwlc32 = ["bus-i2c", "rsemu-dev-periph/dev-stwlc32"]
 
 # A Texas Instruments BQ2560x single-cell battery charger on I2C
 # (rsemu-dev-periph/src/bq2560x.rs, `ti.bq2560x`): the register file with the BQ25601's
