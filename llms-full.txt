@@ -42,7 +42,7 @@ rsemu-dev-nes   = { version = "0.2", features = ["std", "machine-nes"] }
 
 Some other board features are `rsemu-dev-stm32/machine-stm32f407`, `rsemu-dev-pc/machine-pc-at` and `machine-q35-linux`, `rsemu-dev-platform/machine-riscv-virt` and `machine-arm64-virt`, `rsemu-dev-gb/machine-gameboy`, `rsemu-dev-sms/machine-sms`, `rsemu-dev-snes/machine-snes`, `rsemu-dev-amiga/machine-amiga-a500`, `rsemu-dev-mac/machine-mac-plus`, `rsemu-dev-rp2/machine-rp2350a`, `rsemu-dev-esp32/machine-esp32`, `rsemu-dev-k210/machine-k210` and `rsemu-dev-bcm2835/machine-raspi0`.
 
-The last monolithic release was 0.0.33. Import family APIs directly. For example, replace `rsemu::cpu::arm` with `rsemu_cpu_arm`. Compatibility re-exports are hidden during the transition.
+The last monolithic release was 0.0.33. Import family APIs directly. For example, replace `rsemu::cpu::arm` with `rsemu_cpu_arm`. Version 0.0.36 was the last release with the legacy family imports. Use `rsemu::compose()?` to get the frontend catalog and `catalog.hooks()` to find its host adapters, GDB maps and trace handlers.
 
 ## 3. The CLI
 

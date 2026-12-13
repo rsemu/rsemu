@@ -1,14 +1,9 @@
-//! The machine-description language and the running machine, from
-//! `rsemu-core`, plus the two parts that stay with the CLI: the catalog of
-//! every family this build composes ([`catalog`]) and the snapshot
-//! migrations they register ([`migrate`]).
+//! The machine catalog and snapshot migrations for this frontend build.
 //!
-//! The rest is re-exported from [`rsemu_core::machine`]; change it in the
-//! `rsemu-core` repository (`docs/split/design.md` §16.5).
-
-pub use rsemu_core::machine::*;
+//! [`crate::compose`] constructs the complete [`Catalog`](rsemu_core::machine::Catalog).
+//! See [`rsemu_core::machine`] for the machine language, builder and runtime.
 
 pub mod catalog;
-pub mod migrate;
+mod migrate;
 
-pub use crate::machine::migrate::default_migrations;
+pub use migrate::default_migrations;

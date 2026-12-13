@@ -1,8 +1,16 @@
-use super::*;
+use rsemu_core::debug::{Access, Arch, RegDesc, RegType, for_class, for_cpu};
+
+fn arches() -> Vec<&'static Arch> {
+    crate::compose()
+        .expect("the catalog composes")
+        .hooks()
+        .gdb_arches()
+        .to_vec()
+}
 
 #[test]
 fn every_map_still_matches_the_class_it_describes() {
-    for arch in all() {
+    for arch in arches() {
         assert!(
             arch.check(),
             "{}: the register map was written against state version {} but the class \
@@ -16,7 +24,7 @@ fn every_map_still_matches_the_class_it_describes() {
 
 #[test]
 fn no_map_has_a_duplicate_name_or_an_out_of_range_pc() {
-    for arch in all() {
+    for arch in arches() {
         assert!(arch.pc < arch.regs.len(), "{}", arch.class.name);
         assert_eq!(
             arch.regs[arch.pc].ty,
@@ -50,7 +58,7 @@ fn no_map_has_a_duplicate_name_or_an_out_of_range_pc() {
 /// registers no feature declares and GDB never sees.
 #[test]
 fn every_feature_span_covers_the_map_exactly_once() {
-    for arch in all() {
+    for arch in arches() {
         let (first, rest) = arch
             .features
             .split_first()
@@ -91,7 +99,7 @@ fn every_feature_span_covers_the_map_exactly_once() {
 
 #[test]
 fn the_generated_description_names_every_register_once() {
-    for arch in all() {
+    for arch in arches() {
         let xml = arch.target_xml();
         assert!(xml.starts_with("<?xml"), "{}", arch.class.name);
         for feature in arch.features {
@@ -128,7 +136,7 @@ fn the_generated_description_names_every_register_once() {
 /// is the only place the two are compared, and it is cheap.
 #[test]
 fn the_computed_marker_and_the_hook_name_the_same_registers() {
-    for arch in all() {
+    for arch in arches() {
         let Some(hook) = arch.computed else {
             for reg in arch.regs {
                 assert_ne!(
@@ -176,36 +184,45 @@ fn the_computed_marker_and_the_hook_name_the_same_registers() {
     }
 }
 
-/// The umbrella's list and the composed catalog's hooks are the same set, in
-/// the same order per class — so a stub handed either serves the same maps.
+/// Every CPU with GDB support must register a usable map. The x86 class
+/// has two views because the address width selects the register layout.
 #[test]
-fn the_composed_catalog_registers_every_map_this_list_has() {
-    let catalog = crate::machine::catalog::compose().expect("the catalog composes");
-    let registered = catalog.hooks().gdb_arches();
-    assert_eq!(registered.len(), all().len());
-    for arch in all() {
-        assert!(
-            registered.iter().any(|r| core::ptr::eq(*r, *arch)),
-            "{} is not registered by its core",
-            arch.class.name
-        );
-        assert!(core::ptr::eq(
-            rsemu_core::debug::for_class(registered, arch.class.name).unwrap(),
-            for_class(arch.class.name).unwrap()
-        ));
-        for bits in [
-            None,
-            Some(16),
-            Some(20),
-            Some(32),
-            Some(33),
-            Some(48),
-            Some(64),
-        ] {
-            assert!(core::ptr::eq(
-                rsemu_core::debug::for_cpu(registered, arch.class.name, bits).unwrap(),
-                for_cpu(arch.class.name, bits).unwrap()
-            ));
+fn the_catalog_registers_the_maps_of_its_cpu_classes() {
+    let catalog = crate::compose().expect("the catalog composes");
+    let maps = catalog.hooks().gdb_arches();
+    for arch in maps {
+        let class = catalog
+            .registry()
+            .get(arch.class.name)
+            .expect("registered CPU");
+        assert!(core::ptr::eq(class, arch.class), "{}", class.name);
+    }
+    for class in catalog
+        .registry()
+        .classes()
+        .filter(|c| c.name.starts_with("cpu."))
+    {
+        let expected = match class.name {
+            "cpu.x86" => 2,
+            // These cores do not yet supply register maps.
+            "cpu.mips" | "cpu.sh4a" | "cpu.spc700" | "cpu.xtensa" => 0,
+            _ => 1,
+        };
+        let count = maps.iter().filter(|a| a.class.name == class.name).count();
+        assert_eq!(count, expected, "{}", class.name);
+        if count == 1 {
+            let map = for_class(maps, class.name).expect("the class has a map");
+            for bits in [
+                None,
+                Some(16),
+                Some(20),
+                Some(32),
+                Some(33),
+                Some(48),
+                Some(64),
+            ] {
+                assert!(core::ptr::eq(for_cpu(maps, class.name, bits).unwrap(), map));
+            }
         }
     }
 }
@@ -215,17 +232,19 @@ fn the_composed_catalog_registers_every_map_this_list_has() {
 #[cfg(feature = "cpu-x86")]
 #[test]
 fn the_x86_view_follows_the_address_space() {
+    use rsemu_cpu_x86::gdb::{AMD64, I386};
+    let maps = arches();
     for bits in [None, Some(16), Some(20), Some(32)] {
         assert!(
-            core::ptr::eq(for_cpu("cpu.x86", bits).unwrap(), &I386),
+            core::ptr::eq(for_cpu(&maps, "cpu.x86", bits).unwrap(), &I386),
             "{bits:?}"
         );
     }
     for bits in [Some(33), Some(36), Some(48), Some(64)] {
         assert!(
-            core::ptr::eq(for_cpu("cpu.x86", bits).unwrap(), &AMD64),
+            core::ptr::eq(for_cpu(&maps, "cpu.x86", bits).unwrap(), &AMD64),
             "{bits:?}"
         );
     }
-    assert!(core::ptr::eq(for_class("cpu.x86").unwrap(), &I386));
+    assert!(core::ptr::eq(for_class(&maps, "cpu.x86").unwrap(), &I386));
 }

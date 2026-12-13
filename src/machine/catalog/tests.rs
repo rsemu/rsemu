@@ -1,3 +1,8 @@
+#[cfg(feature = "gdb")]
+mod gdb;
+mod input;
+mod trace;
+
 use super::*;
 use alloc::string::ToString;
 

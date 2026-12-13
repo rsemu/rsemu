@@ -33,7 +33,7 @@ macro_rules! features {
     ($($name:literal,)*) => {
         /// Every feature the manifest declares, in the manifest's order, and
         /// whether this build has it.
-        pub const FEATURES: &[(&str, bool)] = &[$(($name, cfg!(feature = $name)),)*];
+        const FEATURES: &[(&str, bool)] = &[$(($name, cfg!(feature = $name)),)*];
     };
 }
 
@@ -422,7 +422,8 @@ pub fn build_info() -> String {
 /// cannot hold two hundred names and does not need them — the page lists its
 /// machines itself.
 #[must_use]
-pub fn build_line() -> String {
+#[cfg(any(feature = "wasm", test))]
+pub(crate) fn build_line() -> String {
     let mut out = String::from("rsemu ");
     out.push_str(VERSION);
     out.push_str(" [");
@@ -456,7 +457,7 @@ mod tests {
     /// table. The manifest is this crate's own and is always in the package,
     /// so reading it at compile time costs nothing and needs no toolchain.
     fn declared() -> Vec<&'static str> {
-        let manifest = include_str!("../../Cargo.toml");
+        let manifest = include_str!("../Cargo.toml");
         let mut names = Vec::new();
         let mut inside = false;
         for line in manifest.lines() {
@@ -490,7 +491,7 @@ mod tests {
         let missing: Vec<&&str> = want.iter().filter(|n| !have.contains(**n)).collect();
         assert!(
             missing.is_empty(),
-            "Cargo.toml declares features `core::build::FEATURES` does not list, so \
+            "Cargo.toml declares features `build_info::FEATURES` does not list, so \
              `rsemu --version` cannot report them — add them there: {missing:?}"
         );
         assert_eq!(have.len(), listed.len(), "a feature is listed twice");

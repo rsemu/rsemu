@@ -83,23 +83,20 @@
 use rsemu_core::error::Result;
 use rsemu_core::state::Migrations;
 
-/// Every upgrade step the classes in this build register: the composed
-/// catalog's ([`crate::compose`]).
+/// Clone the snapshot upgrade steps registered by [`crate::compose`].
 ///
-/// [`Machine::load`](rsemu_core::machine::Machine::load) calls this, so an ordinary
-/// load already migrates. A caller with steps of its own — a tool converting a
-/// snapshot, a test — should start from this table and add to it rather than
-/// build one from scratch, or it loses the ones shipped here.
-///
-/// Cheap enough to build per load: a `BTreeMap` of function pointers and the
-/// catalog it comes from, on a path that is about to walk every byte of guest
-/// RAM.
+/// Machines built from the catalog already carry these steps through
+/// [`Catalog::build_options`](rsemu_core::machine::Catalog::build_options).
+/// [`Machine::load`](rsemu_core::machine::Machine::load) uses that table.
+/// A snapshot converter can extend the copy returned here and pass it to
+/// [`Machine::load_with`](rsemu_core::machine::Machine::load_with).
+/// If you already have a catalog, use
+/// [`Catalog::migrations`](rsemu_core::machine::Catalog::migrations) directly.
 ///
 /// # Errors
 ///
-/// [`rsemu_core::Error::State`] if two classes register the same step, which is a
-/// bug in a family's `register` rather than in any snapshot, or anything else
-/// [`crate::compose`] refuses.
+/// Returns any registration error from [`crate::compose`], including
+/// [`rsemu_core::Error::State`] if two classes register the same step.
 pub fn default_migrations() -> Result<Migrations> {
     Ok(crate::compose()?.migrations().clone())
 }

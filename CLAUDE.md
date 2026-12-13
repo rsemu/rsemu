@@ -66,8 +66,8 @@ for the migration history.
   the frontend and interactions across families here.
 - Import directly from the owning crate, for example `rsemu_core::machine`
   or `rsemu_cpu_arm`. Use `rsemu::compose()` for the catalog of all enabled
-  families. Existing compatibility paths are hidden from rustdoc pending
-  their retirement. Use catalog hooks for host adapters.
+  families. Use catalog hooks for the host adapters, GDB register maps
+  and trace handlers.
 - Keep one Cargo feature per component, including CPUs, devices, buses
   and boards. The frontend forwards features to their owners, for example
   `dev-stm32-i2c = ["rsemu-dev-stm32/dev-stm32-i2c"]`. The framework

@@ -108,10 +108,32 @@ For the complete set of families selected by the frontend, call
 `rsemu::compose()?`. The CLI, browser and C ABI use that same catalog.
 `rsemu::VERSION` and `rsemu::build_info()` describe the frontend build.
 
-Version 0.0.33 was the last monolith. The old imports remain available
-during the transition and are hidden from the API docs. Migrate uses of
-`rsemu::core` to `rsemu_core`, `rsemu::cpu::arm` to `rsemu_cpu_arm` and
-`rsemu::dev::stm32` to `rsemu_dev_stm32`.
+### Migrating Rust imports
+
+Version 0.0.33 was the last monolith. Version 0.0.36 was the last release
+with the legacy family imports. Add each [owning crate](docs/README.md) to
+your dependencies and enable the features your code uses on that crate.
+
+| Old path | Direct import |
+| --- | --- |
+| `rsemu::Error`, `rsemu::Result` | `rsemu_core::Error`, `rsemu_core::Result` |
+| `rsemu::core::space`, `rsemu::machine::Machine` | `rsemu_core::space`, `rsemu_core::machine::Machine` |
+| `rsemu::bus::spi` | `rsemu_bus::spi` |
+| `rsemu::cpu::arm`, `rsemu::dev::stm32` | `rsemu_cpu_arm`, `rsemu_dev_stm32` |
+| `rsemu::machine::catalog::NES_NTSC` | `rsemu_dev_nes::machines::NES_NTSC` |
+| `rsemu::host::input`, `rsemu::host::gdb` | `rsemu_core::host::input`, `rsemu_host::gdb` |
+| `rsemu::float`, `rsemu::ir`, `rsemu::jit` | `rsemu_float`, `rsemu_ir`, `rsemu_jit` |
+| `rsemu::accel`, `rsemu::fw`, `rsemu::usermode` | `rsemu_accel`, `rsemu_fw_pcbios`, `rsemu_usermode` |
+
+The frontend still provides `rsemu::machine::catalog` and
+`rsemu::machine::default_migrations()`. For a runtime lookup, use
+`catalog.machine("nes-ntsc")` on the catalog returned by `rsemu::compose()?`.
+
+Use the hooks on that same catalog to find the adapters for the enabled
+families. Pass `catalog.hooks().gdb_arches()` to `rsemu_core::debug::for_cpu`,
+`catalog.hooks().traces()` to `rsemu_host::trace::install_hooks` and
+`catalog.hooks().pads()` to `rsemu_core::host::input::take_pad`. The returned
+pad port works with `rsemu_core::host::input::PadPortSink`.
 
 ## Build
 

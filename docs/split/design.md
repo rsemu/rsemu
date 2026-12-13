@@ -2,9 +2,9 @@
 
 **Current status (2026-12-13).** All 44 family crates are published and
 maintained independently. Version 0.0.33 was the last monolith. The
-frontend now imports the family crates directly and hides its legacy
-re-exports for a transition release. See [§16.5](#165-frontend-migration)
-for the current checklist and the remaining publishing setup. Earlier
+frontend imports the family crates directly. The legacy re-exports
+ended with the 0.0.36 transition release. See [§16.5](#165-frontend-migration)
+for the current ownership and publishing setup. Earlier
 sections record the plan and the decisions made during the split.
 
 Inputs: `deps.txt` (the original scan), plus three scans made for this design,
@@ -1555,10 +1555,12 @@ NES and PC families) go last, in that order.
 ### 16.5 Frontend migration
 
 1. **Family extraction complete.** Each family owns its library code and
-   machine files. The frontend depends on all 44 packages by version.
-   Families previously available without a feature gate remain unconditional
-   dependencies. Other families are optional, including `rsemu-accel` on
-   Linux x86-64. The frontend forwards feature selection to the owners.
+   machine files. The family crates import each other directly without
+   the private aliases used during extraction. The frontend depends on
+   all 44 packages by version.
+   The frontend forwards feature selection to their owners. It pulls in
+   `rsemu-cpu-arm` when an ARM core is enabled. The optional `rsemu-accel`
+   dependency applies only on Linux x86-64.
 2. **Catalog composition complete.** [`rsemu::compose`](../../src/machine/catalog.rs)
    calls the enabled families' registration functions. The CLI, WebAssembly
    frontend and [C ABI provider](../../src/ffi/compose.rs) use the same
@@ -1570,17 +1572,20 @@ NES and PC families) go last, in that order.
    among families. The [fuzz index](../../fuzz/README.md) and
    [documentation index](../README.md) list the current locations.
 4. **CI uses published dependencies.** The shared workflows and the PC
-   and m68k long runs no longer patch unpublished siblings. The shared
-   release workflow supports [trusted publishing](https://github.com/rsemu/.github#trusted-publishing).
-   Each repository still needs a publisher registered by the crate owner
-   on crates.io before its workflow can stop using a registry token.
-5. **B45 transition implemented.** The CLI, browser, integration tests,
-   benches and fuzz targets import family APIs directly. The documented
-   frontend API provides `compose`, `VERSION`, `build_info` and the enabled
-   FFI and WebAssembly exports. The old family paths are `#[doc(hidden)]`
-   for the transition described in §8.3. Remove the aliases in a later
-   release after consumers have had time to switch. The
-   [embedding example](../../README.md#embedding-in-rust) shows direct imports.
+   and m68k long runs use crates.io versions. All 44 libraries and the
+   frontend have registered their respective `release-plz.yml` workflows
+   for [trusted publishing](https://github.com/rsemu/.github#trusted-publishing).
+   Maintainers can [check local dependency resolution, test consumers and
+   track release PRs](https://github.com/rsemu/rsemu-dev#checking-a-change-across-crates)
+   from `rsemu-dev`.
+5. **B45 complete.** The CLI, browser, integration tests, benches and fuzz
+   targets import family APIs directly. The transition release (0.0.36)
+   hid the old paths. Subsequent releases remove the aliases, including
+   the board constants and the duplicate tables of GDB, trace and pad
+   hooks. The frontend retains `compose`, `machine::catalog`,
+   `machine::default_migrations`, `VERSION`, `build_info` and the enabled
+   FFI and WebAssembly exports. See [Migrating Rust imports](../../README.md#migrating-rust-imports)
+   for the replacements.
 
 ### 16.6 Released (2026-12-10)
 

@@ -47,232 +47,135 @@ exclude = [
 ]
 
 [dependencies]
-# The emulation framework: address spaces, clocks, the scheduler, wires,
-# devices, snapshots, the machine-description language and the host seams.
-# It was `src/core/` (and `src/machine/`, the seams under `src/host/`,
-# `dev::medium`) until the split; `crate::core` and the other old paths
-# re-export it. Not optional: core always compiles. Every feature it owns is
-# forwarded below under the same name.
+# Emulation framework, machine language and host interfaces.
 rsemu-core = { version = "0.2.3", default-features = false }
 
-# Soft floating point (IEEE 754 binary32/64, x87 extended) for the rsemu
-# emulator's CPU cores, which was `crate::float` here; the old paths re-export
-# it. The code lives at github.com/rsemu/rsemu-float.
+# Soft floating point (IEEE 754 binary32/64, x87 extended).
 rsemu-float = { version = "0.2.2", default-features = false, optional = true }
 
-# The rsemu emulator's CPU-independent intermediate representation for
-# translated guest code, which was `crate::ir` here; the old paths re-export
-# it. The code lives at github.com/rsemu/rsemu-ir.
+# CPU-independent intermediate representation for translated guest code.
 rsemu-ir = { version = "0.2.2", default-features = false, optional = true }
 
-# JIT backends (x86-64, AArch64, wasm) and the translation cache for the rsemu
-# emulator, which was `crate::jit` here; the old paths re-export it. The code
-# lives at github.com/rsemu/rsemu-jit.
+# JIT backends (x86-64, AArch64, wasm) and the translation cache.
 rsemu-jit = { version = "0.2.2", default-features = false, optional = true }
 
-# Bus models (I2C, SPI, UART, PCI, USB, DSI, i8080, SWI, APB bridge) for the
-# rsemu emulator, which was `crate::bus::family` here; the old paths re-export
-# it. The code lives at github.com/rsemu/rsemu-bus. Not optional: the module
-# was not feature-gated here.
+# Bus models (I2C, SPI, UART, PCI, USB, DSI, i8080, SWI, APB bridge).
 rsemu-bus = { version = "0.2.2", default-features = false }
 
-# MOS 6502 CPU core for the rsemu emulator, which was `crate::cpu::mos6502`
-# here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-mos6502.
+# MOS 6502 CPU core.
 rsemu-cpu-mos6502 = { version = "0.2.2", default-features = false, optional = true }
 
-# WDC 65C816 CPU core for the rsemu emulator, which was `crate::cpu::w65c816`
-# here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-w65c816.
+# WDC 65C816 CPU core.
 rsemu-cpu-w65c816 = { version = "0.2.2", default-features = false, optional = true }
 
-# Zilog Z80 CPU core for the rsemu emulator, which was `crate::cpu::z80` here;
-# the old paths re-export it. The code lives at github.com/rsemu/rsemu-cpu-z80.
+# Zilog Z80 CPU core.
 rsemu-cpu-z80 = { version = "0.2.2", default-features = false, optional = true }
 
-# Sharp SM83 (Game Boy) CPU core for the rsemu emulator, which was
-# `crate::cpu::sm83` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-sm83.
+# Sharp SM83 (Game Boy) CPU core.
 rsemu-cpu-sm83 = { version = "0.2.2", default-features = false, optional = true }
 
-# Sony SPC700 CPU core for the rsemu emulator, which was `crate::cpu::spc700`
-# here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-spc700.
+# Sony SPC700 CPU core.
 rsemu-cpu-spc700 = { version = "0.2.2", default-features = false, optional = true }
 
-# MIPS CPU core for the rsemu emulator, which was `crate::cpu::mips` here; the
-# old paths re-export it. The code lives at github.com/rsemu/rsemu-cpu-mips.
+# MIPS CPU core.
 rsemu-cpu-mips = { version = "0.2.2", default-features = false, optional = true }
 
-# SuperH SH-4A CPU core for the rsemu emulator, which was `crate::cpu::sh4a`
-# here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-sh4a.
+# SuperH SH-4A CPU core.
 rsemu-cpu-sh4a = { version = "0.2.2", default-features = false, optional = true }
 
-# Xtensa LX6/LX7 CPU core for the rsemu emulator, which was
-# `crate::cpu::xtensa` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-xtensa.
+# Xtensa LX6/LX7 CPU core.
 rsemu-cpu-xtensa = { version = "0.2.2", default-features = false, optional = true }
 
-# Motorola 68000 family CPU core for the rsemu emulator, which was
-# `crate::cpu::m68k` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-m68k.
+# Motorola 68000 family CPU core.
 rsemu-cpu-m68k = { version = "0.2.2", default-features = false, optional = true }
 
-# RISC-V CPU core for the rsemu emulator, which was `crate::cpu::riscv` here;
-# the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-riscv.
+# RISC-V CPU core.
 rsemu-cpu-riscv = { version = "0.2.2", default-features = false, optional = true }
 
-# x86 (16/32/64-bit) CPU core for the rsemu emulator, which was
-# `crate::cpu::x86` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-cpu-x86.
+# x86 (16/32/64-bit) CPU core.
 rsemu-cpu-x86 = { version = "0.4.2", default-features = false, optional = true }
 
-# ARM (A64, A-profile AArch32, v6-M/v7-M/v8-M) CPU core for the rsemu emulator,
-# which was `crate::cpu::arm` here; the old paths re-export it. The code lives
-# at github.com/rsemu/rsemu-cpu-arm. Not optional: the module was not
-# feature-gated here.
-rsemu-cpu-arm = { version = "0.4.1", default-features = false }
+# ARM CPU cores (A64, A-profile AArch32, v6-M/v7-M/v8-M).
+rsemu-cpu-arm = { version = "0.4.1", default-features = false, optional = true }
 
-# Linux user-mode emulation for the rsemu emulator, which was `crate::usermode`
-# here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-usermode.
+# Linux user-mode emulation.
 rsemu-usermode = { version = "0.2.4", default-features = false, optional = true }
 
-# A PC BIOS generated in Rust for the rsemu emulator's PC machines, which was
-# `crate::fw` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-fw-pcbios.
+# A PC BIOS generated in Rust.
 rsemu-fw-pcbios = { version = "0.2.2", default-features = false, optional = true }
 
-# Storage devices for the rsemu emulator: ATA, AHCI, NVMe, SCSI, SD, NOR flash,
-# PSRAM, disk images, which was `crate::dev::storage` here; the old paths
-# re-export it. The code lives at github.com/rsemu/rsemu-dev-storage. Not
-# optional: the module was not feature-gated here.
+# Storage devices and disk images (ATA, AHCI, NVMe, SCSI, SD, NOR flash, PSRAM).
 rsemu-dev-storage = { version = "0.2.2", default-features = false }
 
-# Platform devices for the rsemu emulator: RISC-V CLINT/PLIC, ARM GIC/PL011,
-# virtio, 16550, Linux boot, networking, which was `crate::dev::platform` here;
-# the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-platform. Not optional: the module was not
-# feature-gated here.
+# Platform devices (RISC-V CLINT/PLIC, ARM GIC/PL011, virtio, 16550), Linux
+# boot and networking.
 rsemu-dev-platform = { version = "0.2.4", default-features = false }
 
-# Display controllers and panels for the rsemu emulator, which was
-# `crate::dev::display` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-display. Not optional: the module was not
-# feature-gated here.
+# Display controllers and panels.
 rsemu-dev-display = { version = "0.2.2", default-features = false }
 
-# Small board peripherals for the rsemu emulator: PMICs, touch controllers,
-# RTCs, cameras, keypads, which was `crate::dev::periph` here; the old paths
-# re-export it. The code lives at github.com/rsemu/rsemu-dev-periph. Not
-# optional: the module was not feature-gated here.
+# Small board peripherals (PMICs, touch controllers, RTCs, cameras, keypads).
 rsemu-dev-periph = { version = "0.2.2", default-features = false }
 
-# USB host and device controllers and USB devices for the rsemu emulator, which
-# was `crate::dev::usb` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-usb.
+# USB host and device controllers and USB devices.
 rsemu-dev-usb = { version = "0.2.2", default-features = false, optional = true }
 
-# Secure elements and NFC controllers for the rsemu emulator, which was
-# `crate::dev::secure` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-secure. Not optional: the module was not
-# feature-gated here.
+# Secure elements and NFC controllers.
 rsemu-dev-secure = { version = "0.2.4", default-features = false }
 
-# STM32 microcontrollers peripherals and boards for the rsemu emulator, which
-# was `crate::dev::stm32` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-stm32.
+# STM32 peripherals and boards.
 rsemu-dev-stm32 = { version = "0.3.0", default-features = false, optional = true }
 
-# Raspberry Pi RP2350 peripherals and boards for the rsemu emulator, which was
-# `crate::dev::rp2` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-rp2.
+# Raspberry Pi RP2350 peripherals and boards.
 rsemu-dev-rp2 = { version = "0.2.5", default-features = false, optional = true }
 
-# ESP32 and ESP32-S3 peripherals and boards for the rsemu emulator, which was
-# `crate::dev::esp32` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-esp32.
+# ESP32 and ESP32-S3 peripherals and boards.
 rsemu-dev-esp32 = { version = "0.2.2", default-features = false, optional = true }
 
-# Kendryte K210 peripherals and boards for the rsemu emulator, which was
-# `crate::dev::k210` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-k210.
+# Kendryte K210 peripherals and boards.
 rsemu-dev-k210 = { version = "0.2.2", default-features = false, optional = true }
 
-# Microchip SAMD51 peripherals and boards for the rsemu emulator, which was
-# `crate::dev::samd51` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-samd51.
+# Microchip SAMD51 peripherals and boards.
 rsemu-dev-samd51 = { version = "0.2.4", default-features = false, optional = true }
 
-# Nordic nRF52 peripherals and boards for the rsemu emulator, which was
-# `crate::dev::nrf52` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-nrf52.
+# Nordic nRF52 peripherals and boards.
 rsemu-dev-nrf52 = { version = "0.2.4", default-features = false, optional = true }
 
-# Broadcom BCM2835 (Raspberry Pi Zero) peripherals and boards for the rsemu
-# emulator, which was `crate::dev::bcm2835` here; the old paths re-export it.
-# The code lives at github.com/rsemu/rsemu-dev-bcm2835.
+# Broadcom BCM2835 (Raspberry Pi Zero) peripherals and boards.
 rsemu-dev-bcm2835 = { version = "0.2.4", default-features = false, optional = true }
 
-# Renesas R-Car SoC, PowerVR SGX and the Alphard navigation board for the rsemu
-# emulator, which was `crate::dev::rcar` here; the old paths re-export it. The
-# code lives at github.com/rsemu/rsemu-dev-rcar.
+# Renesas R-Car SoC, PowerVR SGX and the Alphard navigation board.
 rsemu-dev-rcar = { version = "0.2.4", default-features = false, optional = true }
 
-# IBM PC, PC/AT and Q35 chipsets and boards for the rsemu emulator, which was
-# `crate::dev::pc` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-pc.
+# IBM PC, PC/AT and Q35 chipsets and boards.
 rsemu-dev-pc = { version = "0.2.5", default-features = false, optional = true }
 
-# Commodore Amiga chipset and boards for the rsemu emulator, which was
-# `crate::dev::amiga` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-amiga.
+# Commodore Amiga chipset and boards.
 rsemu-dev-amiga = { version = "0.2.3", default-features = false, optional = true }
 
-# Macintosh 128K/512K/Plus hardware and boards for the rsemu emulator, which
-# was `crate::dev::mac` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-mac.
+# Macintosh 128K/512K/Plus hardware and boards.
 rsemu-dev-mac = { version = "0.2.3", default-features = false, optional = true }
 
-# Game Boy hardware and boards for the rsemu emulator, which was
-# `crate::dev::gb` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-gb.
+# Game Boy hardware and boards.
 rsemu-dev-gb = { version = "0.2.2", default-features = false, optional = true }
 
-# Sega Master System hardware and boards for the rsemu emulator, which was
-# `crate::dev::sms` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-sms.
+# Sega Master System hardware and boards.
 rsemu-dev-sms = { version = "0.2.2", default-features = false, optional = true }
 
-# Super Nintendo hardware and boards for the rsemu emulator, which was
-# `crate::dev::snes` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-snes.
+# Super Nintendo hardware and boards.
 rsemu-dev-snes = { version = "0.2.2", default-features = false, optional = true }
 
-# Apple 1 and Ben Eater 6502 boards for the rsemu emulator, which was
-# `crate::dev::apple` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-dev-apple. Not optional: the module was not
-# feature-gated here.
+# Apple 1 and Ben Eater 6502 boards.
 rsemu-dev-apple = { version = "0.2.2", default-features = false }
 
-# Host frontends for the rsemu emulator (gdb stub, monitor, VNC, native window,
-# trace, PNG capture, media loaders), which were `crate::host::{gdb, monitor,
-# vnc, window, trace, listen, terminal, media, nvram}` and
-# `host::display::png` here; the old paths re-export them. The code lives at
-# github.com/rsemu/rsemu-host. Not optional: `host::trace` was not
-# feature-gated here.
+# Host frontends (GDB stub, monitor, VNC, native window, trace, PNG capture,
+# media loaders).
 rsemu-host = { version = "0.2.3", default-features = false }
 
-# NES/Famicom hardware (PPU, APU, cartridges) and boards for the rsemu
-# emulator, which was `crate::dev::nes` here; the old paths re-export it. The
-# code lives at github.com/rsemu/rsemu-dev-nes.
+# NES/Famicom hardware (PPU, APU, cartridges) and boards.
 rsemu-dev-nes = { version = "0.2.2", default-features = false, optional = true }
 
-# C ABI for the rsemu emulator over a caller-provided machine catalog, which
-# was `crate::ffi` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-ffi.
+# C ABI over a caller-provided machine catalog.
 rsemu-ffi = { version = "0.2.2", default-features = false, optional = true }
 
 # The KVM backend (`accel-kvm`) is Linux x86-64 only, the one target it
@@ -280,9 +183,7 @@ rsemu-ffi = { version = "0.2.2", default-features = false, optional = true }
 # nothing. `rsemu-accel` reaches the OS through `oscall`, which is its own
 # dependency now.
 [target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dependencies]
-# KVM hardware acceleration for the rsemu emulator's x86 machines, which was
-# `crate::accel` here; the old paths re-export it. The code lives at
-# github.com/rsemu/rsemu-accel.
+# KVM hardware acceleration for x86 machines.
 rsemu-accel = { version = "0.2.3", default-features = false, optional = true }
 
 [features]
@@ -600,7 +501,7 @@ std = [
     "rsemu-cpu-m68k?/std",
     "rsemu-cpu-riscv?/std",
     "rsemu-cpu-x86?/std",
-    "rsemu-cpu-arm/std",
+    "rsemu-cpu-arm?/std",
     "rsemu-usermode?/std",
     "rsemu-fw-pcbios?/std",
     "rsemu-dev-storage/std",
@@ -741,7 +642,7 @@ trace = [
     "rsemu-cpu-m68k?/trace",
     "rsemu-cpu-riscv?/trace",
     "rsemu-cpu-x86?/trace",
-    "rsemu-cpu-arm/trace",
+    "rsemu-cpu-arm?/trace",
     "rsemu-dev-snes?/trace",
     "rsemu-host/trace",
 ]
@@ -759,7 +660,7 @@ trace = [
 test-support = [
     "rsemu-core/test-support",
     "rsemu-cpu-x86?/test-support",
-    "rsemu-cpu-arm/test-support",
+    "rsemu-cpu-arm?/test-support",
 ]
 
 # Headless capture in `host::display::png`: a scanout surface as a PNG, and a
@@ -1609,7 +1510,7 @@ jit = [
     "rsemu-cpu-m68k?/jit",
     "rsemu-cpu-riscv?/jit",
     "rsemu-cpu-x86?/jit",
-    "rsemu-cpu-arm/jit",
+    "rsemu-cpu-arm?/jit",
     "rsemu-dev-platform/jit",
     "rsemu-dev-stm32?/jit",
     "rsemu-dev-pc?/jit",
@@ -1645,7 +1546,7 @@ jit-x86 = [
     "rsemu-cpu-m68k?/jit-x86",
     "rsemu-cpu-riscv?/jit-x86",
     "rsemu-cpu-x86?/jit-x86",
-    "rsemu-cpu-arm/jit-x86",
+    "rsemu-cpu-arm?/jit-x86",
     "rsemu-dev-stm32?/jit-x86",
 ]
 
@@ -1690,7 +1591,7 @@ jit-arm64 = [
     "rsemu-cpu-m68k?/jit-arm64",
     "rsemu-cpu-riscv?/jit-arm64",
     "rsemu-cpu-x86?/jit-arm64",
-    "rsemu-cpu-arm/jit-arm64",
+    "rsemu-cpu-arm?/jit-arm64",
 ]
 
 # The WebAssembly code generator (rsemu-jit/src/wasm): ROADMAP.md §11.4, "The JIT
@@ -1839,7 +1740,11 @@ cpu-w65c816 = ["dep:rsemu-cpu-w65c816", "rsemu-cpu-w65c816/cpu-w65c816"]
 # is a separate core.
 #
 # Adds no dependencies and is `no_std + alloc`.
-cpu-arm-aprofile = ["rsemu-cpu-arm/cpu-arm-aprofile", "rsemu-usermode?/cpu-arm-aprofile"]
+cpu-arm-aprofile = [
+    "dep:rsemu-cpu-arm",
+    "rsemu-cpu-arm/cpu-arm-aprofile",
+    "rsemu-usermode?/cpu-arm-aprofile",
+]
 
 # VFPv2/VFPv3 floating point for `cpu-arm-aprofile` (rsemu-cpu-arm/src/aprofile/
 # vfp.rs, vfpisa.rs and exec/vfp.rs): the D0-D31 register file with S0-S31
@@ -1911,7 +1816,12 @@ cpu-arm-aprofile-vfp = ["cpu-arm-aprofile", "float", "rsemu-cpu-arm/cpu-arm-apro
 # `FPSR.QC`), the reciprocal-estimate family, polynomial multiply, FEAT_FP16
 # arithmetic, EL2/EL3 (so no CNTVOFF_EL2 and no CNTHP_*), AArch32, and the
 # generic timer's event stream. Adds no dependencies and is `no_std + alloc`.
-cpu-arm-a64 = ["float", "rsemu-cpu-arm/cpu-arm-a64", "rsemu-usermode?/cpu-arm-a64"]
+cpu-arm-a64 = [
+    "float",
+    "dep:rsemu-cpu-arm",
+    "rsemu-cpu-arm/cpu-arm-a64",
+    "rsemu-usermode?/cpu-arm-a64",
+]
 
 # The AArch64 IR frontend (rsemu-cpu-arm/src/a64/lift.rs): lifting guest instructions
 # into `ir::Block`s — the **third** frontend for the translation IR, after
@@ -2459,7 +2369,7 @@ dev-riscv = [
 # exactly as it backs an ATA drive or an NVMe namespace (ROADMAP.md 7.1).
 dev-virtio = ["dev-medium", "rsemu-dev-platform/dev-virtio"]
 
-# The flattened device tree *format* (rsemu-core/src/dt/fdt.rs, re-exported as `dev::fdt`): the encoder of chapter 5
+# The flattened device tree *format* (`rsemu_core::dt::fdt`): the encoder of chapter 5
 # of the Devicetree Specification v0.4 -- the header, the memory reservation
 # block, the begin/property/end token stream and the interned strings block.
 # About four hundred lines, `no_std + alloc`, no `unsafe`, no dependencies.
@@ -2981,7 +2891,11 @@ machine-riscv-virt = [
 # NOCP UsageFault, as it would on a part without the option. Independent of
 # `cpu-arm-aprofile` — the two share the `arm` family module and nothing else.
 # Adds no dependencies and is `no_std + alloc`.
-cpu-arm-v7m = ["rsemu-cpu-arm/cpu-arm-v7m", "rsemu-dev-rp2?/cpu-arm-v7m"]
+cpu-arm-v7m = [
+    "dep:rsemu-cpu-arm",
+    "rsemu-cpu-arm/cpu-arm-v7m",
+    "rsemu-dev-rp2?/cpu-arm-v7m",
+]
 
 # The FPv4-SP / FPv5-SP floating-point extension for `cpu-arm-v7m`
 # (rsemu-cpu-arm/src/v7m/fp.rs and fpisa.rs): `S0`-`S31`, `FPSCR`, the whole

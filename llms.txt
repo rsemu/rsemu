@@ -24,7 +24,7 @@
 | C ABI | `rsemu-ffi` |
 | Every board at once, the composed catalog, the CLI | `rsemu` with features (`rsemu::compose()`) |
 
-Version 0.0.33 was the last monolith. Import from the owning crate directly. The old re-exports are hidden for the transition. A family crate registers itself into a `rsemu_core::machine::Catalog` with `rsemu_dev_x::register(&mut catalog)?`. `catalog.build(name, &[(slot, bytes)])` then returns `(Machine, Arc<HostObjects>)`. Drive the machine with `run_for(GlobalTime)`, and use `save`/`load`/`state_hash` for snapshots.
+Version 0.0.33 was the last monolith. Import from the owning crate directly. Version 0.0.36 was the last release with the legacy family imports. A family crate registers itself into a `rsemu_core::machine::Catalog` with `rsemu_dev_x::register(&mut catalog)?`. `catalog.build(name, &[(slot, bytes)])` then returns `(Machine, Arc<HostObjects>)`. Drive the machine with `run_for(GlobalTime)`, and use `save`/`load`/`state_hash` for snapshots.
 
 **CLI:** `cargo install rsemu` installs the CLI. Then `rsemu machines` lists the boards in your build, `rsemu run <machine|file.machine> [--cart|--rom|--disk|--bios|--hd0|--media <slot>=<file>] [-p name=value] [--for 1s]` runs one, and `rsemu debug <machine>` starts it stopped under GDB on :1234. `rsemu monitor <machine>` opens the monitor console. `rsemu devices` and `rsemu describe <class>` list the device classes, and `rsemu convert <machine>` translates between the text and JSON forms. The run flags include `--console`, `--headless`, `--capture <port>[=<file>]`, `--screenshot <png>`, `--record-audio <wav>`, `--record-input`/`--replay-input <log>`, `--gdb`, `--vnc`, `--window`, `--trace`, `--threading` and `--accel kvm`.
 

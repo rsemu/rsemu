@@ -1,5 +1,6 @@
-use super::super::take_pad;
-use super::*;
+use rsemu_core::HostObjects;
+use rsemu_core::host::input::{PadHook, PadPortSink, take_pad};
+
 #[cfg(any(
     feature = "dev-nes",
     feature = "dev-gb",
@@ -7,36 +8,49 @@ use super::*;
     feature = "dev-snes"
 ))]
 use {
-    super::super::{InputEvent, InputSink, Keysym},
     alloc::sync::Arc,
+    rsemu_core::host::input::{InputEvent, InputSink, Keysym, PadPort},
 };
 
-/// Every console's hook is in the table, and the composed catalog carries it.
-#[test]
-fn the_catalog_carries_every_consoles_pad_hook() {
-    let catalog = crate::machine::catalog::compose().expect("the full catalog");
-    // Each console family registers its own, in whatever order the
-    // composition runs them.
-    let mut names: alloc::vec::Vec<&str> = catalog.hooks().pads().iter().map(|h| h.name).collect();
-    let mut want: alloc::vec::Vec<&str> = PAD_HOOKS.iter().map(|h| h.name).collect();
-    names.sort_unstable();
-    want.sort_unstable();
-    assert_eq!(names, want);
-    // A build with no machine opened has no pads to find.
-    assert!(take_pad(PAD_HOOKS, &rsemu_core::HostObjects::new()).is_none());
+#[cfg(any(
+    feature = "dev-nes",
+    feature = "dev-gb",
+    feature = "dev-sms",
+    feature = "dev-snes"
+))]
+fn port(hosts: &HostObjects) -> Arc<dyn PadPort> {
+    let catalog = crate::compose().expect("the catalog composes");
+    take_pad(catalog.hooks().pads(), hosts).expect("the catalog finds the open pad")
 }
 
-/// The seam's own sink, over a port found through a hook, holds what the
-/// enum's does.
+#[test]
+fn the_catalog_carries_every_consoles_pad_hook() {
+    let catalog = crate::compose().expect("the catalog composes");
+    let hooks = catalog.hooks().pads();
+    let mut names: alloc::vec::Vec<_> = hooks.iter().map(|h| h.name).collect();
+    names.sort_unstable();
+    let expected: &[&str] = &[
+        #[cfg(feature = "dev-gb")]
+        "gb",
+        #[cfg(feature = "dev-nes")]
+        "nes",
+        #[cfg(feature = "dev-sms")]
+        "sms",
+        #[cfg(feature = "dev-snes")]
+        "snes",
+    ];
+    assert_eq!(names, expected);
+    assert!(take_pad(hooks, &HostObjects::new()).is_none());
+}
+
+/// The sink holds a host mask and sends the translated mask to the pad.
 #[cfg(feature = "dev-nes")]
 #[test]
 fn a_hook_finds_the_pad_a_machine_opened() {
-    use super::super::PadPortSink;
     use rsemu_dev_nes::input::{buttons, pads};
-    let hosts = rsemu_core::HostObjects::new();
+    let hosts = HostObjects::new();
     let pad = pads::open(&hosts, "pad").expect("a pad port");
-    let port = take_pad(PAD_HOOKS, &hosts).expect("the hook finds it");
-    let sink = PadPortSink::new(port, 1);
+    let sink = PadPortSink::new(port(&hosts), 1);
     sink.deliver(InputEvent::Key {
         keysym: Keysym::from_ascii(b'z'),
         down: true,
@@ -44,25 +58,18 @@ fn a_hook_finds_the_pad_a_machine_opened() {
     assert_eq!(pad.get(1), buttons::B);
     assert_eq!(
         sink.held(),
-        super::super::buttons::B,
+        rsemu_core::host::input::buttons::B,
         "the host mask is what it holds"
     );
-    assert!(Pads::take(&hosts).is_some());
 }
 
 #[test]
-fn the_compat_sink_is_send_and_sync() {
+fn the_host_adapters_are_send_and_sync() {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<PadHook>();
-    #[cfg(any(
-        feature = "dev-nes",
-        feature = "dev-gb",
-        feature = "dev-sms",
-        feature = "dev-snes"
-    ))]
-    assert_send_sync::<PadSink>();
+    assert_send_sync::<PadPortSink>();
     #[cfg(feature = "dev-usb-hid")]
-    assert_send_sync::<MouseSink>();
+    assert_send_sync::<rsemu_dev_usb::hid::pointer::MouseSink>();
 }
 
 /// The host vocabulary and the NES's are the same eight bits, and the NES
@@ -72,7 +79,7 @@ fn the_compat_sink_is_send_and_sync() {
 #[cfg(feature = "dev-nes")]
 #[test]
 fn the_host_button_order_is_the_nes_shift_registers() {
-    use super::super::buttons;
+    use rsemu_core::host::input::buttons;
     use rsemu_dev_nes::input::buttons as nes;
     assert_eq!(
         [
@@ -104,9 +111,10 @@ fn the_host_button_order_is_the_nes_shift_registers() {
 #[cfg(feature = "dev-nes")]
 #[test]
 fn a_pad_holds_what_is_pressed_and_releases_what_is_not() {
-    use rsemu_dev_nes::input::{Pad, buttons};
-    let pad = Arc::new(Pad::new());
-    let sink = PadSink::new(Pads::Nes(pad.clone()), 0);
+    use rsemu_dev_nes::input::{buttons, pads};
+    let hosts = HostObjects::new();
+    let pad = pads::open(&hosts, "pad").expect("a pad port");
+    let sink = PadPortSink::new(port(&hosts), 0);
     sink.deliver(InputEvent::Key {
         keysym: Keysym::from_ascii(b'x'),
         down: true,
@@ -130,10 +138,11 @@ fn a_pad_holds_what_is_pressed_and_releases_what_is_not() {
 #[cfg(feature = "dev-snes")]
 #[test]
 fn a_snes_pad_gets_twelve_buttons_in_its_own_order() {
-    use super::super::buttons;
-    use rsemu_dev_snes::input::{Pad, buttons as snes};
-    let pad = Arc::new(Pad::new());
-    let sink = PadSink::new(Pads::Snes(pad.clone()), 1);
+    use rsemu_core::host::input::buttons;
+    use rsemu_dev_snes::input::{buttons as snes, pads};
+    let hosts = HostObjects::new();
+    let pad = pads::open(&hosts, "pad").expect("a pad port");
+    let sink = PadPortSink::new(port(&hosts), 1);
     for key in *b"xsqwaz" {
         sink.deliver(InputEvent::Key {
             keysym: Keysym::from_ascii(key),
@@ -145,7 +154,7 @@ fn a_snes_pad_gets_twelve_buttons_in_its_own_order() {
         snes::A | snes::X | snes::L | snes::R | snes::Y | snes::B
     );
     assert_eq!(pad.get(0), snes::NONE, "the other port is untouched");
-    Pads::Snes(pad.clone()).set(0, buttons::START | buttons::UP);
+    port(&hosts).set(0, buttons::START | buttons::UP);
     assert_eq!(pad.get(0), snes::START | snes::UP);
 }
 
@@ -155,9 +164,10 @@ fn a_snes_pad_gets_twelve_buttons_in_its_own_order() {
 #[cfg(feature = "dev-gb")]
 #[test]
 fn a_game_boy_gets_its_own_bit_order() {
-    use rsemu_dev_gb::joypad::{Button, GbPad};
-    let pad = Arc::new(GbPad::new());
-    let sink = PadSink::new(Pads::Gb(pad.clone()), 0);
+    use rsemu_dev_gb::joypad::{Button, pads};
+    let hosts = HostObjects::new();
+    let pad = pads::open(&hosts, "pad").expect("a pad port");
+    let sink = PadPortSink::new(port(&hosts), 0);
     sink.deliver(InputEvent::Key {
         keysym: Keysym::from_ascii(b'x'),
         down: true,
@@ -172,7 +182,7 @@ fn a_game_boy_gets_its_own_bit_order() {
     );
     // The Game Boy has one pad. Pressing a second controller on it would be
     // inventing hardware, so port 1 changes nothing.
-    let second = PadSink::new(Pads::Gb(pad.clone()), 1);
+    let second = PadPortSink::new(port(&hosts), 1);
     second.deliver(InputEvent::Key {
         keysym: Keysym::UP,
         down: true,
@@ -189,9 +199,10 @@ fn a_game_boy_gets_its_own_bit_order() {
 #[test]
 fn a_master_system_start_is_the_consoles_pause_switch() {
     use rsemu_core::wire::{Level, Wire, WireId, WireSource};
-    use rsemu_dev_sms::io::{Button, Nationalisation, SmsIo, SmsPads};
+    use rsemu_dev_sms::io::{Button, SmsIo, pads};
 
-    let pads = Arc::new(SmsPads::new(Nationalisation::Export));
+    let hosts = HostObjects::new();
+    let pads = pads::open(&hosts, "pad").expect("a pad port");
     // The Pause pin has no getter on the pad port, so the only way to see it
     // is to be the thing it drives — which is what the console's `/NMI` net
     // is, and the chip is what connects to it.
@@ -201,7 +212,7 @@ fn a_master_system_start_is_the_consoles_pause_switch() {
     chip.attach_pause(pause.clone());
     assert_eq!(pause.level(), Level::Low, "nothing held out of reset");
 
-    let sink = PadSink::new(Pads::Sms(pads.clone()), 0);
+    let sink = PadPortSink::new(port(&hosts), 0);
     sink.deliver(InputEvent::Key {
         keysym: Keysym::from_ascii(b'x'),
         down: true,
