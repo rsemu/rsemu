@@ -92,6 +92,11 @@ jobs:
       - name: frame-time benchmark harness
         if: matrix.os == 'ubuntu-latest'
         run: cargo bench --all-features --bench frame_time -- --smoke
+      # Check the guest firmware, clock setup and interrupt counters on
+      # both STM32 boards. Throughput varies with the runner's load.
+      - name: STM32 board benchmark harness
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo bench --all-features --bench board_realtime -- --smoke
 
   msrv:
     name: MSRV (1.95)
