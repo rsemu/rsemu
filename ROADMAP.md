@@ -21,6 +21,24 @@ This roadmap defines the architecture, the phase order, and the acceptance gate
 for each phase. It is written to be executed top-to-bottom; every phase ships
 something a person can actually run (§2).
 
+## Current status (2026-12-14)
+
+The split is complete. The CLI and browser frontend compose **44 independently
+published libraries**. The all-feature CLI lists **82 machines**, including
+synthetic boards. See [crate ownership](#3-crate-shape), [conformance and SMP
+results](docs/status.md) and [performance measurements](docs/testing/performance-2026-12.md).
+
+The next correctness work is to establish the Game Boy's undocumented boot
+state for three remaining Mooneye cases and close the reservation race described
+in the [parallel memory tests](docs/status.md#parallel-memory). For performance,
+the STM32F407 still misses real time even in the busy loop. Profile instruction
+execution and memory access on that board before optimizing the scheduler
+further. The phase 8 comparison needs a fresh run after changes to both the IR
+interpreter and the native backends.
+
+<details>
+<summary>Historical measurements and limitations from the single-crate implementation (2026-09-11)</summary>
+
 > **Status (2026-09-11).** Phases 0-4 are done, phase 5 has landed its IR *and*
 > a host JIT backend, phase 5b has its gate, phase 6a is met and 6b is close,
 > and phase 7 has a working KVM backend. ~444k lines of Rust across 418 files,
@@ -295,6 +313,9 @@ something a person can actually run (§2).
 > `rsemu-core/src/space/buslock.rs` and `rsemu-ir/docs/techniques/memory-models.md` carry the
 > long form, the last with `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` and
 > `rsemu-cpu-x86/tests/memory_model_costs.rs` putting numbers on both.
+
+</details>
+
 ---
 
 ## 0. Non-negotiables
@@ -667,46 +688,27 @@ shipped anything, whatever the gate says.
 
 ## 3. Crate shape
 
-One crate, `rsemu`, with **one Cargo feature per component** — the `compcol`
-model, scaled up. A machine is then a feature set: `--features "cpu-mos6502,
-machine-nes"` produces a binary that can emulate a NES and nothing else, with
-no dead device models linked in.
+The `rsemu` package owns the CLI, browser frontend, assembled machine catalog
+and tests that exercise multiple families. Each library has its own repository,
+tests and release cycle. The [documentation index](docs/README.md) points to
+the maintainers' source documents by family.
 
-```
-src/
-  lib.rs              # feature-gated re-exports, nothing else
-  core/               # THE FRAMEWORK — no feature gates, always compiled
-    value.rs          #   widths, endianness, typed access
-    space.rs          #   AddressSpace, MemRegion, FlatView, dispatch tables
-    ram.rs rom.rs     #   backing stores
-    clock.rs          #   oscillator forest; exact within a tree, bounded across
-    sched.rs          #   event queue, execution budgets, quantum, threading modes
-    sync.rs           #   portability seam: locks, atomics, task pool (4 backends)
-    wire.rs           #   IRQ / GPIO lines, splitters, combiners
-    device.rs         #   Device trait, lifecycle, composition
-    props.rs          #   dynamic property values + typed extraction
-    registry.rs       #   by-name construction (the config's entry point)
-    state.rs          #   versioned snapshot reader/writer
-    reset.rs bus.rs   #   reset trees, generic Bus trait
-    error.rs trace.rs #   diagnostics, structured tracing
-  machine/            # the description language: lexer, parser, resolver, realizer
-  ir/                 # translation IR: ops, builder, passes, verifier
-  jit/                # backends: x86_64, aarch64, riscv64, wasm, portable interpreter
-  accel/              # kvm, (hvf), (whpx) — execution engines that aren't ours
-  cpu/                # one module + one feature per core: mos6502, z80, sm83, …
-  dev/                # one module + one feature per device: pci/, usb/, blk/, net/, …
-  boards/             # one module + one feature per built-in machine
-  host/               # std-only: display, audio, input, gdbstub, VNC, CLI
-                      #   + the wasm shim (worker pool, imports, ring buffers)
-machines/             # shipped .machine description files (data, not code)
-```
+- `rsemu-core` owns the shared address spaces, clocks, scheduler, device
+  interfaces, machine descriptions and snapshots.
+- `rsemu-ir`, `rsemu-jit` and `rsemu-accel` own translation and acceleration.
+  CPU implementations and their conformance suites live in `rsemu-cpu-*`.
+- Device families live in `rsemu-dev-*`. Boards and their `.machine` files
+  live with the family that registers them. A frontend feature selects the
+  CPU, devices and descriptions together. For example, run
+  `cargo run --no-default-features --features std,machine-nes -- machines`
+  to inspect a NES build.
 
-**Why one crate.** Cross-component invariants (snapshot versioning, the
-determinism contract, the IR) change together; splitting them across crates
-means a version-skew matrix nobody will maintain. **Escape hatch:** if
-full-feature compile time exceeds ~90 s, split *only* `jit/` and `host/` into
-sibling crates — those have the fewest inbound edges. Do not split `cpu/` or
-`dev/`; they are the whole point of the feature system.
+Use [rsemu-dev](https://github.com/rsemu/rsemu-dev) for changes across
+repositories. Its Cargo overrides point to sibling checkouts. Run
+`./dev.py test --check core float` to audit the dependency graph and check
+every package, then `./dev.py test rsemu` to exercise the assembled frontend.
+The [integration workflow](https://github.com/rsemu/rsemu-dev/actions/workflows/integration.yml)
+also builds README examples against local and published dependencies.
 
 ---
 
@@ -1053,7 +1055,10 @@ snapshot header, since queued deadlines are meaningless without it.
   34/66** on its own and emptied the blargg ledger, and the defects that fix
   then made visible — an OAM transfer's two-cycle start delay, the machine
   cycle by which `STAT`'s mode bits lag the controller's own — took it to
-  **59/66**, with the remaining seven argued in `dev::gb::conformance`.
+  **59/66**. Sampling LCD transitions and sprite fetches at dot boundaries
+  and correcting the divider edge on a timer write brought the total to
+  **63/66**. The three remaining cases depend on boot state and are tracked
+  in [the Game Boy ledger](https://github.com/rsemu/rsemu-dev-gb/blob/master/src/conformance.rs).
 - **A budget rarely lands on a tick boundary, and that has to be decided.** An
   event at PPU dot 82181 falls two-thirds of the way through a CPU cycle. The
   rule: **stop at the cycle boundary before, never drag a domain mid-cycle** —
@@ -2633,16 +2638,14 @@ the compute phases, which are where the ratio against QEMU is worst. And the
 wall-clock side was taken on a shared host at a load average near fifty, where
 a single repetition of the arm64 leg can flatter rsemu by nearly 2×.
 
-1. **x86's inlined memory path. The largest single item on any core.**
-   `cpu::x86::engine` publishes no `FastMem` plan at all, so *every* guest
-   access on this core takes the call out through `Exec::read_mem` to
-   `AddressSpace`: **22.34% of the profile, 146 host instructions per guest
-   instruction**, against an A64 that serves most of its accesses from an
-   inlined TLB probe. It is a frontend change rather than a wiring one — an x86
-   load's address is an *effective* address, so inlining means lowering the
-   segment fold into generated code. The row is 28.69% in the kernel phase as
-   far as that could be seen, so it is not an artefact of profiling the
-   decompressor.
+1. **Measure x86 memory accesses by execution mode.** In the original
+   profile, out-of-line memory accesses cost **22.34%** of host instructions
+   (146 per guest instruction). The [x86 lifter](https://github.com/rsemu/rsemu-cpu-x86/blob/master/src/lift.rs)
+   now recognizes flat CS, DS, ES and SS addressing in long mode. The
+   [engine](https://github.com/rsemu/rsemu-cpu-x86/blob/master/src/engine.rs)
+   supplies load and store plans. Measure how often generated code uses those
+   plans and separate segmented accesses and fallback costs before choosing
+   the next change.
 2. **Fewer replay events.** Replaying the deferred charges and boundaries
    (`flush_thunk`) is the largest row in two profiles and the second largest in
    the third — **21.66%** on A64 after the block-length work, **31.74%** on
@@ -2703,15 +2706,12 @@ a single repetition of the arm64 leg can flatter rsemu by nearly 2×.
    a host which is none of those gets a JIT at all. No number this project has
    published says anything about how fast rsemu is on an ARM laptop: the
    aarch64 backend has never been executed on one.
-7. **SMP emulation on native threads and wasm workers, with a correct memory
-   model.** Unchanged, and it is a *correctness* deliverable that happens to
-   live in the performance phase — its gate below is litmus tests and a stress
-   suite, not a ratio. What is in its way is recorded rather than assumed:
-   `RamStore` is a `Vec<AtomicU8>` and every access is a byte loop, so an
-   aligned load racing an aligned store can tear, and every data barrier still
-   retires as a no-op. Both are reachable only under `ThreadingMode::Parallel`,
-   which no shipped board selects by default
-   ([parallel execution](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/parallel-execution.md)).
+7. **Parallel memory on native threads and wasm workers.** The frontend
+   enables `ram-wide` by default. The [SMP tests](docs/status.md#parallel-memory)
+   cover aligned accesses at supported widths and exercise guest barriers.
+   The remaining work includes paired stores, racing plain writes during
+   conditional stores and the fallback for unsupported accesses. Repeat the
+   stress tests on weakly ordered hosts and threaded WebAssembly.
 
 **Gate:** published benchmark suite; **within 2× of QEMU wall-clock** on the
 committed workload set, on the reference host (**black-box comparison only** —
@@ -2826,14 +2826,14 @@ Recorded here because each will be tempting to violate around phase 5–6.
   black-box, per §1 — is QEMU. The phase
   gates exist so that value lands early: phase 3 is a shippable NES emulator,
   phase 5 a shippable RISC-V VM, phase 6 a shippable PC emulator.
-- **Compile time** at `--all-features` in one crate. Mitigated by the feature
-  discipline; escape hatch in §3.
+- **Build time and version skew.** Keep optional families behind features.
+  Exercise the local dependency graph and check published examples (§3).
 - **The purity rule vs. the host.** GPU, HVF, and WHPX cannot be reached without
   foreign code. The answer is explicit, labelled opt-in features — never a
   silent compromise.
 - **Determinism vs. SMP emulation.** Parallel guest execution is fundamentally at
-  odds with bit-reproducibility. Resolution: they are different modes; the
-  regression suite only ever runs deterministic mode.
+  odds with bit-reproducibility. Keep deterministic replay tests separate
+  from the repeated [parallel memory tests](docs/status.md#parallel-memory).
 - **Cross-origin isolation.** The threaded browser build needs COOP/COEP, which
   is not always obtainable. Mitigated by making the non-threaded configuration a
   supported, CI-tested target rather than a fallback nobody runs — but it is

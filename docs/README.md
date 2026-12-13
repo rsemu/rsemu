@@ -159,85 +159,39 @@ copied in. The hermetic tests beside them — which do run on every `cargo test`
 | [`rsemu-dev-mac`: `mac-plus`](https://github.com/rsemu/rsemu-dev-mac/blob/master/docs/platforms/mac-plus.md) | 68000 | Apple's Macintosh Plus ROM | **as far as the blinking insert-disk icon**, and not past it. The ROM chimes, sizes its megabyte, runs its memory test, finds the clock chip's battery flat and writes parameter RAM back, finishes the keyboard's Model Number handshake, draws the grey desktop with the arrow cursor, and then polls the drive six to eight times a second. Put an 800K image in and it starts the motor, takes two runs at reading it and puts it back out with the unreadable-disk cross. **It does not get a track off a disk with the ROM driving** — after the motor starts the ROM reads the tachometer in a tight loop for six virtual seconds and gives up — and that is ledger item 1. The drive itself reads: an image becomes 6-and-2 GCR bit cells and the IWM shifts them past its head, checked through the chip |
 | [`rsemu-dev-mac`: `mac-classic`](https://github.com/rsemu/rsemu-dev-mac/blob/master/docs/platforms/mac-classic.md) | 68000 | Apple's Macintosh Classic ROM | **boots Mac OS 6.0.8 off a 1.44 MB disk to the Finder desktop**: the happy Mac at about ten virtual seconds, "Welcome to Macintosh" at fifteen, and by seventy a desktop with the menu bar, the startup volume's icon in the top right corner and the Trash in the bottom right. The ROM sizes memory, initialises the SCC, sets its parameter RAM, resets the **Apple Desktop Bus** and walks all sixteen addresses asking each for register 3 - finding the keyboard at 2 and the mouse at 3 - probes the drive, sees that the mechanism is a **SuperDrive**, and switches the **SWIM** into **ISM mode**, whose register set is Apple's *SWIM Chip User's Reference* rev. 1.5 quoted register by register. With an empty drive it draws the blinking insert-disk icon instead. `rsemu-dev-mac/docs/platforms/mac-classic.md` has every quotation with its page, the four things inferred rather than quoted, and the measurements the document does not cover - which drive status line says "SuperDrive", why the separator syncs on `$A1` and not `$C2`, and why it must take the first of a field's three sync bytes |
 
-#### The caveat every SMP row is subject to
+#### SMP boards and parallel memory
 
-Five machine files declare two processors — `riscv-virt-smp`, `arm64-virt-smp`,
-`q35-linux-smp`, `pc-at-smp` and the synthetic `pc-apic` — and **their guest
-atomics are kept**. This was the tree's largest correctness defect until
-recently, and it was closed in two pieces because the two families of
-architecture break in different ways.
+The SMP boards include `riscv-virt-smp`, `arm64-virt-smp`, `q35-linux-smp`,
+`pc-at-smp` and the synthetic `pc-apic`. Deterministic execution runs guest
+instructions on one host thread. Choose `--threading parallel` or declare
+`threading parallel` in a machine file to run guests concurrently. The
+[parallel execution guide](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/parallel-execution.md)
+explains how this affects state hashes and testing. With `--accel kvm` the
+host CPU performs guest atomics.
 
-`core::space::monitor` is a **global exclusive monitor** on the address space,
-hooked at the single funnel every guest store, DMA burst and ROM load passes
-through, so an ordinary store by any observer breaks a covering reservation
-without the storing master knowing the monitor exists. Each core keeps its
-architectural reservation as before (`cpu::arm::a64`'s `State::exclusive`,
-`cpu::riscv`'s `reservation`) and a store-conditional now needs both. Granules
-are per architecture: 16 bytes on AArch64 (DDI 0487 B2.9, the smallest that
-holds a 128-bit `LDXP`), 8 on RISC-V (the naturally aligned XLEN word the
-reservation set must contain).
+The interpreter has three separate responsibilities.
 
-x86 needed a different primitive, and the reasoning is worth keeping: a
-reservation is *optimistic* and architecturally licensed to fail spuriously,
-which is what buys the monitor its lock-free table — but `LOCK CMPXCHG`/`XADD`/
-`XCHG` are *unconditional*, with no status flag and no retry loop in the guest
-to catch a failure, so building them on a spuriously-clearing monitor would
-produce a wrong answer rather than a retry. Instead a **bus lock**
-(`LockRank::BUS_LOCK`, immediately above `BUS` and below every bus fabric) is
-held across the read and the write of one locked instruction. The two compose
-without knowing about each other: a locked write still leaves through the store
-funnel, so it breaks reservations on the way past.
+* **Word access.** The frontend enables `ram-wide` by default. The
+  [core library](https://github.com/rsemu/rsemu-core/blob/master/src/space/store.rs)
+  leaves it off by default. With it enabled, aligned two- and four-byte RAM
+  accesses use a single host operation, as do aligned eight-byte accesses
+  on 64-bit hosts and wasm32. A multibyte access through the byte fallback
+  can tear even with a fence.
+* **Atomic updates.** Arm and RISC-V use a shared exclusive monitor along
+  with each CPU's local reservation. RISC-V also checks that RAM still holds
+  the value loaded by LR. A bus lock serializes participating operations such
+  as x86 `LOCK XADD`. In an earlier two-thread test, this gave 40,000 of
+  40,000 updates against 34,271 with the lock removed. Plain stores do not
+  take that lock. The [parallel memory results](status.md#parallel-memory)
+  describe the remaining race and limits on paired stores.
+* **Ordering.** The CPU implementations issue host fences for guest
+  barriers, including Arm `DMB` and `DSB`, RISC-V `FENCE` and x86 `MFENCE`.
+  See the [memory model notes](https://github.com/rsemu/rsemu-ir/blob/master/docs/techniques/memory-models.md)
+  and the [frontend litmus tests](../tests/memory_model_litmus.rs).
 
-**The evidence is numbers that used to come out wrong.** An AArch64
-`AtomicU32::fetch_add` loop over two cores landed 32,038 of 40,000; it lands
-40,000 now, and reverting the one check reproduces 32,038 exactly. Two x86
-interpreters on two host threads running `lock xadd` land 40,000 of 40,000,
-against 34,271 with the bus lock removed.
-
-**Two things remain open and a green SMP row still does not cover them**, and
-[`rsemu-ir`: `techniques/memory-models.md`](https://github.com/rsemu/rsemu-ir/blob/master/docs/techniques/memory-models.md) is where both are
-measured rather than asserted.
-
-* **Single-copy atomicity is not kept.** `RamStore` is a `Vec<AtomicU8>` and
-  every access to it is a byte loop, so a naturally aligned four-byte load
-  racing a naturally aligned four-byte store can return a mixture of the old
-  and the new word — a value all three architectures forbid (*Intel SDM* vol. 3
-  §9.1.1, ARM DDI 0487 B2.2.1, RISC-V Unprivileged ISA §1.4).
-  `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` catches it 117–361 times in sixty
-  thousand loads, and catches the read half of a `LOCK XADD` torn the same way
-  with the bus lock held throughout. So locked-against-*plain* is a special
-  case of a wider gap rather than the whole of it.
-* **This is *atomicity*, not *ordering*.** Ordering was the other half and is
-  now covered: `DMB`/`DSB`, RISC-V `FENCE` and `MFENCE`/`LFENCE`/`SFENCE` each
-  retire as a host `SeqCst` fence, `jit::x86` compiles `Opcode::FENCE` to an
-  `MFENCE`, and the bus lock behind an x86 `LOCK` prefix fences at both ends.
-  Omitting them was never harmless just because guest and host share an
-  architecture: an x86 host's store buffer performs exactly the store-then-load
-  reordering an x86 guest's `MFENCE` paid to remove, and
-  `rsemu-cpu-x86/tests/memory_model_costs.rs` produces the forbidden outcome tens to hundreds
-  of times in 200 000 rounds. `LDAR`/`STLR` on a64 are the one barrier pair
-  still issuing an ordinary access.
-
-**Both are reachable only under `ThreadingMode::Parallel`**, which is opt-in
-and not the default — `Deterministic` runs every guest on one host thread,
-where the finest interleaving there is is one whole instruction. That is what
-makes these documented boundaries rather than live defects, and it is the
-sentence that keeps every SMP row above honest. Separately, under `--accel kvm`
-the host's silicon performs the atomic, so an accelerated SMP boot remains
-evidence about the host rather than about this tree.
-
-That mode is now reachable two ways: `--threading parallel` on any board, and a
-`threading parallel` statement **in a machine file**, which is a claim about the
-hardware rather than about the run. No board in `machines/` declares one, and
-that is a decision — a state hash is refused outside a deterministic mode, so a
-shipped board that declared `parallel` would take itself out of the regression
-suite for everybody. `machines/tests/smp-parallel.machine` is the in-tree board
-that does, and `tests/parallel_smp_boards.rs` is what runs it: two RV64 harts,
-20 000 atomic increments each, no update lost, with a plain counter beside it
-losing 7 700–10 800 of 40 000 to prove the two really collided.
-[The parallel execution guide](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/parallel-execution.md) has the
-whole argument, including what a parallel run is checked by when a state hash
-is not available.
+The [parallel test board](../machines/tests/smp-parallel.machine) runs two
+RV64 harts. Its [integration tests](../tests/parallel_smp_boards.rs) check
+that both harts' 20,000 atomic increments survive contention.
 
 Boards with no page here — `pc-apic`, `spi-flash`, `spi-panel`, `oled-spi`,
 `tft-spi`, `arm926`, `a64-mini`, `mips-mini`, `z80-mini`, `m68k-mini`,

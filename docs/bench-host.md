@@ -5,6 +5,11 @@ MIPS, within 2× of QEMU, ≥ 80 % of native, 60 fps at a 99th-percentile frame
 time. A number without a machine and a workload is not a gate, so both live
 here, in version control, changed by pull request.
 
+The [December 2026 measurements](testing/performance-2026-12.md) cover
+the timer queue, IR execution, native code generation, frame times and
+STM32 boards on a shared development host. The reference gates below
+retain their original workloads and host.
+
 > **Status:** the **versus-QEMU** row is chosen, measured and published —
 > [`testing/benchmarks.md`](testing/benchmarks.md) has the workload set, the
 > method, the noise floor and the ratio, and the answer is that phase 8's gate

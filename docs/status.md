@@ -5,10 +5,9 @@ third-party software, and where each one stops, see [`boards.md`](boards.md).
 
 ## CPU cores
 
-**Ten CPU cores**, and a floating-point coprocessor beside the 680x0. Where a
-public corpus exists the number is measured, not claimed; where one does not,
-the row says what stands in for it rather than quietly leaving the impression of
-a number.
+The **12 CPU family crates** include several models per architecture.
+The table records results for the models with measured coverage. The
+[documentation index](README.md) lists the component repositories.
 
 | Core | Suite | Result |
 | --- | --- | --- |
@@ -23,7 +22,7 @@ a number.
 | Motorola 68000 | SingleStepTests 680x0 | all **124** instruction files pass all three checks — **1,000,058** vectors, state, cycles and bus trace |
 | Motorola 68010 / 68020 / 68030 / 68040 | the 68000 corpus, replayed on each | no public corpus exists for any of them, so every 68000 vector is run through each later model and **every disagreement must be a documented difference** — the 68010's format-`$8` frames, the 68020's misaligned operands and scaled index — or the test fails: **774,984** identical on the 68010 in state, cycles *and* trace, **731,457** on the 68EC020, the 68030 and the 68040 in state, nothing unexplained. [`rsemu-cpu-m68k/docs/cpu/m68k.md`](https://github.com/rsemu/rsemu-cpu-m68k/blob/master/docs/cpu/m68k.md) has the classification |
 | Motorola 68881 / 68882 | 133 `(argument, result)` pairs computed by GNU `bc -l` at `scale=110` | all **133 / 133** bit-identical — *correctly rounded*, not merely within an ulp, which is stricter than the part itself. M68881UM §4.3.2 bounds a real coprocessor's transcendentals at 64 units in the last place typically and 4096 at worst, and an error pattern that loose is not something to reproduce; `rsemu-float/src` is integer arithmetic rounded once, so the answer is the same on every host and in a browser |
-| Sharp SM83 (Game Boy) | blargg, mooneye | blargg `cpu_instrs` and `instr_timing` **12/12** on the assembled machine, empty ledger; Gekkio's acceptance suite **59/66**, with the other seven ledgered and argued — three of them need a boot ROM we cannot ship |
+| Sharp SM83 (Game Boy) | blargg, Mooneye | The assembled machine passes **12/12** blargg and **63/66** Mooneye DMG acceptance cases. The [ledger](https://github.com/rsemu/rsemu-dev-gb/blob/master/src/conformance.rs) records the missing boot state for `boot_div`, `boot_hwio` and `serial/boot_sclk_align`. |
 | ARMv5TE | ARM7TDMI corpus (v4T subset) | no public v5 corpus exists — see [`ROADMAP.md`](../ROADMAP.md) §12 |
 | ARMv7E-M | differential vs. our own ARMv5TE | every one of the 65,536 halfwords, twice: 83,597 encodings identical, 13,683 divergences *classified and asserted* rather than skipped |
 | AArch64 (A64) | a suite rsemu **builds**, because none exists to download | **9 / 9** guests, empty ledger, 393,763 charged bus accesses. Four of them take their expectations from `rustc`'s own const-evaluator — an independent IEEE-754 implementation — rather than from us; `fp_rules` and the timer are directed tests transcribed from DDI 0487 and are checked by mutation instead, which [`docs/testing/README.md`](testing/README.md) says out loud rather than counting them as conformance evidence |
@@ -31,11 +30,13 @@ a number.
 Every corpus is fetched by rsemu/.github's `scripts/fetch-testdata.sh`, never vendored, and
 gated behind an environment variable — a licensing rule as much as a size one.
 
-**Fifty-three machine files**, and `machines/` is where they live: a machine is
-described rather than compiled in. Which of them exists in a given binary is a
-feature set, and `rsemu machines` lists what *your* build has. Some are
-consoles, computers and microcontrollers; the rest are synthetic boards that
-exist so a subsystem has somewhere real to run.
+## Machine catalog
+
+The all-feature CLI listed **82 machines** on 2026-12-14, including synthetic
+test boards. Each family ships its own `machines/` directory. Some files are
+fixtures or templates, so count entries in the assembled catalog. Run
+`cargo run --all-features -- machines` for the full list or `rsemu machines`
+for the subset enabled in your installation.
 
 `nes-ntsc` and `nes-pal` pass **AccuracyCoin 141/141** — the whole-machine gate, run headlessly, with an
 empty known-failures ledger. `gameboy` runs blargg's suite on the assembled
@@ -50,3 +51,31 @@ RSMON
 >FF00
 FF00: D8 A2 FF 9A A9 7F 8D 12
 ```
+
+## Parallel memory
+
+With `ram-wide`, the x86, Arm and RISC-V tests require intact aligned loads
+for the widths backed by host atomics. The frontend tests exercised 20,000
+message-passing rounds each on RV64 and A64. On the same x86-64 host the
+byte-backed RV64 diagnostic observed 13 torn flags in one run of 80,000.
+These searches are sensitive to scheduling. A run with zero tears cannot
+establish a guarantee for a byte loop.
+
+The [RV64 store-conditional fix](https://github.com/rsemu/rsemu-cpu-riscv/commit/1b9053d)
+rechecks the reservation and compares the word against the value loaded by
+LR. The reproducer lost ordinary stores in 40 of 40 optimized runs before
+the change and in zero of 40 after it. A same-value write or an entire
+A → B → A sequence can still escape detection between the final reservation
+check and compare-exchange. Unaligned and unsupported widths can still tear.
+A64 `STXP` remains two stores.
+
+Run the mandatory wide checks and the separate byte-backed diagnostics with
+
+```sh
+cargo test --release --all-features --test memory_model_litmus
+cargo test --release --no-default-features --features std,cpu-riscv,cpu-arm-a64 \
+  --test memory_model_litmus -- --ignored --nocapture --test-threads=1 a_torn_flag
+```
+
+See the [December performance measurements](testing/performance-2026-12.md)
+for timing, translation and full-machine results.
