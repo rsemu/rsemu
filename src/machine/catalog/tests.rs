@@ -20,11 +20,11 @@ fn both_ats_take_the_generated_bios_and_nothing_else_does() {
     let image = generated_bios(entry.name, entry.name, entry.source).expect("an image");
     // Assembled for *this* board: the uniprocessor image is a different
     // ROM, because the tables in it say how many processors there are.
-    assert_ne!(image, crate::fw::pcbios::image());
+    assert_ne!(image, rsemu_fw_pcbios::pcbios::image());
     // And a description the firmware cannot read still gets one.
     assert_eq!(
         generated_bios("pc-at", "pc-at", "not a machine"),
-        Some(crate::fw::pcbios::image())
+        Some(rsemu_fw_pcbios::pcbios::image())
     );
 }
 
@@ -91,18 +91,18 @@ fn a_coupled_board_builds_under_parallel_threading() {
             .media
             .insert(*slot, fixture(entry.name, slot));
     }
-    options.realize.threading = Some(crate::core::sched::ThreadingMode::Parallel);
-    let m = crate::machine::build(entry.name, entry.source, &registry().unwrap(), &options)
+    options.realize.threading = Some(rsemu_core::sched::ThreadingMode::Parallel);
+    let m = rsemu_core::machine::build(entry.name, entry.source, &registry().unwrap(), &options)
         .unwrap_or_else(|e| panic!("a coupled board builds under parallel threading: {e}"));
     assert_eq!(
         m.threading_mode(),
-        crate::core::sched::ThreadingMode::Parallel
+        rsemu_core::sched::ThreadingMode::Parallel
     );
 }
 
 /// Which chunks two snapshots of the same machine disagree about.
 fn differing_chunks(a: &[u8], b: &[u8]) -> Vec<String> {
-    use crate::core::state::StateReader;
+    use rsemu_core::state::StateReader;
     let (ra, rb) = (
         StateReader::new(a).expect("a parses"),
         StateReader::new(b).expect("b parses"),
@@ -148,7 +148,7 @@ const RESUME_KNOWN_FAILURES: &[(&str, &str)] = &[];
 
 /// A smaller board, where the description offers the knob.
 ///
-/// [`Machine::save`](crate::machine::Machine::save) walks every byte of RAM
+/// [`Machine::save`](rsemu_core::machine::Machine::save) walks every byte of RAM
 /// and this test takes four snapshots of each board, so `arm64-virt`'s
 /// default half-gigabyte is two gigabytes of copying for a guest whose
 /// whole program is four instructions. `tests/workload` sizes `riscv-virt`
@@ -212,7 +212,7 @@ fn declared_size(source: &str, param: &str) -> Option<u64> {
 /// than it looks.
 #[test]
 fn every_shipped_machine_resumes_from_its_own_snapshot() {
-    use crate::core::clock::GlobalTime;
+    use rsemu_core::clock::GlobalTime;
     const SPAN: GlobalTime = GlobalTime::from_nanos(2_000_000);
     let mut report: Vec<String> = Vec::new();
     for entry in machines() {
@@ -227,7 +227,7 @@ fn every_shipped_machine_resumes_from_its_own_snapshot() {
             }
             options.resolve.params.extend(params.iter().cloned());
             let registry = registry().expect("a registry");
-            crate::machine::build(entry.name, entry.source, &registry, &options)
+            rsemu_core::machine::build(entry.name, entry.source, &registry, &options)
                 .unwrap_or_else(|e| panic!("{}: {e}", entry.name))
         };
         let (mut a, mut b) = (build(), build());
@@ -319,8 +319,8 @@ fn every_shipped_family_supplies_its_package_version() {
 /// once, in the first family (in [`compose`] order) whose catalog has it.
 #[test]
 fn each_family_alone_builds_its_boards() {
-    use crate::core::clock::GlobalTime;
     use alloc::collections::BTreeSet;
+    use rsemu_core::clock::GlobalTime;
     const SPAN: GlobalTime = GlobalTime::from_nanos(200_000);
     let full = compose().expect("the catalog composes");
     assert_eq!(full.machines(), machines().as_slice());
@@ -353,7 +353,7 @@ fn each_family_alone_builds_its_boards() {
                 options
             };
             let build = |c: &Catalog| {
-                crate::machine::build(
+                rsemu_core::machine::build(
                     entry.name,
                     entry.source,
                     c.registry(),
@@ -380,7 +380,7 @@ fn each_family_alone_builds_its_boards() {
 #[cfg(all(feature = "machine-apple1", feature = "machine-k210"))]
 #[test]
 fn catalog_build_is_build_catalog() {
-    use crate::core::clock::GlobalTime;
+    use rsemu_core::clock::GlobalTime;
     let composed = compose().expect("the catalog composes");
     for name in ["apple1", "k210"] {
         let entry = machine(name).expect("shipped");
@@ -477,8 +477,8 @@ struct CpuState {
 #[cfg(feature = "cpu-mos6502")]
 #[allow(dead_code)]
 fn cpu_state(machine: &Machine, path: &str) -> CpuState {
-    use crate::core::state::{Migrations, Source, StateReader};
-    let class = &crate::cpu::mos6502::CLASS;
+    use rsemu_core::state::{Migrations, Source, StateReader};
+    let class = &rsemu_cpu_mos6502::CLASS;
     let bytes = machine.save().expect("a machine saves");
     let reader = StateReader::new(&bytes).expect("well formed");
     let chunk = reader
@@ -513,8 +513,8 @@ fn cpu_state(machine: &Machine, path: &str) -> CpuState {
 /// One CPU-visible byte, read the way a debugger would.
 #[cfg(feature = "machine-nes")]
 fn peek(machine: &Machine, addr: u64) -> u8 {
-    use crate::core::space::MemAttrs;
-    use crate::core::value::Width;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
     machine
         .space("cpubus")
         .expect("cpubus")
@@ -549,7 +549,7 @@ fn the_reset_vector_is_fetched_and_executed() {
     assert!(before.reset_pending);
 
     machine
-        .run_for(crate::core::clock::GlobalTime::from_nanos(100_000))
+        .run_for(rsemu_core::clock::GlobalTime::from_nanos(100_000))
         .expect("runs");
 
     let after = cpu_state(&machine, "cpu");
@@ -561,7 +561,7 @@ fn the_reset_vector_is_fetched_and_executed() {
     // The reset sequence pushes nothing but decrements S three times, from
     // the power-on 0 — so $FD, and it sets I.
     assert_eq!(after.s, 0xfd);
-    assert_ne!(after.p & crate::cpu::mos6502::flags::I, 0);
+    assert_ne!(after.p & rsemu_cpu_mos6502::flags::I, 0);
     assert!(after.cycles >= 7 + 3, "reset plus at least one JMP");
     assert_eq!(after.faults, 0, "every access is answered");
 
@@ -572,9 +572,9 @@ fn the_reset_vector_is_fetched_and_executed() {
         .expect("cpubus")
         .write(
             0x0003,
-            crate::core::value::Width::U8,
+            rsemu_core::value::Width::U8,
             0xa5,
-            crate::core::space::MemAttrs::DEFAULT,
+            rsemu_core::space::MemAttrs::DEFAULT,
         )
         .expect("wram is writable");
     for base in [0x0000u64, 0x0800, 0x1000, 0x1800] {
@@ -588,7 +588,7 @@ fn the_reset_vector_is_fetched_and_executed() {
 fn a_running_nes_round_trips_through_a_snapshot() {
     let mut machine = build_catalog("nes-ntsc", &[("cart", MINIMAL_NROM)]).expect("a minimal cart");
     machine
-        .run_for(crate::core::clock::GlobalTime::from_nanos(100_000))
+        .run_for(rsemu_core::clock::GlobalTime::from_nanos(100_000))
         .expect("runs");
     let saved = machine.save().expect("saves");
     let hash = machine.state_hash().expect("hashes");
@@ -604,7 +604,7 @@ fn a_running_nes_round_trips_through_a_snapshot() {
 
     // And it keeps running identically from there — the point of a
     // deterministic snapshot, and what the cycle debt is carried for.
-    let span = crate::core::clock::GlobalTime::from_nanos(1_000_000);
+    let span = rsemu_core::clock::GlobalTime::from_nanos(1_000_000);
     machine.run_for(span).expect("runs");
     restored.run_for(span).expect("runs");
     assert_eq!(
@@ -654,13 +654,13 @@ fn a_real_cartridge_boots_and_executes() {
 
     // A frame's worth of virtual time. Deterministic: the same span always
     // retires the same number of cycles, whatever the host is doing.
-    let frame = crate::core::clock::GlobalTime::from_nanos(16_639_267);
+    let frame = rsemu_core::clock::GlobalTime::from_nanos(16_639_267);
     machine.run_for(frame).expect("the machine runs");
 
     let after = cpu_state(&machine, "cpu");
     let domain = machine
         .device("cpu")
-        .and_then(crate::machine::machine::DeviceEntry::domain)
+        .and_then(rsemu_core::machine::machine::DeviceEntry::domain)
         .expect("the cpu has a clock domain");
     let ticks = machine.clocks().ticks(domain).expect("a tick count");
 
@@ -718,7 +718,7 @@ fn a_real_cartridge_boots_and_executes() {
     let after = cpu_state(&machine, "cpu");
     let ppu_domain = machine
         .device("ppu")
-        .and_then(crate::machine::machine::DeviceEntry::domain)
+        .and_then(rsemu_core::machine::machine::DeviceEntry::domain)
         .expect("the ppu has a clock domain");
     let dots = machine.clocks().ticks(ppu_domain).expect("a dot count");
     let ticks = machine.clocks().ticks(domain).expect("a tick count");
@@ -760,8 +760,8 @@ fn a_real_cartridge_boots_and_executes() {
 /// counting them disturbs nothing.
 #[cfg(all(feature = "machine-nes", feature = "std"))]
 fn nametable_tiles(machine: &Machine) -> usize {
-    use crate::core::space::MemAttrs;
-    use crate::core::value::Width;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
     let space = machine.space("ppubus").expect("ppubus");
     (0..960u64)
         .filter(|i| {
@@ -813,7 +813,7 @@ fn vblank_is_reported_and_the_nmi_fires_once_a_frame() {
     let mut machine = build_catalog("nes-ntsc", &[("cart", &image)]).expect("a cart");
     // Six frames of virtual time. The first is spent in the warm-up
     // lockout, so `$2000` is only accepted from the second.
-    let frame = crate::core::clock::GlobalTime::from_nanos(16_639_267);
+    let frame = rsemu_core::clock::GlobalTime::from_nanos(16_639_267);
     for _ in 0..6 {
         machine.run_for(frame).expect("runs");
     }
@@ -850,18 +850,18 @@ fn vblank_is_reported_and_the_nmi_fires_once_a_frame() {
 #[cfg(all(feature = "machine-nes", feature = "dev-nes"))]
 #[test]
 fn a_debug_read_of_2002_advances_no_clock() {
-    use crate::core::space::MemAttrs;
-    use crate::core::value::Width;
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
 
     let mut machine = build_catalog("nes-ntsc", &[("cart", MINIMAL_NROM)]).expect("a cart");
     machine
-        .run_for(crate::core::clock::GlobalTime::from_nanos(1_000_000))
+        .run_for(rsemu_core::clock::GlobalTime::from_nanos(1_000_000))
         .expect("runs");
     // Catch-up did happen: the chip is standing exactly on its domain's
     // tick. Without that this test would pass vacuously.
     let domain = machine
         .device("ppu")
-        .and_then(crate::machine::machine::DeviceEntry::domain)
+        .and_then(rsemu_core::machine::machine::DeviceEntry::domain)
         .expect("the ppu has a clock domain");
     let before = ppu_dots(&machine);
     assert_eq!(before, machine.clocks().ticks(domain).expect("ticks"));
@@ -891,8 +891,8 @@ fn a_debug_read_of_2002_advances_no_clock() {
 /// The PPU's dot counter, out of its snapshot chunk.
 #[cfg(all(feature = "machine-nes", feature = "dev-nes"))]
 fn ppu_dots(machine: &Machine) -> u64 {
-    use crate::core::state::{Migrations, Source, StateReader};
-    let class = &crate::dev::ppu::NES_PPU_CLASS;
+    use rsemu_core::state::{Migrations, Source, StateReader};
+    let class = &rsemu_dev_nes::ppu::NES_PPU_CLASS;
     let bytes = machine.save().expect("a machine saves");
     let reader = StateReader::new(&bytes).expect("well formed");
     let chunk = reader
@@ -963,9 +963,9 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // different sizes — a 256-byte PROM socket against a 32 KiB EEPROM
         // — so the slot name alone does not decide it.
         #[cfg(feature = "machine-apple1")]
-        ("apple1", "rom") => crate::dev::apple1::RSMON,
+        ("apple1", "rom") => rsemu_dev_apple::apple1::RSMON,
         #[cfg(feature = "machine-beneater")]
-        ("beneater-6502", "rom") => crate::dev::wdc::RSMON_IMAGE,
+        ("beneater-6502", "rom") => rsemu_dev_apple::wdc::RSMON_IMAGE,
         // A firmware image that fits in eight bytes: `wfi` then a branch
         // back to it, so the catalog's "every shipped machine realizes"
         // check needs no download and no toolchain. `dev::riscv::tests`
@@ -994,9 +994,9 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         // gradient and enables the scanout engine. Assembled at compile
         // time by `dev::lcd::demo`, so it needs no toolchain either.
         #[cfg(feature = "machine-spi-panel")]
-        ("spi-panel", "firmware") => crate::dev::lcd::demo::PANEL_DEMO,
+        ("spi-panel", "firmware") => rsemu_dev_display::lcd::demo::PANEL_DEMO,
         #[cfg(feature = "machine-spi-flash")]
-        ("spi-flash", "firmware") => crate::dev::stm32::demo::SPI_FLASH_DEMO,
+        ("spi-flash", "firmware") => rsemu_dev_stm32::demo::SPI_FLASH_DEMO,
         // `B .` — the A64 branch-to-self, which is the whole four-byte
         // program needed to prove the board realizes and the core fetches.
         // `rsemu-dev-platform/tests/a64_mini_board.rs` supplies the one that does something.
@@ -1559,8 +1559,8 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
     feature = "machine-q35"
 ))]
 fn blank(len: usize) -> &'static [u8] {
-    use crate::core::sync::Global;
     use alloc::collections::BTreeMap;
+    use rsemu_core::sync::Global;
 
     // `Global`, not `Mutex`: this is a `static`, so libtest's threads reach
     // it as readily as one machine build does (`core::sync`). It also keeps
@@ -1580,7 +1580,7 @@ fn blank(len: usize) -> &'static [u8] {
 /// that neither ends nor wanders). Generated, never vendored.
 #[cfg(feature = "machine-gameboy")]
 fn minimal_gb() -> &'static [u8] {
-    use crate::core::sync::Global;
+    use rsemu_core::sync::Global;
 
     // Built once and leaked rather than written out as a `static` array,
     // because the header checksum is computed over the image and the
@@ -1592,7 +1592,7 @@ fn minimal_gb() -> &'static [u8] {
         return image;
     }
     let image: &'static [u8] =
-        crate::dev::gb::cart::synthetic_image(2, 0x00, 0x00, &[0x18, 0xfe]).leak();
+        rsemu_dev_gb::cart::synthetic_image(2, 0x00, 0x00, &[0x18, 0xfe]).leak();
     *slot = Some(image);
     image
 }

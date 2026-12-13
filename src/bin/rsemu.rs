@@ -7,7 +7,7 @@
 //! This is the one place in the tree that opens a file. Everything below it is
 //! `no_std`: a machine description arrives as text and a ROM image arrives as
 //! bytes bound to a named media slot, so the emulation core never learns what a
-//! path is (`CLAUDE.md`, and [`MediaTable`](rsemu::machine::MediaTable)).
+//! path is (`CLAUDE.md`, and [`MediaTable`](rsemu_core::machine::MediaTable)).
 
 use std::num::NonZeroUsize;
 use std::path::Path;
@@ -15,14 +15,15 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use rsemu::core::HostObjects;
-use rsemu::core::clock::GlobalTime;
-use rsemu::core::record::Recorder;
-use rsemu::core::sched::ThreadingMode;
-use rsemu::core::sync::{Global, GlobalGuard, LockRank};
-use rsemu::host::chardev::{CharDevice, CharPort, ports};
-use rsemu::host::terminal::Terminal;
-use rsemu::machine::{Catalog, Machine, catalog};
+use rsemu::machine::catalog;
+use rsemu_core::HostObjects;
+use rsemu_core::clock::GlobalTime;
+use rsemu_core::host::chardev::{CharDevice, CharPort, ports};
+use rsemu_core::machine::{Catalog, Machine};
+use rsemu_core::record::Recorder;
+use rsemu_core::sched::ThreadingMode;
+use rsemu_core::sync::{Global, GlobalGuard, LockRank};
+use rsemu_host::terminal::Terminal;
 
 const USAGE: &str = "\
 rsemu — a multiplatform emulator built bottom-up on a generic framework
@@ -130,7 +131,7 @@ RUN OPTIONS:
                         `threading` statement -- a claim about the board's
                         hardware, not about this run -- and this flag overrides
                         it. No shipped machine declares one. See
-                        docs/techniques/parallel-execution.md
+                        rsemu-core/docs/techniques/parallel-execution.md
     --accel <backend>   Run the machine's processors on the host's own silicon
                         instead of interpreting them. `kvm` is the one backend,
                         and it needs a build with `accel-kvm`, Linux, x86-64
@@ -372,7 +373,7 @@ fn main() -> ExitCode {
         "convert" => {
             eprintln!(
                 "rsemu: {}",
-                rsemu::Error::Unimplemented("the JSON projection (ROADMAP.md §5)")
+                rsemu_core::Error::Unimplemented("the JSON projection (ROADMAP.md §5)")
             );
             ExitCode::from(2)
         }
@@ -405,7 +406,7 @@ fn surplus(usage: &str, rest: &[String]) -> Option<ExitCode> {
 /// the board, the firmware and three hook tables; one composition answers all
 /// of them. A composition that fails is not cached — it is a bug in the build,
 /// and every caller reports it.
-fn shipped() -> rsemu::Result<&'static Catalog> {
+fn shipped() -> rsemu_core::Result<&'static Catalog> {
     static CATALOG: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
     if let Some(catalog) = CATALOG.get() {
         return Ok(catalog);
@@ -472,7 +473,7 @@ fn describe(class: Option<&str>) -> ExitCode {
         // The registry composes the "is its feature enabled?" message and the
         // near-miss suggestion; reproducing them here would be a second copy.
         let e = registry
-            .create(name, &rsemu::core::props::Props::new())
+            .create(name, &rsemu_core::props::Props::new())
             .expect_err("a class that is not there cannot construct");
         return fail(&e);
     };
@@ -546,7 +547,7 @@ struct RunArgs {
     /// `None` is off, which is the default and costs nothing: no detector is
     /// built, so every core's watch stays disarmed. There is no way to type a
     /// different threshold, deliberately —
-    /// [`DEFAULT_THRESHOLD`](rsemu::core::spin::DEFAULT_THRESHOLD) is chosen so
+    /// [`DEFAULT_THRESHOLD`](rsemu_core::spin::DEFAULT_THRESHOLD) is chosen so
     /// that no ordinary loop reaches it, and a caller who genuinely needs
     /// another number is writing Rust against `Machine::arm_spin_detector`
     /// rather than typing a command line.
@@ -624,7 +625,7 @@ fn run(args: &[String]) -> ExitCode {
     // one a Ctrl-C ends *through* rather than *around*. `Unavailable` is not an
     // error: a host with no facility for it keeps the disposition it always
     // had, which is what happened before this existed.
-    let _ = rsemu::host::signal::arm();
+    let _ = rsemu_core::host::signal::arm();
 
     // `rsemu run --help` is what a person types when `rsemu run` has just
     // told them an option is unknown, and answering *that* with "unknown
@@ -650,7 +651,7 @@ fn run(args: &[String]) -> ExitCode {
     // Kickstart or one still inside its DVD image.
     let mut images: Vec<(String, Vec<u8>)> = Vec::new();
     for (slot, path) in &parsed.media {
-        match rsemu::host::media::read(path) {
+        match rsemu_host::media::read(path) {
             Ok(loaded) => {
                 // A source with something to report says it once, naming the
                 // slot: what was decoded is not visible anywhere else, and
@@ -775,32 +776,30 @@ fn run(args: &[String]) -> ExitCode {
         images.push((String::from(catalog::GENERATED_BIOS_SLOT), image));
     }
 
-    let mut options = match shipped() {
-        Ok(c) => c.build_options(),
+    let catalog = match shipped() {
+        Ok(c) => c,
         Err(e) => return fail(&e),
     };
+    let mut options = catalog.build_options();
     for (key, value) in &parsed.params {
         options = options.with_param(key.clone(), value.clone());
     }
-    let registry = match shipped() {
-        Ok(c) => c.registry(),
-        Err(e) => return fail(&e),
-    };
+    let registry = catalog.registry();
 
     // Which media slots this description names, asked *before* the build so
     // that the three things below are said in terms of the command line
     // rather than discovered inside `realize`. A description that does not
     // resolve fails here with the report the build would have given: the same
     // text, the same `file:line:col`, the same caret.
-    let (named, optional) = match rsemu::machine::resolve_file_with(
+    let (named, optional) = match rsemu_core::machine::resolve_file_with(
         &name,
         &source,
         &mut &options.includes,
         &options.resolve,
     ) {
         Ok(resolved) => (
-            rsemu::machine::media_slots(&resolved, registry),
-            rsemu::machine::optional_media_slots(&resolved, registry),
+            rsemu_core::machine::media_slots(&resolved, registry),
+            rsemu_core::machine::optional_media_slots(&resolved, registry),
         ),
         Err(e) => return fail(&e),
     };
@@ -913,7 +912,7 @@ fn run(args: &[String]) -> ExitCode {
         }
     };
     if traces.wants_cpu()
-        && let Err(e) = rsemu::host::trace::install(&mut options)
+        && let Err(e) = rsemu_host::trace::install_hooks(&mut options, catalog.hooks().traces())
     {
         return fail(&e);
     }
@@ -940,7 +939,7 @@ fn run(args: &[String]) -> ExitCode {
         options.realize.recorder = Some(Arc::clone(recorder));
     }
 
-    let mut machine = match rsemu::machine::build(&name, &source, registry, &options) {
+    let mut machine = match rsemu_core::machine::build(&name, &source, registry, &options) {
         Ok(m) => m,
         // Front-end failures already carry `file:line:col` and a caret; realize
         // failures name the instance. Either way `{e}` is the whole report.
@@ -952,8 +951,8 @@ fn run(args: &[String]) -> ExitCode {
     // guest reports no disk. Say so rather than letting the user wonder why
     // their image did not boot.
     #[cfg(feature = "dev-blk")]
-    for slot in rsemu::dev::medium::names(&options.realize.hosts) {
-        if rsemu::dev::medium::get(&options.realize.hosts, &slot)
+    for slot in rsemu_core::dev::medium::names(&options.realize.hosts) {
+        if rsemu_core::dev::medium::get(&options.realize.hosts, &slot)
             .is_ok_and(|found| found.is_some_and(|s| s.is_occupied()))
         {
             eprintln!(
@@ -988,7 +987,7 @@ fn run(args: &[String]) -> ExitCode {
         });
         machine
             .scheduler_mut()
-            .set_pool(Arc::new(rsemu::core::sync::Pool::new(workers)));
+            .set_pool(Arc::new(rsemu_core::sync::Pool::new(workers)));
     }
 
     // The spin detector, armed before anything runs so the first quantum is
@@ -1016,7 +1015,7 @@ fn run(args: &[String]) -> ExitCode {
     // once. Every part of that is forced:
     //
     // * the display and the sound chip are handed over by
-    //   [`Captured::take`](rsemu::core::hosts::Captured::take), which empties
+    //   [`Captured::take`](rsemu_core::hosts::Captured::take), which empties
     //   the table — so a screenshot and a VNC session cannot each go and fetch
     //   their own, and whoever asks second gets "this machine has no display";
     // * a console sound chip's output ring holds a fraction of a second, so a
@@ -1225,8 +1224,8 @@ fn run(args: &[String]) -> ExitCode {
 fn deliver(
     machine: &Machine,
     args: &RunArgs,
-    scanout: Option<&dyn rsemu::host::display::Scanout>,
-    audio: Option<&rsemu::host::audio::AudioStream>,
+    scanout: Option<&dyn rsemu_core::host::display::Scanout>,
+    audio: Option<&rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
     traced: Traced<'_>,
     status: ExitCode,
@@ -1266,7 +1265,7 @@ fn open_recorder(args: &RunArgs) -> Result<Option<Arc<Recorder>>, ExitCode> {
                 eprintln!("rsemu: --replay-input: cannot read {path}: {e}");
                 ExitCode::FAILURE
             })?;
-            let log = rsemu::core::record::InputLog::decode(&bytes).map_err(|e| {
+            let log = rsemu_core::record::InputLog::decode(&bytes).map_err(|e| {
                 eprintln!("rsemu: --replay-input {path}: {e}");
                 ExitCode::from(2)
             })?;
@@ -1407,7 +1406,7 @@ fn check_writable(flag: &str, path: &str) -> Result<(), String> {
 /// function runs in async-signal context.
 ///
 /// What it does with the answer is
-/// [`SafePoint::request`](rsemu::core::sched::SafePoint::request), which is
+/// [`SafePoint::request`](rsemu_core::sched::SafePoint::request), which is
 /// `ROADMAP.md` §4.7's own call: a signal *asks* the machine to stop through
 /// the mechanism that already exists — a generation bump and a world exit flag
 /// every runnable checks at its next block boundary — rather than performing a
@@ -1422,10 +1421,10 @@ fn interrupted(machine: &Machine) -> bool {
     // Every loop asks this once per slice, which makes it the one cadence they
     // all share; the battery save rides on it. A failure is said and the run
     // goes on — the write at exit will try again and report again.
-    if let Some(Err(e)) = battery().as_mut().map(rsemu::host::nvram::Keeper::tick) {
+    if let Some(Err(e)) = battery().as_mut().map(rsemu_host::nvram::Keeper::tick) {
         eprintln!("rsemu: {e}");
     }
-    let Some(signal) = rsemu::host::signal::caught() else {
+    let Some(signal) = rsemu_core::host::signal::caught() else {
         return false;
     };
     // Once, however many loops ask: the four of them each ask once, but a
@@ -1438,7 +1437,7 @@ fn interrupted(machine: &Machine) -> bool {
         // leave the shell behind it in raw mode — no echo, no line editing —
         // if somebody pressed twice while a drive was flushing. Restored
         // here, the kill leaves a terminal that works.
-        rsemu::host::terminal::restore();
+        rsemu_host::terminal::restore();
         // A leading return in case a raw-mode console left the cursor mid-line.
         eprintln!("\rrsemu: {signal} — stopping, and flushing what the guest wrote");
     }
@@ -1453,11 +1452,11 @@ fn interrupted(machine: &Machine) -> bool {
 /// loops already calls with nothing but the machine. A `Global`, as every
 /// static lock in the crate is, at the machine's rank: a flush reads the
 /// cartridge, which takes the device's own lock beneath this one.
-static BATTERY: Global<Option<rsemu::host::nvram::Keeper>> =
+static BATTERY: Global<Option<rsemu_host::nvram::Keeper>> =
     Global::with_rank(LockRank::MACHINE, None);
 
 /// [`BATTERY`], held.
-fn battery() -> GlobalGuard<'static, Option<rsemu::host::nvram::Keeper>> {
+fn battery() -> GlobalGuard<'static, Option<rsemu_host::nvram::Keeper>> {
     BATTERY.lock()
 }
 
@@ -1468,7 +1467,7 @@ fn battery() -> GlobalGuard<'static, Option<rsemu::host::nvram::Keeper>> {
 /// whatever file happened to be beside the image would replay against
 /// whatever it had been overwritten with. A replay never writes back.
 fn open_battery(machine: &Machine, args: &RunArgs) -> Result<(), String> {
-    use rsemu::host::nvram::{Keeper, Place};
+    use rsemu_host::nvram::{Keeper, Place};
     if args.no_nvram || machine.battery_rams().is_empty() {
         return Ok(());
     }
@@ -1533,7 +1532,7 @@ fn finish(machine: &Machine, status: ExitCode) -> ExitCode {
     report_spin(machine);
     // The battery save is the same promise as a drive, made to a cartridge: a
     // game that saved expects to find it next time, Ctrl-C or not.
-    let status = match battery().as_mut().map(rsemu::host::nvram::Keeper::flush) {
+    let status = match battery().as_mut().map(rsemu_host::nvram::Keeper::flush) {
         Some(Err(e)) => {
             eprintln!("rsemu: writing the battery save at exit: {e}");
             ExitCode::FAILURE
@@ -1587,7 +1586,7 @@ fn report_spin(machine: &Machine) {
 struct Drive {
     slot: String,
     path: String,
-    options: rsemu::dev::blk::ImageOptions,
+    options: rsemu_dev_storage::blk::ImageOptions,
 }
 
 #[cfg(feature = "dev-blk")]
@@ -1604,18 +1603,18 @@ impl Drive {
         if path.is_empty() {
             return Err(format!("--drive {head}= needs a file"));
         }
-        let mut options = rsemu::dev::blk::ImageOptions::new();
+        let mut options = rsemu_dev_storage::blk::ImageOptions::new();
         for opt in parts {
             match opt.split_once('=') {
                 None if opt == "ro" || opt == "readonly" => options = options.read_only(true),
                 Some(("new", size)) => {
-                    let bytes = rsemu::core::props::parse_size(size)
+                    let bytes = rsemu_core::props::parse_size(size)
                         .map_err(|e| format!("--drive {head}: new={size}: {e}"))?;
                     options = options.create(bytes);
                 }
                 Some(("snapshot", policy)) => {
                     let chosen =
-                        rsemu::dev::medium::Snapshot::from_name(policy).ok_or_else(|| {
+                        rsemu_core::dev::medium::Snapshot::from_name(policy).ok_or_else(|| {
                             format!(
                                 "--drive {head}: snapshot={policy}: one of `capture`, `reference` \
                              or `refuse`"
@@ -1625,7 +1624,7 @@ impl Drive {
                 }
                 Some(("password", word)) => options = options.password(word),
                 Some(("cluster", size)) => {
-                    let bytes = rsemu::core::props::parse_size(size)
+                    let bytes = rsemu_core::props::parse_size(size)
                         .map_err(|e| format!("--drive {head}: cluster={size}: {e}"))?;
                     let bytes = u32::try_from(bytes)
                         .map_err(|_| format!("--drive {head}: cluster={size} is implausible"))?;
@@ -1647,12 +1646,15 @@ impl Drive {
 /// Before the machine is built, so the drive finds its medium waiting when it
 /// is constructed — and so a bad path fails before anything is realized.
 #[cfg(feature = "dev-blk")]
-fn install_drives(options: &rsemu::machine::BuildOptions, args: &RunArgs) -> rsemu::Result<()> {
+fn install_drives(
+    options: &rsemu_core::machine::BuildOptions,
+    args: &RunArgs,
+) -> rsemu_core::Result<()> {
     use std::sync::Arc;
     for drive in &args.drives {
         let image =
-            rsemu::dev::blk::Image::open(std::path::Path::new(&drive.path), &drive.options)?;
-        rsemu::dev::blk::install(&options.realize.hosts, &drive.slot, Arc::new(image))?;
+            rsemu_dev_storage::blk::Image::open(std::path::Path::new(&drive.path), &drive.options)?;
+        rsemu_dev_storage::blk::install(&options.realize.hosts, &drive.slot, Arc::new(image))?;
     }
     Ok(())
 }
@@ -1666,16 +1668,16 @@ fn install_drives(options: &rsemu::machine::BuildOptions, args: &RunArgs) -> rse
 /// its `register`.
 #[allow(unused_variables, unused_mut)]
 fn install_capture(
-    options: &mut rsemu::machine::BuildOptions,
+    options: &mut rsemu_core::machine::BuildOptions,
     args: &RunArgs,
-) -> rsemu::Result<()> {
-    rsemu::host::display::install_hooks(shipped()?.hooks().display(), options)?;
+) -> rsemu_core::Result<()> {
+    rsemu_core::host::display::install_hooks(shipped()?.hooks().display(), options)?;
     // The input devices whose sink needs a handle on the device itself (a
     // USB mouse, a resistive touch screen, the navi's buttons). Unconditional
     // for the same reason a display is: the interception constructs the same
     // device from the same properties and keeps an `Arc`, so whether a
     // frontend is listening cannot change what was built.
-    rsemu::host::input::install_hooks(shipped()?.hooks().input(), options)?;
+    rsemu_core::host::input::install_hooks(shipped()?.hooks().input(), options)?;
     // The sound chips, through the catalog's audio hooks, told whether
     // anybody is listening. A chip whose ring the host sizes (the NES's) is
     // sized for the whole run when recording — headroom, since a recording is
@@ -1687,10 +1689,10 @@ fn install_capture(
     // either way — `dev::gb::audio`'s tests hash a recorded Game Boy against
     // an unrecorded one, and `dev::amiga::paula`'s a recorded Paula.
     let request = match args.record_audio {
-        Some(_) => rsemu::host::audio::AudioRequest::for_run(args.span),
-        None => rsemu::host::audio::AudioRequest::idle(),
+        Some(_) => rsemu_core::host::audio::AudioRequest::for_run(args.span),
+        None => rsemu_core::host::audio::AudioRequest::idle(),
     };
-    rsemu::host::audio::install_hooks(shipped()?.hooks().audio(), options, &request)?;
+    rsemu_core::host::audio::install_hooks(shipped()?.hooks().audio(), options, &request)?;
     Ok(())
 }
 
@@ -1720,7 +1722,7 @@ fn install_capture(
 fn take_scanout(
     hosts: &HostObjects,
     machine: &Machine,
-) -> Option<Box<dyn rsemu::host::display::Scanout>> {
+) -> Option<Box<dyn rsemu_core::host::display::Scanout>> {
     // The hooks are in precedence order (`DisplayHook::rank`): a console's
     // or a computer's own video chip, then a generic `lcd.scanout` engine,
     // then a smart panel that keeps its own display RAM — after the engine,
@@ -1729,7 +1731,7 @@ fn take_scanout(
     // is showing the HAT: SeedSigner draws on its ST7789 over SPI and leaves
     // the VideoCore's framebuffer alone.
     let hooks = shipped().ok()?.hooks().display();
-    rsemu::host::display::take_scanout(hooks, hosts, machine)
+    rsemu_core::host::display::take_scanout(hooks, hosts, machine)
 }
 
 /// Write `--screenshot`'s PNG, reporting whether the run should still count as
@@ -1744,7 +1746,10 @@ fn take_scanout(
 /// for as long as it runs. `check_outputs` has already refused the two cases
 /// this cannot serve, so the arms below are what is left: an encoder that
 /// failed, and a file that would not open.
-fn write_screenshot(args: &RunArgs, scanout: Option<&dyn rsemu::host::display::Scanout>) -> bool {
+fn write_screenshot(
+    args: &RunArgs,
+    scanout: Option<&dyn rsemu_core::host::display::Scanout>,
+) -> bool {
     let Some(path) = args.screenshot.as_deref() else {
         return true;
     };
@@ -1756,7 +1761,8 @@ fn write_screenshot(args: &RunArgs, scanout: Option<&dyn rsemu::host::display::S
     }
     #[cfg(feature = "display-png")]
     {
-        use rsemu::host::display::{Surface, png};
+        use rsemu_core::host::display::Surface;
+        use rsemu_host::display::png;
         let Some(scanout) = scanout else {
             eprintln!("rsemu: --screenshot: this machine has no display");
             return false;
@@ -1803,9 +1809,9 @@ fn write_screenshot(args: &RunArgs, scanout: Option<&dyn rsemu::host::display::S
 fn take_audio(
     hosts: &HostObjects,
     machine: &Machine,
-) -> Option<Box<dyn rsemu::host::audio::AudioSource>> {
+) -> Option<Box<dyn rsemu_core::host::audio::AudioSource>> {
     let hooks = shipped().ok()?.hooks().audio();
-    rsemu::host::audio::take_source(hooks, hosts, machine)
+    rsemu_core::host::audio::take_source(hooks, hosts, machine)
 }
 
 /// How far a headless recording lets the machine run between drains.
@@ -1846,8 +1852,8 @@ fn open_recording(
     args: &RunArgs,
     hosts: &HostObjects,
     machine: &Machine,
-) -> Option<rsemu::host::audio::AudioStream> {
-    use rsemu::host::audio::{AudioStream, SampleFormat};
+) -> Option<rsemu_core::host::audio::AudioStream> {
+    use rsemu_core::host::audio::{AudioStream, SampleFormat};
     args.record_audio.as_ref()?;
     let source = take_audio(hosts, machine)?;
     let mut stream = AudioStream::new(source, args.audio_rate, SampleFormat::S16);
@@ -1870,9 +1876,9 @@ fn open_recording(
 fn run_headless(
     machine: &mut Machine,
     span: GlobalTime,
-    mut audio: Option<&mut rsemu::host::audio::AudioStream>,
+    mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
-) -> rsemu::Result<()> {
+) -> rsemu_core::Result<()> {
     let end = machine.now().saturating_add(span);
     while machine.now() < end {
         if interrupted(machine) {
@@ -1905,11 +1911,11 @@ fn run_headless(
 /// recording that could not be made is an error rather than a silence — and as
 /// with `--screenshot`, the case that has nothing to record was refused before
 /// the run by `check_outputs`.
-fn write_recording(args: &RunArgs, stream: Option<&rsemu::host::audio::AudioStream>) -> bool {
+fn write_recording(args: &RunArgs, stream: Option<&rsemu_core::host::audio::AudioStream>) -> bool {
     let Some(path) = args.record_audio.as_deref() else {
         return true;
     };
-    use rsemu::host::audio::wav;
+    use rsemu_core::host::audio::wav;
 
     let Some(stream) = stream else {
         eprintln!("rsemu: --record-audio: this machine has no audio device");
@@ -1999,7 +2005,7 @@ fn monitor_command(args: &[String]) -> ExitCode {
 /// the monitor's `step <n>` asks from inside a command that holds the machine.
 #[cfg(feature = "monitor")]
 fn signal_caught() -> bool {
-    rsemu::host::signal::caught().is_some()
+    rsemu_core::host::signal::caught().is_some()
 }
 
 #[cfg(feature = "monitor")]
@@ -2007,14 +2013,14 @@ fn monitor_session(
     machine: &mut Machine,
     args: &RunArgs,
     hosts: &HostObjects,
-    mut audio: Option<&mut rsemu::host::audio::AudioStream>,
+    mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
 ) -> ExitCode {
     use std::io::{BufRead, Write};
 
-    use rsemu::host::gdb::DebugTarget;
-    use rsemu::host::monitor::{Env, Flow, Monitor};
-    use rsemu::machine::Timeline;
+    use rsemu_core::machine::Timeline;
+    use rsemu_host::gdb::DebugTarget;
+    use rsemu_host::monitor::{Env, Flow, Monitor};
 
     // Rewind is periodic snapshot plus replay (§4.5), so it needs a recorder on
     // the machine and a timeline holding the keyframes. Both are attached here
@@ -2037,8 +2043,12 @@ fn monitor_session(
         None => None,
     };
 
+    let arches = match shipped() {
+        Ok(c) => c.hooks().gdb_arches(),
+        Err(e) => return fail(&e),
+    };
     let mut monitor = Monitor::new();
-    let mut target = rsemu::host::gdb::MachineTarget::new(machine, rsemu::host::gdb::arch::all());
+    let mut target = rsemu_host::gdb::MachineTarget::new(machine, arches);
     // The devices are told, exactly as a debugger tells them: a board's debug
     // unit turns this into the freeze lines that stop a watchdog resetting the
     // machine while somebody is reading it.
@@ -2051,13 +2061,13 @@ fn monitor_session(
     // first run so `pointer` is recorded like a VNC client's events.
     let input = timeline.as_ref().and_then(|t| {
         let recorder = Arc::clone(t.recorder());
-        let feed = Arc::new(rsemu::host::input::Feed::new());
+        let feed = Arc::new(rsemu_core::host::input::Feed::new());
         for sink in input_sinks(hosts) {
             feed.attach(sink);
         }
-        let channel = rsemu::host::input::channel("mon");
+        let channel = rsemu_core::host::input::channel("mon");
         recorder
-            .register(channel.clone(), rsemu::host::input::sink(&feed))
+            .register(channel.clone(), rsemu_core::host::input::sink(&feed))
             .ok()
             .map(|()| (recorder, channel))
     });
@@ -2168,11 +2178,15 @@ fn debug_session(
     addr: &str,
     port: Option<&Arc<CharPort>>,
     args: &RunArgs,
-    mut audio: Option<&mut rsemu::host::audio::AudioStream>,
+    mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
 ) -> ExitCode {
-    use rsemu::host::gdb::{ExitReason, GdbServer};
+    use rsemu_host::gdb::{ExitReason, GdbServer};
 
+    let arches = match shipped() {
+        Ok(c) => c.hooks().gdb_arches(),
+        Err(e) => return fail(&e),
+    };
     let mut server = match GdbServer::bind(addr) {
         Ok(s) => s,
         Err(e) => {
@@ -2211,7 +2225,7 @@ fn debug_session(
                 .space_index()
                 .and_then(|i| machine.spaces().get(i))
                 .map(|entry| entry.space().bits());
-            let Some(arch) = rsemu::host::gdb::arch::for_cpu(entry.class().name, bits) else {
+            let Some(arch) = rsemu_core::debug::for_cpu(arches, entry.class().name, bits) else {
                 continue;
             };
             thread += 1;
@@ -2236,36 +2250,35 @@ fn debug_session(
     }
 
     let terminal = port.map(|_| Terminal::open());
-    let status =
-        match rsemu::host::gdb::serve(machine, rsemu::host::gdb::arch::all(), &mut server, |m| {
-            // A debugger owns when the machine advances, but not whether the
-            // process may be asked to stop: `SIGTERM` ends a session that no
-            // client is driving just as it ends a free-running one.
-            if interrupted(m) {
+    let status = match rsemu_host::gdb::serve(machine, arches, &mut server, |m| {
+        // A debugger owns when the machine advances, but not whether the
+        // process may be asked to stop: `SIGTERM` ends a session that no
+        // client is driving just as it ends a free-running one.
+        if interrupted(m) {
+            return false;
+        }
+        // Once a turn, which under a client that has said `continue` is once
+        // per free-running slice — ten milliseconds of virtual time, the same
+        // bound `DRAIN_SLICE` is chosen for. A halted machine produces no
+        // samples, so a session spent single-stepping simply drains nothing.
+        if let Some(stream) = audio.as_mut() {
+            stream.pull();
+        }
+        drains.pump();
+        if let (Some(term), Some(port)) = (terminal.as_ref(), port) {
+            term.pump(port);
+            if term.interrupted() {
                 return false;
             }
-            // Once a turn, which under a client that has said `continue` is once
-            // per free-running slice — ten milliseconds of virtual time, the same
-            // bound `DRAIN_SLICE` is chosen for. A halted machine produces no
-            // samples, so a session spent single-stepping simply drains nothing.
-            if let Some(stream) = audio.as_mut() {
-                stream.pull();
-            }
-            drains.pump();
-            if let (Some(term), Some(port)) = (terminal.as_ref(), port) {
-                term.pump(port);
-                if term.interrupted() {
-                    return false;
-                }
-            }
-            true
-        }) {
-            Ok(ExitReason::Killed | ExitReason::Stopped) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("rsemu: {e}");
-                ExitCode::FAILURE
-            }
-        };
+        }
+        true
+    }) {
+        Ok(ExitReason::Killed | ExitReason::Stopped) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("rsemu: {e}");
+            ExitCode::FAILURE
+        }
+    };
     if let Some(term) = terminal {
         term.flush();
     }
@@ -2362,7 +2375,7 @@ fn serving_vnc(args: &RunArgs) -> bool {
 ///
 /// # Why a run has to touch ports nobody asked about
 ///
-/// A `CharPort` holds [`PORT_CAPACITY`](rsemu::host::chardev::PORT_CAPACITY)
+/// A `CharPort` holds [`PORT_CAPACITY`](rsemu_core::host::chardev::PORT_CAPACITY)
 /// bytes and then pushes back, and pushing back is not a formality: a
 /// `uart.ns16550` whose port will not take a byte holds it in the transmit
 /// register with `THRE` clear, which is what the real part does and which stops
@@ -2580,9 +2593,9 @@ struct Traces {
     /// One entry per destination — `None` is stdout — with the channels whose
     /// rows go into it. Channels sharing a destination share one table, because
     /// a table is named rows and rows do not collide.
-    outputs: Vec<(Option<String>, Vec<rsemu::core::trace::Channel>)>,
+    outputs: Vec<(Option<String>, Vec<rsemu_core::trace::Channel>)>,
     /// Every channel named, once each, in the order `Channel::ALL` lists them.
-    channels: Vec<rsemu::core::trace::Channel>,
+    channels: Vec<rsemu_core::trace::Channel>,
 }
 
 /// `--trace`'s tables, and the capture table they read the processors out of.
@@ -2593,7 +2606,7 @@ struct Traces {
 #[derive(Debug, Clone, Copy)]
 struct Traced<'a> {
     traces: &'a Traces,
-    hosts: &'a rsemu::core::hosts::HostObjects,
+    hosts: &'a rsemu_core::hosts::HostObjects,
 }
 
 impl Traces {
@@ -2609,7 +2622,7 @@ impl Traces {
     /// (`check_outputs`): a flag that cannot be honoured is refused, not
     /// ignored.
     fn open(args: &RunArgs) -> Result<Traces, String> {
-        use rsemu::core::trace::Channel;
+        use rsemu_core::trace::Channel;
 
         let mut out = Traces::default();
         // A monitor session turns every channel on with no destination: its
@@ -2621,7 +2634,7 @@ impl Traces {
         // changes nothing the guest does — `tests/cli_trace.rs` is the
         // standing proof of that, and `tests/cli_monitor.rs` checks the same
         // hash through this path.
-        if args.mon && rsemu::host::trace::available() {
+        if args.mon && rsemu_host::trace::available() {
             out.channels = Channel::ALL.to_vec();
             if args.accel.is_some() {
                 out.channels
@@ -2631,7 +2644,7 @@ impl Traces {
         if args.trace.is_empty() {
             return Ok(out);
         }
-        if !rsemu::host::trace::available() {
+        if !rsemu_host::trace::available() {
             return Err(String::from(
                 "--trace: this build has no counters; rebuild with the `trace` feature",
             ));
@@ -2707,15 +2720,15 @@ impl Traces {
 
     /// The channels an accelerated run cannot answer: `cpu` because nothing is
     /// translated, `exc` because nothing here sees an exception delivered.
-    const NOT_UNDER_ACCEL: [rsemu::core::trace::Channel; 2] = [
-        rsemu::core::trace::Channel::CPU,
-        rsemu::core::trace::Channel::EXC,
+    const NOT_UNDER_ACCEL: [rsemu_core::trace::Channel; 2] = [
+        rsemu_core::trace::Channel::CPU,
+        rsemu_core::trace::Channel::EXC,
     ];
 
     /// Whether the per-processor counters were asked for, which is the only
     /// channel that needs its constructors intercepted before the build.
     fn wants_cpu(&self) -> bool {
-        self.channels.contains(&rsemu::core::trace::Channel::CPU)
+        self.channels.contains(&rsemu_core::trace::Channel::CPU)
     }
 
     /// Start counting.
@@ -2724,7 +2737,7 @@ impl Traces {
     /// *construction* did — a reset, a ROM load — is counted as something the
     /// run did.
     fn start(&self) {
-        rsemu::host::trace::enable(&self.channels);
+        rsemu_host::trace::enable(&self.channels);
     }
 
     /// Write every table, reporting whether the run should still count as a
@@ -2735,12 +2748,12 @@ impl Traces {
     fn finish(
         &self,
         machine: &Machine,
-        hosts: &rsemu::core::hosts::HostObjects,
+        hosts: &rsemu_core::hosts::HostObjects,
         quiet: bool,
     ) -> bool {
         let mut ok = true;
         for (path, channels) in &self.outputs {
-            let text = rsemu::host::trace::collect(machine, hosts, channels).render();
+            let text = rsemu_host::trace::collect(machine, hosts, channels).render();
             match path {
                 Some(path) => match std::fs::write(path, text.as_bytes()) {
                     Ok(()) => {
@@ -2799,7 +2812,7 @@ fn interact(
     machine: &mut Machine,
     console: &Console,
     args: &RunArgs,
-    mut audio: Option<&mut rsemu::host::audio::AudioStream>,
+    mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
 ) -> ExitCode {
     let port = &console.port;
@@ -2936,12 +2949,12 @@ fn interact(
 /// The input sinks a live frontend feeds: whichever of a keyboard, pads and
 /// pointers this board opened. Shared by `--vnc` and `--window`.
 #[cfg(any(feature = "vnc", feature = "window", feature = "monitor"))]
-fn input_sinks(hosts: &HostObjects) -> Vec<Arc<dyn rsemu::host::input::InputSink>> {
-    let mut sinks: Vec<Arc<dyn rsemu::host::input::InputSink>> = Vec::new();
+fn input_sinks(hosts: &HostObjects) -> Vec<Arc<dyn rsemu_core::host::input::InputSink>> {
+    let mut sinks: Vec<Arc<dyn rsemu_core::host::input::InputSink>> = Vec::new();
 
     // The keyboard, if this machine has one.
-    if let Ok(Some(port)) = rsemu::host::chardev::ports::get(hosts, "keyboard") {
-        sinks.push(Arc::new(rsemu::host::input::KeyboardSink::new(port)));
+    if let Ok(Some(port)) = rsemu_core::host::chardev::ports::get(hosts, "keyboard") {
+        sinks.push(Arc::new(rsemu_core::host::input::KeyboardSink::new(port)));
     }
     // The controllers, if it has those instead. Whichever console's they are:
     // all of them file their port under the same `pad` host kind, so each
@@ -2950,8 +2963,8 @@ fn input_sinks(hosts: &HostObjects) -> Vec<Arc<dyn rsemu::host::input::InputSink
     // System's *names* and then failed the downcast in silence, which is a
     // screen with no buttons.
     if let Ok(catalog) = shipped() {
-        if let Some(pad) = rsemu::host::input::take_pad(catalog.hooks().pads(), hosts) {
-            sinks.push(Arc::new(rsemu::host::input::PadPortSink::new(pad, 0)));
+        if let Some(pad) = rsemu_core::host::input::take_pad(catalog.hooks().pads(), hosts) {
+            sinks.push(Arc::new(rsemu_core::host::input::PadPortSink::new(pad, 0)));
         }
         // Everything else this board opened, through the families' input
         // hooks in their order: a USB mouse; an Amiga's keyboard and mouse
@@ -2963,7 +2976,7 @@ fn input_sinks(hosts: &HostObjects) -> Vec<Arc<dyn rsemu::host::input::InputSink
         // pointer's left button; and a board's own buttons — the navi's on
         // function keys, a keypad matrix or the keys over an STM32 TSC's
         // electrodes, by name.
-        sinks.extend(rsemu::host::input::open_sinks(
+        sinks.extend(rsemu_core::host::input::open_sinks(
             catalog.hooks().input(),
             hosts,
         ));
@@ -2977,10 +2990,10 @@ fn window_session(
     machine: &mut Machine,
     args: &RunArgs,
     hosts: &HostObjects,
-    scanout: Option<Box<dyn rsemu::host::display::Scanout>>,
+    scanout: Option<Box<dyn rsemu_core::host::display::Scanout>>,
     drains: &mut Drains,
 ) -> ExitCode {
-    use rsemu::host::window::WindowSession;
+    use rsemu_host::window::WindowSession;
 
     let Some(scanout) = scanout else {
         eprintln!("rsemu: --window: this machine has no display to show");
@@ -3036,11 +3049,11 @@ fn vnc_session(
     machine: &mut Machine,
     args: &RunArgs,
     hosts: &HostObjects,
-    scanout: Option<Box<dyn rsemu::host::display::Scanout>>,
-    audio: Option<rsemu::host::audio::AudioStream>,
+    scanout: Option<Box<dyn rsemu_core::host::display::Scanout>>,
+    audio: Option<rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
 ) -> ExitCode {
-    use rsemu::host::vnc::{VncServer, VncSession};
+    use rsemu_host::vnc::{VncServer, VncSession};
 
     let addr = args.vnc.as_deref().unwrap_or(":5900");
     let Some(scanout) = scanout else {
@@ -3171,7 +3184,7 @@ fn builtin_firmware(machine: &str) -> Option<Vec<u8>> {
         .unwrap_or_else(|| machine.rsplit('/').next().unwrap_or(machine));
     match stem {
         #[cfg(feature = "machine-spi-panel")]
-        "spi-panel" => Some(rsemu::dev::lcd::demo::PANEL_DEMO.to_vec()),
+        "spi-panel" => Some(rsemu_dev_display::lcd::demo::PANEL_DEMO.to_vec()),
         _ => {
             let _ = stem;
             None
@@ -3184,7 +3197,7 @@ fn builtin_rom(monitor: Option<&str>, machine: &str) -> Result<Option<Vec<u8>>, 
     // answered from the module that has it rather than per machine.
     #[cfg(feature = "dev-wdc")]
     if monitor == Some("wozmon") {
-        return Ok(Some(rsemu::dev::wdc::WOZMON_IMAGE.to_vec()));
+        return Ok(Some(rsemu_dev_apple::wdc::WOZMON_IMAGE.to_vec()));
     }
     if let Some(name) = monitor
         && name != "rsmon"
@@ -3206,9 +3219,9 @@ fn builtin_rom(monitor: Option<&str>, machine: &str) -> Result<Option<Vec<u8>>, 
         .unwrap_or_else(|| machine.rsplit('/').next().unwrap_or(machine));
     match stem {
         #[cfg(feature = "dev-wdc")]
-        "beneater-6502" => Ok(Some(rsemu::dev::wdc::RSMON_IMAGE.to_vec())),
+        "beneater-6502" => Ok(Some(rsemu_dev_apple::wdc::RSMON_IMAGE.to_vec())),
         #[cfg(feature = "dev-apple1")]
-        "apple1" => Ok(Some(rsemu::dev::apple1::RSMON.to_vec())),
+        "apple1" => Ok(Some(rsemu_dev_apple::apple1::RSMON.to_vec())),
         _ => Ok(None),
     }
 }
@@ -3306,7 +3319,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             }
             "--for" => {
                 let text = value(arg)?;
-                let d = rsemu::core::props::parse_duration(&text)
+                let d = rsemu_core::props::parse_duration(&text)
                     .map_err(|e| format!("--for {text}: {e}"))?;
                 // The timeline is in 2^-64-second units and durations are in
                 // picoseconds; nanoseconds is the unit both agree on.
@@ -3389,7 +3402,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
                 }
                 out.trace.push((what.to_string(), path));
             }
-            "--spin-detect" => out.spin = Some(rsemu::core::spin::DEFAULT_THRESHOLD),
+            "--spin-detect" => out.spin = Some(rsemu_core::spin::DEFAULT_THRESHOLD),
             "--screenshot" => out.screenshot = Some(value(arg)?),
             "--record-audio" => out.record_audio = Some(value(arg)?),
             "--audio-rate" => {
@@ -3541,7 +3554,7 @@ fn parse_accel(text: &str) -> Result<String, String> {
 /// Open the backend `--accel` named, and put it in front of the board's
 /// processors.
 ///
-/// [`AccelCpus::install`](rsemu::accel::cpu::AccelCpus::install) replaces the
+/// [`AccelCpus::install`](rsemu_accel::cpu::AccelCpus::install) replaces the
 /// binding for `cpu.x86`, so the machine file is used verbatim — `engine =
 /// "interp"` and all — and what changes is what is underneath it. The returned
 /// handle is what keeps the VM and its vCPUs open: the host object holds its
@@ -3559,8 +3572,8 @@ fn parse_accel(text: &str) -> Result<String, String> {
 #[cfg(all(feature = "accel-kvm", target_os = "linux", target_arch = "x86_64"))]
 fn open_accel(
     parsed: &RunArgs,
-    options: &mut rsemu::machine::BuildOptions,
-) -> Result<Option<Arc<rsemu::accel::cpu::AccelCpus>>, rsemu::Error> {
+    options: &mut rsemu_core::machine::BuildOptions,
+) -> Result<Option<Arc<rsemu_accel::cpu::AccelCpus>>, rsemu_core::Error> {
     if parsed.accel.is_none() {
         return Ok(None);
     }
@@ -3568,7 +3581,7 @@ fn open_accel(
     // has already put the machine in `ThreadingMode::Accel` — which
     // `AccelCpus::open` checks for itself, because a backend that trusted its
     // caller about reproducibility would be the wrong place to find out.
-    let accel = rsemu::accel::cpu::AccelCpus::open(parsed.threading.0)?;
+    let accel = rsemu_accel::cpu::AccelCpus::open(parsed.threading.0)?;
     accel.install(&mut options.bindings);
     Ok(Some(accel))
 }
@@ -3581,11 +3594,11 @@ fn open_accel(
 #[cfg(not(all(feature = "accel-kvm", target_os = "linux", target_arch = "x86_64")))]
 fn open_accel(
     parsed: &RunArgs,
-    _options: &mut rsemu::machine::BuildOptions,
-) -> Result<Option<()>, rsemu::Error> {
+    _options: &mut rsemu_core::machine::BuildOptions,
+) -> Result<Option<()>, rsemu_core::Error> {
     match parsed.accel.as_deref() {
         None => Ok(None),
-        Some(backend) => Err(rsemu::Error::Accel(format!(
+        Some(backend) => Err(rsemu_core::Error::Accel(format!(
             "--accel {backend}: this build has no acceleration backend; it needs \
              `--features accel-kvm` on Linux/x86-64"
         ))),
@@ -3662,7 +3675,7 @@ fn describe_machine(machine: &Machine) {
 /// `eject` change it while the machine runs.
 #[cfg(feature = "dev-medium")]
 fn describe_media(machine: &Machine) {
-    for device in rsemu::dev::medium::attached(machine) {
+    for device in rsemu_core::dev::medium::attached(machine) {
         let bays = device.port.bays();
         let one = bays.len() == 1;
         for bay in bays {
@@ -3740,7 +3753,7 @@ fn summarise(machine: &Machine) {
 }
 
 /// Print an error the way §5 promises and exit non-zero.
-fn fail(e: &rsemu::Error) -> ExitCode {
+fn fail(e: &rsemu_core::Error) -> ExitCode {
     eprintln!("rsemu: {e}");
     ExitCode::FAILURE
 }

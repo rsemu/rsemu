@@ -9,24 +9,24 @@
 
 #[cfg(feature = "dev-amiga")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-amiga")))]
-pub use crate::dev::amiga::audio as amiga;
+pub use rsemu_dev_amiga::amiga::audio as amiga;
 
 #[cfg(feature = "dev-gb")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-gb")))]
-pub use crate::dev::gb::audio as gb;
+pub use rsemu_dev_gb::audio as gb;
 
 #[cfg(feature = "dev-mac")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-mac")))]
-pub use crate::dev::mac::audio as mac;
+pub use rsemu_dev_mac::audio as mac;
 
 #[cfg(feature = "dev-nes")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-nes")))]
-pub use crate::dev::apu::audio as nes;
+pub use rsemu_dev_nes::apu::audio as nes;
 
 #[cfg(feature = "dev-sms")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-sms")))]
-pub use crate::dev::sms::audio as sms;
+pub use rsemu_dev_sms::audio as sms;
 
 #[cfg(feature = "dev-snes")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-snes")))]
-pub use crate::dev::snes::audio as snes;
+pub use rsemu_dev_snes::audio as snes;

@@ -23,7 +23,7 @@ fn the_catalog_carries_every_consoles_pad_hook() {
     want.sort_unstable();
     assert_eq!(names, want);
     // A build with no machine opened has no pads to find.
-    assert!(take_pad(PAD_HOOKS, &crate::core::HostObjects::new()).is_none());
+    assert!(take_pad(PAD_HOOKS, &rsemu_core::HostObjects::new()).is_none());
 }
 
 /// The seam's own sink, over a port found through a hook, holds what the
@@ -32,8 +32,8 @@ fn the_catalog_carries_every_consoles_pad_hook() {
 #[test]
 fn a_hook_finds_the_pad_a_machine_opened() {
     use super::super::PadPortSink;
-    use crate::dev::nes::input::{buttons, pads};
-    let hosts = crate::core::HostObjects::new();
+    use rsemu_dev_nes::input::{buttons, pads};
+    let hosts = rsemu_core::HostObjects::new();
     let pad = pads::open(&hosts, "pad").expect("a pad port");
     let port = take_pad(PAD_HOOKS, &hosts).expect("the hook finds it");
     let sink = PadPortSink::new(port, 1);
@@ -73,7 +73,7 @@ fn the_compat_sink_is_send_and_sync() {
 #[test]
 fn the_host_button_order_is_the_nes_shift_registers() {
     use super::super::buttons;
-    use crate::dev::nes::input::buttons as nes;
+    use rsemu_dev_nes::input::buttons as nes;
     assert_eq!(
         [
             buttons::A,
@@ -104,7 +104,7 @@ fn the_host_button_order_is_the_nes_shift_registers() {
 #[cfg(feature = "dev-nes")]
 #[test]
 fn a_pad_holds_what_is_pressed_and_releases_what_is_not() {
-    use crate::dev::nes::input::{Pad, buttons};
+    use rsemu_dev_nes::input::{Pad, buttons};
     let pad = Arc::new(Pad::new());
     let sink = PadSink::new(Pads::Nes(pad.clone()), 0);
     sink.deliver(InputEvent::Key {
@@ -131,7 +131,7 @@ fn a_pad_holds_what_is_pressed_and_releases_what_is_not() {
 #[test]
 fn a_snes_pad_gets_twelve_buttons_in_its_own_order() {
     use super::super::buttons;
-    use crate::dev::snes::input::{Pad, buttons as snes};
+    use rsemu_dev_snes::input::{Pad, buttons as snes};
     let pad = Arc::new(Pad::new());
     let sink = PadSink::new(Pads::Snes(pad.clone()), 1);
     for key in *b"xsqwaz" {
@@ -155,7 +155,7 @@ fn a_snes_pad_gets_twelve_buttons_in_its_own_order() {
 #[cfg(feature = "dev-gb")]
 #[test]
 fn a_game_boy_gets_its_own_bit_order() {
-    use crate::dev::gb::joypad::{Button, GbPad};
+    use rsemu_dev_gb::joypad::{Button, GbPad};
     let pad = Arc::new(GbPad::new());
     let sink = PadSink::new(Pads::Gb(pad.clone()), 0);
     sink.deliver(InputEvent::Key {
@@ -188,8 +188,8 @@ fn a_game_boy_gets_its_own_bit_order() {
 #[cfg(feature = "dev-sms")]
 #[test]
 fn a_master_system_start_is_the_consoles_pause_switch() {
-    use crate::core::wire::{Level, Wire, WireId, WireSource};
-    use crate::dev::sms::io::{Button, Nationalisation, SmsIo, SmsPads};
+    use rsemu_core::wire::{Level, Wire, WireId, WireSource};
+    use rsemu_dev_sms::io::{Button, Nationalisation, SmsIo, SmsPads};
 
     let pads = Arc::new(SmsPads::new(Nationalisation::Export));
     // The Pause pin has no getter on the pad port, so the only way to see it

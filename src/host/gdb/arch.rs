@@ -1,9 +1,9 @@
 //! Per-CPU register maps, and the target descriptions generated from them:
 //! the umbrella's view of every map this build has.
 //!
-//! The types are [`core::debug`](crate::core::debug)'s, and the maps live with
+//! The types are [`core::debug`](rsemu_core::debug)'s, and the maps live with
 //! their cores (`cpu::<x>::gdb`), each registered into a
-//! [`Catalog`](crate::machine::Catalog) by its core's `register`
+//! [`Catalog`](rsemu_core::machine::Catalog) by its core's `register`
 //! (`docs/split/design.md` §2.3). The stub serves whatever slice of maps it is
 //! handed — [`MachineTarget::new`](super::MachineTarget::new) takes one — so it
 //! names no core.
@@ -12,50 +12,50 @@
 //! every map under its old name, and [`for_class`], [`for_cpu`] and [`all`]
 //! over the whole build's set. It is the umbrella's, which is why it may name
 //! every core; a downstream with its own catalog asks
-//! [`Hooks::gdb_arches`](crate::machine::compose::Hooks::gdb_arches) instead.
+//! [`Hooks::gdb_arches`](rsemu_core::machine::compose::Hooks::gdb_arches) instead.
 
-pub use crate::core::debug::{Access, Arch, Computed, Feature, RegDesc, RegType, RetireCounter};
+pub use rsemu_core::debug::{Access, Arch, Computed, Feature, RegDesc, RegType, RetireCounter};
 
 #[cfg(feature = "cpu-arm-a64")]
-pub use crate::cpu::arm::gdb::A64;
+pub use rsemu_cpu_arm::gdb::A64;
 #[cfg(feature = "cpu-arm-aprofile")]
-pub use crate::cpu::arm::gdb::ARM;
+pub use rsemu_cpu_arm::gdb::ARM;
 #[cfg(feature = "cpu-arm-v7m")]
-pub use crate::cpu::arm::gdb::V7M;
+pub use rsemu_cpu_arm::gdb::V7M;
 #[cfg(feature = "cpu-m68k")]
-pub use crate::cpu::m68k::gdb::M68K;
+pub use rsemu_cpu_m68k::gdb::M68K;
 #[cfg(feature = "cpu-mos6502")]
-pub use crate::cpu::mos6502::gdb::MOS6502;
+pub use rsemu_cpu_mos6502::gdb::MOS6502;
 #[cfg(feature = "cpu-riscv")]
-pub use crate::cpu::riscv::gdb::RISCV;
+pub use rsemu_cpu_riscv::gdb::RISCV;
 #[cfg(feature = "cpu-sm83")]
-pub use crate::cpu::sm83::gdb::SM83;
+pub use rsemu_cpu_sm83::gdb::SM83;
 #[cfg(feature = "cpu-w65c816")]
-pub use crate::cpu::w65c816::gdb::W65C816;
+pub use rsemu_cpu_w65c816::gdb::W65C816;
 #[cfg(feature = "cpu-x86")]
-pub use crate::cpu::x86::gdb::{AMD64, I386, I8086};
+pub use rsemu_cpu_x86::gdb::{AMD64, I386, I8086};
 #[cfg(feature = "cpu-z80")]
-pub use crate::cpu::z80::gdb::Z80;
+pub use rsemu_cpu_z80::gdb::Z80;
 
 /// The register map for a device class, if this build has one.
 ///
-/// [`core::debug::for_class`](crate::core::debug::for_class) over [`all`]:
+/// [`core::debug::for_class`](rsemu_core::debug::for_class) over [`all`]:
 /// `cpu.x86` answers with its narrow view, which is the safe answer for a
 /// caller that knows nothing about the instance; [`for_cpu`] is what a
 /// debugger with a machine in front of it should call.
 #[must_use]
 pub fn for_class(class: &str) -> Option<&'static Arch> {
-    crate::core::debug::for_class(ALL, class)
+    rsemu_core::debug::for_class(ALL, class)
 }
 
 /// The register map for one *instance* of a CPU class, if this build has one.
 ///
-/// [`core::debug::for_cpu`](crate::core::debug::for_cpu) over [`all`], which
+/// [`core::debug::for_cpu`](rsemu_core::debug::for_cpu) over [`all`], which
 /// says why the width of the CPU's address space (`space_bits`) decides
 /// between `cpu.x86`'s two views.
 #[must_use]
 pub fn for_cpu(class: &str, space_bits: Option<u32>) -> Option<&'static Arch> {
-    crate::core::debug::for_cpu(ALL, class, space_bits)
+    rsemu_core::debug::for_cpu(ALL, class, space_bits)
 }
 
 /// Every register map this build knows: the same set the composed catalog's

@@ -17,14 +17,14 @@ fn the_composed_catalog_registers_every_hook_this_list_has() {
 /// write a family's rows twice over.
 #[test]
 fn installing_twice_files_each_hook_once() {
-    let mut options = crate::machine::BuildOptions::new();
+    let mut options = rsemu_core::machine::BuildOptions::new();
     super::install(&mut options).expect("installs");
     super::install(&mut options).expect("installs again");
     let installed = options
         .realize
         .hosts
-        .get::<crate::core::hosts::Captured<crate::core::trace::cpu::TraceHook>>(
-            crate::core::trace::cpu::KIND,
+        .get::<rsemu_core::hosts::Captured<rsemu_core::trace::cpu::TraceHook>>(
+            rsemu_core::trace::cpu::KIND,
             super::super::HOOKS,
         )
         .expect("the right type")

@@ -23,7 +23,7 @@ use {
 
 #[cfg(feature = "dev-usb-hid")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-usb-hid")))]
-pub use crate::dev::usb::hid::pointer::MouseSink;
+pub use rsemu_dev_usb::hid::pointer::MouseSink;
 
 use super::PadHook;
 
@@ -32,7 +32,7 @@ use super::PadHook;
 #[cfg(feature = "dev-usb-hid")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-usb-hid")))]
 pub mod mouse {
-    pub use crate::dev::usb::hid::pointer::capture;
+    pub use rsemu_dev_usb::hid::pointer::capture;
 }
 
 // The other input adapters, which live with their families and register an
@@ -40,15 +40,15 @@ pub mod mouse {
 
 #[cfg(feature = "dev-amiga")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-amiga")))]
-pub use crate::dev::amiga::input as amiga;
+pub use rsemu_dev_amiga::amiga::input as amiga;
 
 #[cfg(feature = "dev-mac")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-mac")))]
-pub use crate::dev::mac::input as mac;
+pub use rsemu_dev_mac::input as mac;
 
 #[cfg(feature = "dev-navi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-navi")))]
-pub use crate::dev::navi::input as navi;
+pub use rsemu_dev_rcar::navi::input as navi;
 
 #[cfg(any(
     feature = "dev-bu21023",
@@ -65,30 +65,30 @@ pub use crate::dev::navi::input as navi;
         feature = "dev-cst3xx"
     )))
 )]
-pub use crate::dev::periph::touch;
+pub use rsemu_dev_periph::touch;
 
 #[cfg(any(feature = "dev-keypad-matrix", feature = "dev-stm32-tsc"))]
 #[cfg_attr(
     docsrs,
     doc(cfg(any(feature = "dev-keypad-matrix", feature = "dev-stm32-tsc")))
 )]
-pub use crate::dev::periph::keys as keypad;
+pub use rsemu_dev_periph::keys as keypad;
 
 #[cfg(feature = "dev-stm32-tsc")]
 #[cfg_attr(docsrs, doc(cfg(feature = "dev-stm32-tsc")))]
-pub use crate::dev::stm32::tsc::keys as tsc;
+pub use rsemu_dev_stm32::tsc::keys as tsc;
 
 /// Every console pad this build has, as hooks, in the order [`Pads::take`]
 /// asks them.
 pub const PAD_HOOKS: &[PadHook] = &[
     #[cfg(feature = "dev-nes")]
-    crate::dev::nes::input::pads::HOOK,
+    rsemu_dev_nes::input::pads::HOOK,
     #[cfg(feature = "dev-gb")]
-    crate::dev::gb::joypad::pads::HOOK,
+    rsemu_dev_gb::joypad::pads::HOOK,
     #[cfg(feature = "dev-sms")]
-    crate::dev::sms::io::pads::HOOK,
+    rsemu_dev_sms::io::pads::HOOK,
     #[cfg(feature = "dev-snes")]
-    crate::dev::snes::input::pads::HOOK,
+    rsemu_dev_snes::input::pads::HOOK,
 ];
 
 /// Whichever console's controllers this machine has, behind one host mask.
@@ -120,17 +120,17 @@ pub const PAD_HOOKS: &[PadHook] = &[
 pub enum Pads {
     /// Two NES ports, in the shift register's own order — no translation.
     #[cfg(feature = "dev-nes")]
-    Nes(Arc<crate::dev::nes::input::Pad>),
+    Nes(Arc<rsemu_dev_nes::input::Pad>),
     /// The Game Boy's one matrix.
     #[cfg(feature = "dev-gb")]
-    Gb(Arc<crate::dev::gb::joypad::GbPad>),
+    Gb(Arc<rsemu_dev_gb::joypad::GbPad>),
     /// Two Master System ports, plus the console's own Pause button.
     #[cfg(feature = "dev-sms")]
-    Sms(Arc<crate::dev::sms::io::SmsPads>),
+    Sms(Arc<rsemu_dev_sms::io::SmsPads>),
     /// Two SNES ports: all twelve buttons, translated to the pad's own
     /// B-first order.
     #[cfg(feature = "dev-snes")]
-    Snes(Arc<crate::dev::snes::input::Pad>),
+    Snes(Arc<rsemu_dev_snes::input::Pad>),
 }
 
 #[cfg(any(
@@ -176,28 +176,28 @@ impl Pads {
     /// a button pressed through this is a button a replay reproduces.
     ///
     /// All four families file their port under the same
-    /// [`HostKind`](crate::core::hosts::HostKind) — `pad`. So listing that kind
+    /// [`HostKind`](rsemu_core::hosts::HostKind) — `pad`. So listing that kind
     /// and hoping a NES-typed `get` succeeds is exactly the defect this
     /// function exists to remove — the downcast fails for a Game Boy, quietly,
     /// and the guest never sees a button. Each family is asked for *its own*
     /// type instead, and the first that answers wins: no machine has two
     /// consoles' controllers on it.
     #[must_use]
-    pub fn take(hosts: &crate::core::hosts::HostObjects) -> Option<Pads> {
+    pub fn take(hosts: &rsemu_core::hosts::HostObjects) -> Option<Pads> {
         #[cfg(feature = "dev-nes")]
-        if let Some(pad) = crate::dev::nes::input::pads::find(hosts) {
+        if let Some(pad) = rsemu_dev_nes::input::pads::find(hosts) {
             return Some(Pads::Nes(pad));
         }
         #[cfg(feature = "dev-gb")]
-        if let Some(pad) = crate::dev::gb::joypad::pads::find(hosts) {
+        if let Some(pad) = rsemu_dev_gb::joypad::pads::find(hosts) {
             return Some(Pads::Gb(pad));
         }
         #[cfg(feature = "dev-sms")]
-        if let Some(pads) = crate::dev::sms::io::pads::find(hosts) {
+        if let Some(pads) = rsemu_dev_sms::io::pads::find(hosts) {
             return Some(Pads::Sms(pads));
         }
         #[cfg(feature = "dev-snes")]
-        if let Some(pad) = crate::dev::snes::input::pads::find(hosts) {
+        if let Some(pad) = rsemu_dev_snes::input::pads::find(hosts) {
             return Some(Pads::Snes(pad));
         }
         None
@@ -254,7 +254,7 @@ impl PadSink {
     /// `None` for a machine with no controllers — a serial console, a bare
     /// display panel — which is not an error and must not be reported as one.
     #[must_use]
-    pub fn open(hosts: &crate::core::hosts::HostObjects, port: usize) -> Option<PadSink> {
+    pub fn open(hosts: &rsemu_core::hosts::HostObjects, port: usize) -> Option<PadSink> {
         Pads::take(hosts).map(|pads| PadSink::new(pads, port))
     }
 

@@ -42,13 +42,13 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::core::error::Result;
-use crate::core::registry::Registry;
-use crate::machine::realize::Bindings;
-use crate::machine::validate::ClassTable;
-use crate::machine::{BuildOptions, Catalog, Includes, Machine};
+use rsemu_core::error::Result;
+use rsemu_core::machine::realize::Bindings;
+use rsemu_core::machine::validate::ClassTable;
+use rsemu_core::machine::{BuildOptions, Catalog, Includes, Machine};
+use rsemu_core::registry::Registry;
 
-pub use crate::machine::compose::{BuiltinImage, CatalogEntry};
+pub use rsemu_core::machine::compose::{BuiltinImage, CatalogEntry};
 
 /// The include loader over the descriptions this build ships.
 ///
@@ -64,18 +64,18 @@ pub use crate::machine::compose::{BuiltinImage, CatalogEntry};
 /// ones there are.
 ///
 /// The same table as [`includes`], which is what [`build_options`] puts in
-/// [`BuildOptions::includes`] for [`build`](crate::machine::build) to read;
-/// this loader is for a caller driving [`resolve`](crate::machine::resolve)
-/// or [`build_with_includes`](crate::machine::build_with_includes) itself.
+/// [`BuildOptions::includes`] for [`build`](rsemu_core::machine::build) to read;
+/// this loader is for a caller driving [`resolve`](rsemu_core::machine::resolve)
+/// or [`build_with_includes`](rsemu_core::machine::build_with_includes) itself.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ShippedIncludes;
 
-impl crate::machine::IncludeLoader for ShippedIncludes {
+impl rsemu_core::machine::IncludeLoader for ShippedIncludes {
     fn load(
         &mut self,
         path: &str,
         from: &str,
-    ) -> core::result::Result<crate::machine::sources::Included, String> {
+    ) -> core::result::Result<rsemu_core::machine::sources::Included, String> {
         includes().load(path, from)
     }
 }
@@ -93,250 +93,250 @@ pub fn includes() -> Includes {
 // The boards, re-exported from the families that ship them.
 #[cfg(feature = "machine-m68k-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-m68k-mini")))]
-pub use crate::cpu::m68k::machines::M68K_MINI;
+pub use rsemu_cpu_m68k::machines::M68K_MINI;
 #[cfg(feature = "machine-mips-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-mips-mini")))]
-pub use crate::cpu::mips::machines::MIPS_MINI;
+pub use rsemu_cpu_mips::machines::MIPS_MINI;
 #[cfg(feature = "machine-z80-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-z80-mini")))]
-pub use crate::cpu::z80::machines::Z80_MINI;
+pub use rsemu_cpu_z80::machines::Z80_MINI;
 #[cfg(feature = "machine-amiga-a500")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-amiga-a500")))]
-pub use crate::dev::amiga::machines::AMIGA_A500;
+pub use rsemu_dev_amiga::amiga::machines::AMIGA_A500;
 #[cfg(feature = "machine-amiga-a500plus")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-amiga-a500plus")))]
-pub use crate::dev::amiga::machines::AMIGA_A500PLUS;
+pub use rsemu_dev_amiga::amiga::machines::AMIGA_A500PLUS;
 #[cfg(feature = "machine-amiga-a600")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-amiga-a600")))]
-pub use crate::dev::amiga::machines::AMIGA_A600;
+pub use rsemu_dev_amiga::amiga::machines::AMIGA_A600;
 #[cfg(feature = "machine-amiga-a1200")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-amiga-a1200")))]
-pub use crate::dev::amiga::machines::AMIGA_A1200;
+pub use rsemu_dev_amiga::amiga::machines::AMIGA_A1200;
 #[cfg(feature = "machine-amiga-a3000")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-amiga-a3000")))]
-pub use crate::dev::amiga::machines::AMIGA_A3000;
+pub use rsemu_dev_amiga::amiga::machines::AMIGA_A3000;
 #[cfg(feature = "machine-amiga-a4000")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-amiga-a4000")))]
-pub use crate::dev::amiga::machines::AMIGA_A4000;
+pub use rsemu_dev_amiga::amiga::machines::AMIGA_A4000;
 #[cfg(feature = "machine-amiga-a4000t")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-amiga-a4000t")))]
-pub use crate::dev::amiga::machines::AMIGA_A4000T;
+pub use rsemu_dev_amiga::amiga::machines::AMIGA_A4000T;
 #[cfg(feature = "machine-amiga-cd32")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-amiga-cd32")))]
-pub use crate::dev::amiga::machines::AMIGA_CD32;
+pub use rsemu_dev_amiga::amiga::machines::AMIGA_CD32;
 #[cfg(feature = "machine-apple1")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-apple1")))]
-pub use crate::dev::apple::machines::APPLE1;
+pub use rsemu_dev_apple::machines::APPLE1;
 #[cfg(feature = "machine-beneater")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-beneater")))]
-pub use crate::dev::apple::machines::BENEATER_6502;
+pub use rsemu_dev_apple::machines::BENEATER_6502;
 #[cfg(feature = "machine-raspi0")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-raspi0")))]
-pub use crate::dev::bcm2835::machines::RASPI0;
+pub use rsemu_dev_bcm2835::machines::RASPI0;
 #[cfg(feature = "machine-seedsigner")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-seedsigner")))]
-pub use crate::dev::bcm2835::machines::SEEDSIGNER;
+pub use rsemu_dev_bcm2835::machines::SEEDSIGNER;
 #[cfg(feature = "machine-oled-spi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-oled-spi")))]
-pub use crate::dev::display::machines::OLED_SPI;
+pub use rsemu_dev_display::machines::OLED_SPI;
 #[cfg(feature = "machine-spi-panel")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-spi-panel")))]
-pub use crate::dev::display::machines::SPI_PANEL;
+pub use rsemu_dev_display::machines::SPI_PANEL;
 #[cfg(feature = "machine-tft-spi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-tft-spi")))]
-pub use crate::dev::display::machines::TFT_SPI;
+pub use rsemu_dev_display::machines::TFT_SPI;
 #[cfg(feature = "machine-esp32")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-esp32")))]
-pub use crate::dev::esp32::machines::ESP32;
+pub use rsemu_dev_esp32::machines::ESP32;
 #[cfg(feature = "machine-esp32s3")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-esp32s3")))]
-pub use crate::dev::esp32::machines::ESP32S3;
+pub use rsemu_dev_esp32::machines::ESP32S3;
 #[cfg(feature = "machine-gameboy")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-gameboy")))]
-pub use crate::dev::gb::machines::GAMEBOY;
+pub use rsemu_dev_gb::machines::GAMEBOY;
 #[cfg(feature = "machine-k210")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-k210")))]
-pub use crate::dev::k210::machines::K210;
+pub use rsemu_dev_k210::machines::K210;
 #[cfg(feature = "machine-k210")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-k210")))]
-pub use crate::dev::k210::machines::K210_SOC;
+pub use rsemu_dev_k210::machines::K210_SOC;
 #[cfg(feature = "machine-m5stickv")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-m5stickv")))]
-pub use crate::dev::k210::machines::M5STICKV;
+pub use rsemu_dev_k210::machines::M5STICKV;
 #[cfg(feature = "machine-maix-amigo")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-maix-amigo")))]
-pub use crate::dev::k210::machines::MAIX_AMIGO;
+pub use rsemu_dev_k210::machines::MAIX_AMIGO;
 #[cfg(feature = "machine-mac-classic")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-mac-classic")))]
-pub use crate::dev::mac::machines::MAC_CLASSIC;
+pub use rsemu_dev_mac::machines::MAC_CLASSIC;
 #[cfg(feature = "machine-mac-plus")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-mac-plus")))]
-pub use crate::dev::mac::machines::MAC_PLUS;
+pub use rsemu_dev_mac::machines::MAC_PLUS;
 #[cfg(feature = "machine-nes")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-nes")))]
-pub use crate::dev::nes::machines::NES_NTSC;
+pub use rsemu_dev_nes::machines::NES_NTSC;
 #[cfg(feature = "machine-nes")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-nes")))]
-pub use crate::dev::nes::machines::NES_PAL;
+pub use rsemu_dev_nes::machines::NES_PAL;
 #[cfg(feature = "machine-nrf52832")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-nrf52832")))]
-pub use crate::dev::nrf52::machines::NRF52832;
+pub use rsemu_dev_nrf52::machines::NRF52832;
 #[cfg(feature = "machine-nrf52840")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-nrf52840")))]
-pub use crate::dev::nrf52::machines::NRF52840;
+pub use rsemu_dev_nrf52::machines::NRF52840;
 #[cfg(feature = "machine-ahci-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-ahci-mini")))]
-pub use crate::dev::pc::machines::AHCI_MINI;
+pub use rsemu_dev_pc::machines::AHCI_MINI;
 #[cfg(feature = "machine-nvme-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-nvme-mini")))]
-pub use crate::dev::pc::machines::NVME_MINI;
+pub use rsemu_dev_pc::machines::NVME_MINI;
 #[cfg(feature = "machine-pc-apic")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-pc-apic")))]
-pub use crate::dev::pc::machines::PC_APIC;
+pub use rsemu_dev_pc::machines::PC_APIC;
 #[cfg(feature = "machine-pc-at")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-pc-at")))]
-pub use crate::dev::pc::machines::PC_AT;
+pub use rsemu_dev_pc::machines::PC_AT;
 #[cfg(feature = "machine-pc-at-smp")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-pc-at-smp")))]
-pub use crate::dev::pc::machines::PC_AT_SMP;
+pub use rsemu_dev_pc::machines::PC_AT_SMP;
 #[cfg(feature = "machine-pc64")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-pc64")))]
-pub use crate::dev::pc::machines::PC64;
+pub use rsemu_dev_pc::machines::PC64;
 #[cfg(feature = "machine-q35")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-q35")))]
-pub use crate::dev::pc::machines::Q35;
+pub use rsemu_dev_pc::machines::Q35;
 #[cfg(feature = "machine-q35-linux")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-q35-linux")))]
-pub use crate::dev::pc::machines::Q35_LINUX;
+pub use rsemu_dev_pc::machines::Q35_LINUX;
 #[cfg(feature = "machine-q35-linux-smp")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-q35-linux-smp")))]
-pub use crate::dev::pc::machines::Q35_LINUX_SMP;
+pub use rsemu_dev_pc::machines::Q35_LINUX_SMP;
 #[cfg(feature = "machine-q35-uefi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-q35-uefi")))]
-pub use crate::dev::pc::machines::Q35_UEFI;
+pub use rsemu_dev_pc::machines::Q35_UEFI;
 #[cfg(feature = "machine-xhci-pci-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-xhci-pci-mini")))]
-pub use crate::dev::pc::machines::XHCI_PCI_MINI;
+pub use rsemu_dev_pc::machines::XHCI_PCI_MINI;
 #[cfg(feature = "machine-a64-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-a64-mini")))]
-pub use crate::dev::platform::machines::A64_MINI;
+pub use rsemu_dev_platform::machines::A64_MINI;
 #[cfg(feature = "machine-arm64-virt")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-arm64-virt")))]
-pub use crate::dev::platform::machines::ARM64_VIRT;
+pub use rsemu_dev_platform::machines::ARM64_VIRT;
 #[cfg(feature = "machine-arm64-virt")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-arm64-virt")))]
-pub use crate::dev::platform::machines::ARM64_VIRT_SMP;
+pub use rsemu_dev_platform::machines::ARM64_VIRT_SMP;
 #[cfg(feature = "machine-arm926")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-arm926")))]
-pub use crate::dev::platform::machines::ARM926;
+pub use rsemu_dev_platform::machines::ARM926;
 #[cfg(feature = "machine-ne2k-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-ne2k-mini")))]
-pub use crate::dev::platform::machines::NE2K_MINI;
+pub use rsemu_dev_platform::machines::NE2K_MINI;
 #[cfg(feature = "machine-riscv-virt")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-riscv-virt")))]
-pub use crate::dev::platform::machines::RISCV_VIRT;
+pub use rsemu_dev_platform::machines::RISCV_VIRT;
 #[cfg(feature = "machine-riscv-virt")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-riscv-virt")))]
-pub use crate::dev::platform::machines::RISCV_VIRT_SMP;
+pub use rsemu_dev_platform::machines::RISCV_VIRT_SMP;
 #[cfg(feature = "machine-alphard-navi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-alphard-navi")))]
-pub use crate::dev::rcar::machines::ALPHARD_NAVI;
+pub use rsemu_dev_rcar::rcar::machines::ALPHARD_NAVI;
 #[cfg(feature = "machine-rp2350a")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-rp2350a")))]
-pub use crate::dev::rp2::machines::RP2350A;
+pub use rsemu_dev_rp2::machines::RP2350A;
 #[cfg(feature = "machine-rp2350a-riscv")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-rp2350a-riscv")))]
-pub use crate::dev::rp2::machines::RP2350A_RISCV;
+pub use rsemu_dev_rp2::machines::RP2350A_RISCV;
 #[cfg(feature = "machine-bitbox02")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-bitbox02")))]
-pub use crate::dev::samd51::machines::BITBOX02;
+pub use rsemu_dev_samd51::machines::BITBOX02;
 #[cfg(feature = "machine-samd51j20a")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-samd51j20a")))]
-pub use crate::dev::samd51::machines::SAMD51J20A;
+pub use rsemu_dev_samd51::machines::SAMD51J20A;
 #[cfg(feature = "machine-st31h320")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-st31h320")))]
-pub use crate::dev::secure::machines::ST31H320;
+pub use rsemu_dev_secure::machines::ST31H320;
 #[cfg(feature = "machine-sms")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-sms")))]
-pub use crate::dev::sms::machines::SMS_NTSC;
+pub use rsemu_dev_sms::machines::SMS_NTSC;
 #[cfg(feature = "machine-sms")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-sms")))]
-pub use crate::dev::sms::machines::SMS_PAL;
+pub use rsemu_dev_sms::machines::SMS_PAL;
 #[cfg(feature = "machine-snes")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-snes")))]
-pub use crate::dev::snes::machines::SNES_NTSC;
+pub use rsemu_dev_snes::machines::SNES_NTSC;
 #[cfg(feature = "machine-snes")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-snes")))]
-pub use crate::dev::snes::machines::SNES_PAL;
+pub use rsemu_dev_snes::machines::SNES_PAL;
 #[cfg(feature = "machine-spi-flash")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-spi-flash")))]
-pub use crate::dev::stm32::machines::SPI_FLASH;
+pub use rsemu_dev_stm32::machines::SPI_FLASH;
 #[cfg(feature = "machine-stm32c011")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32c011")))]
-pub use crate::dev::stm32::machines::STM32C011;
+pub use rsemu_dev_stm32::machines::STM32C011;
 #[cfg(feature = "machine-stm32f042")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32f042")))]
-pub use crate::dev::stm32::machines::STM32F042;
+pub use rsemu_dev_stm32::machines::STM32F042;
 #[cfg(feature = "machine-stm32f205")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32f205")))]
-pub use crate::dev::stm32::machines::STM32F205;
+pub use rsemu_dev_stm32::machines::STM32F205;
 #[cfg(feature = "machine-stm32f407")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32f407")))]
-pub use crate::dev::stm32::machines::STM32F407;
+pub use rsemu_dev_stm32::machines::STM32F407;
 #[cfg(feature = "machine-stm32f427")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32f427")))]
-pub use crate::dev::stm32::machines::STM32F427;
+pub use rsemu_dev_stm32::machines::STM32F427;
 #[cfg(feature = "machine-stm32f469")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32f469")))]
-pub use crate::dev::stm32::machines::STM32F469;
+pub use rsemu_dev_stm32::machines::STM32F469;
 #[cfg(feature = "machine-stm32h743")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32h743")))]
-pub use crate::dev::stm32::machines::STM32H743;
+pub use rsemu_dev_stm32::machines::STM32H743;
 #[cfg(feature = "machine-stm32h747")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32h747")))]
-pub use crate::dev::stm32::machines::STM32H747;
+pub use rsemu_dev_stm32::machines::STM32H747;
 #[cfg(feature = "machine-stm32h753")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32h753")))]
-pub use crate::dev::stm32::machines::STM32H753;
+pub use rsemu_dev_stm32::machines::STM32H753;
 #[cfg(feature = "machine-stm32h757")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32h757")))]
-pub use crate::dev::stm32::machines::STM32H757;
+pub use rsemu_dev_stm32::machines::STM32H757;
 #[cfg(feature = "machine-stm32l4s5")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32l4s5")))]
-pub use crate::dev::stm32::machines::STM32L4S5;
+pub use rsemu_dev_stm32::machines::STM32L4S5;
 #[cfg(feature = "machine-stm32l476")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32l476")))]
-pub use crate::dev::stm32::machines::STM32L476;
+pub use rsemu_dev_stm32::machines::STM32L476;
 #[cfg(feature = "machine-stm32l496")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32l496")))]
-pub use crate::dev::stm32::machines::STM32L496;
+pub use rsemu_dev_stm32::machines::STM32L496;
 #[cfg(feature = "machine-stm32u5g9-tz")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32u5g9-tz")))]
-pub use crate::dev::stm32::machines::STM32U5G9_TZ;
+pub use rsemu_dev_stm32::machines::STM32U5G9_TZ;
 #[cfg(feature = "machine-stm32u575")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32u575")))]
-pub use crate::dev::stm32::machines::STM32U575;
+pub use rsemu_dev_stm32::machines::STM32U575;
 #[cfg(feature = "machine-stm32u585")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32u585")))]
-pub use crate::dev::stm32::machines::STM32U585;
+pub use rsemu_dev_stm32::machines::STM32U585;
 #[cfg(feature = "machine-stm32u585-tz")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32u585-tz")))]
-pub use crate::dev::stm32::machines::STM32U585_TZ;
+pub use rsemu_dev_stm32::machines::STM32U585_TZ;
 #[cfg(feature = "machine-stm32wb35")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32wb35")))]
-pub use crate::dev::stm32::machines::STM32WB35;
+pub use rsemu_dev_stm32::machines::STM32WB35;
 #[cfg(feature = "machine-stm32wb55")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-stm32wb55")))]
-pub use crate::dev::stm32::machines::STM32WB55;
+pub use rsemu_dev_stm32::machines::STM32WB55;
 #[cfg(feature = "machine-hub-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-hub-mini")))]
-pub use crate::dev::usb::machines::HUB_MINI;
+pub use rsemu_dev_usb::machines::HUB_MINI;
 #[cfg(feature = "machine-usb-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-usb-mini")))]
-pub use crate::dev::usb::machines::USB_MINI;
+pub use rsemu_dev_usb::machines::USB_MINI;
 #[cfg(feature = "machine-xhci-mini")]
 #[cfg_attr(docsrs, doc(cfg(feature = "machine-xhci-mini")))]
-pub use crate::dev::usb::machines::XHCI_MINI;
+pub use rsemu_dev_usb::machines::XHCI_MINI;
 
 /// The chip templates this build ships, as `(stem, text)`: descriptions that
 /// hold only a `template`, for a board to `include` and instantiate.
@@ -442,7 +442,7 @@ pub fn generated_bios(machine: &str, file: &str, text: &str) -> Option<Vec<u8>> 
 ///
 /// # Errors
 ///
-/// As [`compose`]: [`Error::Config`](crate::core::Error::Config) if two
+/// As [`compose`]: [`Error::Config`](rsemu_core::Error::Config) if two
 /// families claimed one class name, which is a bug in a family's `register`
 /// rather than in a machine description.
 pub fn registry() -> Result<Registry> {
@@ -455,13 +455,13 @@ pub fn registry() -> Result<Registry> {
 ///
 /// Both are **lazily advanced** (`ROADMAP.md` §4.2): they hold their own tick
 /// and are caught up by whoever accesses them, through
-/// [`LazyHandle`](crate::core::sched::LazyHandle). They were kept out of this
+/// [`LazyHandle`](rsemu_core::sched::LazyHandle). They were kept out of this
 /// table until a class could *declare* that, because a PPU that is mapped and
 /// wired and then never advanced reports VBlank clear forever — a worse machine
 /// than one with no PPU at all, where the open bus at least reads as ones.
 ///
-/// [`Device::is_lazy`](crate::core::Device::is_lazy) is that declaration, and
-/// [`realize`](mod@crate::machine::realize) registers such a device on its clock
+/// [`Device::is_lazy`](rsemu_core::Device::is_lazy) is that declaration, and
+/// [`realize`](mod@rsemu_core::machine::realize) registers such a device on its clock
 /// domain and hands it back the handle its own `MemOps` syncs through. So they
 /// are bound.
 ///
@@ -502,39 +502,39 @@ type Register = fn(&mut Catalog) -> Result<()>;
 fn families() -> Vec<(&'static str, Register)> {
     let mut out: Vec<(&'static str, Register)> = Vec::new();
     #[cfg(feature = "cpu-mos6502")]
-    out.push(("cpu-mos6502", crate::cpu::mos6502::register));
+    out.push(("cpu-mos6502", rsemu_cpu_mos6502::register));
     #[cfg(feature = "cpu-w65c816")]
-    out.push(("cpu-w65c816", crate::cpu::w65c816::register));
+    out.push(("cpu-w65c816", rsemu_cpu_w65c816::register));
     #[cfg(feature = "cpu-spc700")]
-    out.push(("cpu-spc700", crate::cpu::spc700::register));
+    out.push(("cpu-spc700", rsemu_cpu_spc700::register));
     #[cfg(feature = "cpu-sm83")]
-    out.push(("cpu-sm83", crate::cpu::sm83::register));
+    out.push(("cpu-sm83", rsemu_cpu_sm83::register));
     #[cfg(feature = "cpu-z80")]
-    out.push(("cpu-z80", crate::cpu::z80::register));
+    out.push(("cpu-z80", rsemu_cpu_z80::register));
     #[cfg(feature = "cpu-m68k")]
-    out.push(("cpu-m68k", crate::cpu::m68k::register));
+    out.push(("cpu-m68k", rsemu_cpu_m68k::register));
     #[cfg(feature = "cpu-mips")]
-    out.push(("cpu-mips", crate::cpu::mips::register));
+    out.push(("cpu-mips", rsemu_cpu_mips::register));
     #[cfg(feature = "cpu-xtensa")]
-    out.push(("cpu-xtensa", crate::cpu::xtensa::register));
+    out.push(("cpu-xtensa", rsemu_cpu_xtensa::register));
     #[cfg(feature = "cpu-sh4a")]
-    out.push(("cpu-sh4a", crate::cpu::sh4a::register));
+    out.push(("cpu-sh4a", rsemu_cpu_sh4a::register));
     #[cfg(feature = "cpu-riscv")]
-    out.push(("cpu-riscv", crate::cpu::riscv::register));
+    out.push(("cpu-riscv", rsemu_cpu_riscv::register));
     #[cfg(feature = "cpu-x86")]
-    out.push(("cpu-x86", crate::cpu::x86::register));
+    out.push(("cpu-x86", rsemu_cpu_x86::register));
     #[cfg(any(
         feature = "cpu-arm-a64",
         feature = "cpu-arm-aprofile",
         feature = "cpu-arm-v7m"
     ))]
-    out.push(("cpu-arm", crate::cpu::arm::register));
-    out.push(("bus", crate::bus::family::register));
-    out.push(("dev-platform", crate::dev::platform::register));
-    out.push(("dev-storage", crate::dev::storage::register));
-    out.push(("dev-display", crate::dev::display::register));
-    out.push(("dev-periph", crate::dev::periph::register));
-    out.push(("dev-secure", crate::dev::secure::register));
+    out.push(("cpu-arm", rsemu_cpu_arm::register));
+    out.push(("bus", rsemu_bus::register));
+    out.push(("dev-platform", rsemu_dev_platform::register));
+    out.push(("dev-storage", rsemu_dev_storage::register));
+    out.push(("dev-display", rsemu_dev_display::register));
+    out.push(("dev-periph", rsemu_dev_periph::register));
+    out.push(("dev-secure", rsemu_dev_secure::register));
     #[cfg(any(
         feature = "dev-usb-ehci",
         feature = "dev-usb-chipidea",
@@ -545,24 +545,24 @@ fn families() -> Vec<(&'static str, Register)> {
         feature = "dev-usb-hub",
         feature = "dev-usb-xhci"
     ))]
-    out.push(("dev-usb", crate::dev::usb::register));
+    out.push(("dev-usb", rsemu_dev_usb::register));
     #[cfg(feature = "dev-nes")]
-    out.push(("dev-nes", crate::dev::nes::register));
+    out.push(("dev-nes", rsemu_dev_nes::register));
     #[cfg(feature = "dev-snes")]
-    out.push(("dev-snes", crate::dev::snes::register));
+    out.push(("dev-snes", rsemu_dev_snes::register));
     #[cfg(feature = "dev-gb")]
-    out.push(("dev-gb", crate::dev::gb::register));
+    out.push(("dev-gb", rsemu_dev_gb::register));
     #[cfg(feature = "dev-sms")]
-    out.push(("dev-sms", crate::dev::sms::register));
-    out.push(("dev-apple", crate::dev::apple::register));
+    out.push(("dev-sms", rsemu_dev_sms::register));
+    out.push(("dev-apple", rsemu_dev_apple::register));
     #[cfg(feature = "dev-amiga")]
-    out.push(("dev-amiga", crate::dev::amiga::register));
+    out.push(("dev-amiga", rsemu_dev_amiga::amiga::register));
     #[cfg(feature = "dev-mos8520")]
-    out.push(("dev-mos", crate::dev::mos::register));
+    out.push(("dev-mos", rsemu_dev_amiga::mos::register));
     #[cfg(feature = "dev-mac")]
-    out.push(("dev-mac", crate::dev::mac::register));
+    out.push(("dev-mac", rsemu_dev_mac::register));
     #[cfg(feature = "dev-pc")]
-    out.push(("dev-pc", crate::dev::pc::register));
+    out.push(("dev-pc", rsemu_dev_pc::register));
     #[cfg(any(
         feature = "dev-stm32",
         feature = "dev-stm32-dma",
@@ -611,25 +611,25 @@ fn families() -> Vec<(&'static str, Register)> {
         feature = "dev-stm32-wb-cpu2",
         feature = "machine-spi-flash"
     ))]
-    out.push(("dev-stm32", crate::dev::stm32::register));
+    out.push(("dev-stm32", rsemu_dev_stm32::register));
     #[cfg(feature = "dev-rp2350")]
-    out.push(("dev-rp2", crate::dev::rp2::register));
+    out.push(("dev-rp2", rsemu_dev_rp2::register));
     #[cfg(feature = "dev-k210")]
-    out.push(("dev-k210", crate::dev::k210::register));
+    out.push(("dev-k210", rsemu_dev_k210::register));
     #[cfg(feature = "dev-nrf52")]
-    out.push(("dev-nrf52", crate::dev::nrf52::register));
+    out.push(("dev-nrf52", rsemu_dev_nrf52::register));
     #[cfg(feature = "dev-samd51")]
-    out.push(("dev-samd51", crate::dev::samd51::register));
+    out.push(("dev-samd51", rsemu_dev_samd51::register));
     #[cfg(feature = "dev-esp32")]
-    out.push(("dev-esp32", crate::dev::esp32::register));
+    out.push(("dev-esp32", rsemu_dev_esp32::register));
     #[cfg(feature = "dev-bcm2835")]
-    out.push(("dev-bcm2835", crate::dev::bcm2835::register));
+    out.push(("dev-bcm2835", rsemu_dev_bcm2835::register));
     #[cfg(feature = "dev-rcar")]
-    out.push(("dev-rcar", crate::dev::rcar::register));
+    out.push(("dev-rcar", rsemu_dev_rcar::rcar::register));
     #[cfg(feature = "dev-sgx")]
-    out.push(("dev-sgx", crate::dev::sgx::register));
+    out.push(("dev-sgx", rsemu_dev_rcar::sgx::register));
     #[cfg(feature = "dev-navi")]
-    out.push(("dev-navi", crate::dev::navi::register));
+    out.push(("dev-navi", rsemu_dev_rcar::navi::register));
     out
 }
 
@@ -661,8 +661,8 @@ pub fn build_options() -> Result<BuildOptions> {
 ///
 /// # Errors
 ///
-/// [`Error::Config`](crate::core::Error::Config) if two families claim one
-/// class name or one board, and [`Error::State`](crate::core::Error::State)
+/// [`Error::Config`](rsemu_core::Error::Config) if two families claim one
+/// class name or one board, and [`Error::State`](rsemu_core::Error::State)
 /// if two claim one migration step: a bug in the build, not in a machine
 /// description.
 pub fn compose() -> Result<Catalog> {
@@ -775,7 +775,7 @@ pub const ORDER: &[&str] = &[
 /// # Errors
 ///
 /// If the name is not in this build's catalog, or anything
-/// [`build`](crate::machine::build) refuses — including a media slot the
+/// [`build`](rsemu_core::machine::build) refuses — including a media slot the
 /// caller did not bind.
 pub fn build_catalog(name: &str, media: &[(&str, &[u8])]) -> Result<Machine> {
     build_catalog_with_hosts(name, media).map(|(machine, _)| machine)
@@ -785,7 +785,7 @@ pub fn build_catalog(name: &str, media: &[(&str, &[u8])]) -> Result<Machine> {
 ///
 /// The same build as [`build_catalog`], with the other end of every character
 /// port, pad and signal the machine asked for — see
-/// [`core::hosts`](crate::core::hosts). `build_catalog` drops that table, which
+/// [`core::hosts`](rsemu_core::hosts). `build_catalog` drops that table, which
 /// is right for a caller that only drives the machine and reads its snapshot,
 /// and useless to one that wants to type at it.
 ///
@@ -795,19 +795,20 @@ pub fn build_catalog(name: &str, media: &[(&str, &[u8])]) -> Result<Machine> {
 pub fn build_catalog_with_hosts(
     name: &str,
     media: &[(&str, &[u8])],
-) -> Result<(Machine, alloc::sync::Arc<crate::core::hosts::HostObjects>)> {
+) -> Result<(Machine, alloc::sync::Arc<rsemu_core::hosts::HostObjects>)> {
     let entry = machine(name).ok_or_else(|| unknown(name))?;
     let catalog = compose()?;
     let mut options = catalog.build_options();
     for (slot, bytes) in media {
         options.realize.media.insert(*slot, *bytes);
     }
-    let machine = crate::machine::build(entry.name, entry.source, catalog.registry(), &options)?;
+    let machine =
+        rsemu_core::machine::build(entry.name, entry.source, catalog.registry(), &options)?;
     Ok((machine, options.realize.hosts))
 }
 
 /// The error for a machine this build does not ship.
-fn unknown(name: &str) -> crate::core::Error {
+fn unknown(name: &str) -> rsemu_core::Error {
     let mut message = String::from("no machine named `");
     message.push_str(name);
     message.push_str("` in this build; it has ");
@@ -824,7 +825,7 @@ fn unknown(name: &str) -> crate::core::Error {
             message.push('`');
         }
     }
-    crate::core::Error::Config {
+    rsemu_core::Error::Config {
         at: String::from("catalog"),
         message,
     }

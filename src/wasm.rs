@@ -88,7 +88,7 @@
 //! `AudioContext` runs at. **The pull happens whether or not the page is
 //! listening and never changes how far the machine advances**, which is what
 //! keeps [`rsemu_state_hash`] independent of the audio path — see
-//! [`crate::host::audio`] for the whole argument.
+//! [`rsemu_core::host::audio`] for the whole argument.
 //!
 //! # `unsafe` in this module
 //!
@@ -110,22 +110,7 @@
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::core::sync::{Global, LockRank};
-
-/// Whichever console's controllers a machine has, behind one host mask.
-///
-/// `host::input`'s, not this module's: [`rsemu_set_buttons`] and a VNC client
-/// press the same eight named bits, and translating them onto a console's pins
-/// is one job with one answer. It lived here first, which is why the doc
-/// comment about the Game Boy's reversed matrix and the Master System's Pause
-/// switch is over there now — with the code that does it.
-#[cfg(any(
-    feature = "dev-nes",
-    feature = "dev-gb",
-    feature = "dev-sms",
-    feature = "dev-snes"
-))]
-use crate::host::input::Pads;
+use rsemu_core::sync::{Global, LockRank};
 
 /// Length in bytes of the string [`rsemu_version_ptr`] points at.
 ///
@@ -204,20 +189,20 @@ fn leaked(ptr: *const u8, len: usize) -> &'static str {
 /// a machine does underneath (scheduler, bus, device, wire) is a strictly
 /// increasing acquisition and the debug lock-order check stays satisfied.
 struct State {
-    machine: Option<crate::machine::Machine>,
+    machine: Option<rsemu_core::machine::Machine>,
     /// The picture, in the format a canvas wants. Its address is stable while
     /// the geometry is, which is what lets JS keep one `Uint8ClampedArray`.
-    frame: crate::host::display::Surface,
+    frame: rsemu_core::host::display::Surface,
     /// Where the picture comes from, if this machine has one.
-    scanout: Option<alloc::boxed::Box<dyn crate::host::display::Scanout>>,
+    scanout: Option<alloc::boxed::Box<dyn rsemu_core::host::display::Scanout>>,
     /// The character port the machine opened, if it opened one.
-    console: Option<alloc::sync::Arc<crate::host::chardev::CharPort>>,
+    console: Option<alloc::sync::Arc<rsemu_core::host::chardev::CharPort>>,
     /// The AT keyboard `pc.kbc` opened, if this machine has one.
     ///
     /// Not the console and never confused with it: the far end of this port
     /// carries set-2 scan codes, so what crosses it is a *key transition*
     /// rather than a character. [`rsemu_key`] is how a page presses one.
-    keyboard: Option<crate::host::input::KeyboardSink>,
+    keyboard: Option<rsemu_core::host::input::KeyboardSink>,
     /// The host objects the live machine was built against: its character
     /// ports, its pads, and the capture tables the interceptions filled in.
     ///
@@ -225,18 +210,12 @@ struct State {
     /// the pad below are found by name in here — and because dropping it with
     /// the machine is what makes a second `rsemu_boot` a genuinely fresh set of
     /// ports rather than the last machine's.
-    hosts: Option<alloc::sync::Arc<crate::core::hosts::HostObjects>>,
+    hosts: Option<alloc::sync::Arc<rsemu_core::hosts::HostObjects>>,
     /// The pad port the machine's controllers read, if it has any.
-    #[cfg(any(
-        feature = "dev-nes",
-        feature = "dev-gb",
-        feature = "dev-sms",
-        feature = "dev-snes"
-    ))]
-    pad: Option<Pads>,
+    pad: Option<alloc::sync::Arc<dyn rsemu_core::host::input::PadPort>>,
     /// The sound, resampled to whatever the page's `AudioContext` runs at, if
     /// this machine makes any.
-    audio: Option<crate::host::audio::AudioStream>,
+    audio: Option<rsemu_core::host::audio::AudioStream>,
     /// The rate the page last asked for. Kept across boots, because an
     /// `AudioContext`'s rate is a property of the browser rather than of the
     /// machine and the page should not have to say it twice.
@@ -266,17 +245,11 @@ impl State {
     const fn new() -> State {
         State {
             machine: None,
-            frame: crate::host::display::Surface::empty(),
+            frame: rsemu_core::host::display::Surface::empty(),
             scanout: None,
             console: None,
             keyboard: None,
             hosts: None,
-            #[cfg(any(
-                feature = "dev-nes",
-                feature = "dev-gb",
-                feature = "dev-sms",
-                feature = "dev-snes"
-            ))]
             pad: None,
             audio: None,
             audio_rate: DEFAULT_AUDIO_RATE,
@@ -297,10 +270,13 @@ impl State {
     /// RGB888 to avoid a padding byte — but this buffer's format is part of the
     /// ABI ([`rsemu_frame_ptr`]: four bytes a pixel, which is what `ImageData`
     /// holds), so it is fixed here and every adapter converts on capture.
-    fn attach_scanout(&mut self, scanout: alloc::boxed::Box<dyn crate::host::display::Scanout>) {
+    fn attach_scanout(
+        &mut self,
+        scanout: alloc::boxed::Box<dyn rsemu_core::host::display::Scanout>,
+    ) {
         let info = scanout.info();
-        self.frame = crate::host::display::Surface::new(
-            crate::host::display::PixelFormat::RGBA8888,
+        self.frame = rsemu_core::host::display::Surface::new(
+            rsemu_core::host::display::PixelFormat::RGBA8888,
             info.width,
             info.height,
         );
@@ -329,11 +305,11 @@ static STATE: Global<State> = Global::with_rank(LockRank::MACHINE, State::new())
 /// is held only to read or fill the slot. The composition itself runs with no
 /// lock held, and a composition that fails is not kept (it is a bug in the
 /// build, and every caller reports it).
-static CATALOG: Global<Option<alloc::sync::Arc<crate::machine::Catalog>>> =
+static CATALOG: Global<Option<alloc::sync::Arc<rsemu_core::machine::Catalog>>> =
     Global::with_rank(LockRank::LEAF, None);
 
 /// The module's catalog; see [`CATALOG`].
-fn shipped() -> crate::core::Result<alloc::sync::Arc<crate::machine::Catalog>> {
+fn shipped() -> rsemu_core::Result<alloc::sync::Arc<rsemu_core::machine::Catalog>> {
     if let Some(catalog) = CATALOG.lock().as_ref() {
         return Ok(alloc::sync::Arc::clone(catalog));
     }
@@ -581,7 +557,7 @@ pub extern "C" fn rsemu_machine_builtin_slot(index: u32, builtin: u32) -> usize 
 }
 
 /// One catalog entry by index.
-fn catalog_entry(index: u32) -> Option<&'static crate::machine::catalog::CatalogEntry> {
+fn catalog_entry(index: u32) -> Option<&'static rsemu_core::machine::CatalogEntry> {
     shipped().ok()?.machines().get(index as usize).copied()
 }
 
@@ -591,7 +567,7 @@ fn catalog_entry(index: u32) -> Option<&'static crate::machine::catalog::Catalog
 /// bytes the catalog carries verbatim as a `&'static [u8]`. The legacy PC BIOS
 /// is **assembled for the board it is about to run in** — its MP, ACPI and
 /// SMBIOS tables describe *that* machine's processors and chips
-/// ([`crate::fw::pcbios`]) — so it does not exist until someone asks for it and
+/// ([`rsemu_fw_pcbios::pcbios`]) — so it does not exist until someone asks for it and
 /// cannot be a static slice.
 ///
 /// The CLI and the C ABI (`builtin_media` in `crate::ffi`) each have the same
@@ -599,11 +575,11 @@ fn catalog_entry(index: u32) -> Option<&'static crate::machine::catalog::Catalog
 /// bytes, are [`crate::machine::catalog::has_generated_bios`] and
 /// [`crate::machine::catalog::generated_bios`] for all three; what is here is
 /// only the browser's picker entry, because a generated image has no
-/// `'static` bytes for [`crate::machine::catalog::BuiltinImage`] to hold.
+/// `'static` bytes for [`rsemu_core::machine::BuiltinImage`] to hold.
 #[derive(Debug, Clone, Copy)]
 enum Builtin {
     /// An image the catalog carries as bytes.
-    Static(&'static crate::machine::catalog::BuiltinImage),
+    Static(&'static rsemu_core::machine::BuiltinImage),
     /// rsemu's own legacy PC BIOS, assembled for this machine description.
     #[cfg(all(feature = "fw-pcbios", feature = "machine-pc-at"))]
     PcBios,
@@ -648,7 +624,7 @@ impl Builtin {
     /// a machine will not start.
     fn bytes(
         self,
-        entry: &'static crate::machine::catalog::CatalogEntry,
+        entry: &'static rsemu_core::machine::CatalogEntry,
     ) -> alloc::borrow::Cow<'static, [u8]> {
         let _ = entry;
         match self {
@@ -673,7 +649,7 @@ impl Builtin {
 // `mut` only in a build that has the one generated image, exactly as
 // `machine::catalog::machines` is only `mut` in a build that has a machine.
 #[allow(unused_mut)]
-fn builtins(entry: &'static crate::machine::catalog::CatalogEntry) -> Vec<Builtin> {
+fn builtins(entry: &'static rsemu_core::machine::CatalogEntry) -> Vec<Builtin> {
     let Ok(catalog) = shipped() else {
         return Vec::new();
     };
@@ -882,7 +858,8 @@ fn boot_with(index: u32, media: Media) -> u32 {
         // Every display adapter this build has, through the catalog's hooks:
         // the families that carry one register it (`docs/split/design.md`
         // §2.3), and the CLI asks the same table in the same order.
-        if let Err(e) = crate::host::display::install_hooks(catalog.hooks().display(), &mut options)
+        if let Err(e) =
+            rsemu_core::host::display::install_hooks(catalog.hooks().display(), &mut options)
         {
             return fail(state, e);
         }
@@ -893,15 +870,16 @@ fn boot_with(index: u32, media: Media) -> u32 {
         // with a fixed ring (a quarter of a second on a Game Boy, a third on
         // a Master System or an Amiga) turn recording on. Neither is
         // guest-visible — see `dev::apu::audio::capture`.
-        if let Err(e) = crate::host::audio::install_hooks(
+        if let Err(e) = rsemu_core::host::audio::install_hooks(
             catalog.hooks().audio(),
             &mut options,
-            &crate::host::audio::AudioRequest::listening(),
+            &rsemu_core::host::audio::AudioRequest::listening(),
         ) {
             return fail(state, e);
         }
 
-        let machine = match crate::machine::build(entry.name, entry.source, registry, &options) {
+        let machine = match rsemu_core::machine::build(entry.name, entry.source, registry, &options)
+        {
             Ok(m) => m,
             Err(e) => return fail(state, e),
         };
@@ -916,7 +894,7 @@ fn boot_with(index: u32, media: Media) -> u32 {
         // frame period out of the realized machine's clock forest (an
         // `lcd.scanout` engine's, Denise's) are why the machine is handed in.
         if let Some(scanout) =
-            crate::host::display::take_scanout(catalog.hooks().display(), &hosts, &machine)
+            rsemu_core::host::display::take_scanout(catalog.hooks().display(), &hosts, &machine)
         {
             state.attach_scanout(scanout);
         }
@@ -928,12 +906,12 @@ fn boot_with(index: u32, media: Media) -> u32 {
         // clock domain's frequency over a constant, and a Master System's is
         // not even the same between regions.
         if let Some(source) =
-            crate::host::audio::take_source(catalog.hooks().audio(), &hosts, &machine)
+            rsemu_core::host::audio::take_source(catalog.hooks().audio(), &hosts, &machine)
         {
-            state.audio = Some(crate::host::audio::AudioStream::new(
+            state.audio = Some(rsemu_core::host::audio::AudioStream::new(
                 source,
                 state.audio_rate,
-                crate::host::audio::SampleFormat::F32,
+                rsemu_core::host::audio::SampleFormat::F32,
             ));
         }
 
@@ -947,11 +925,15 @@ fn boot_with(index: u32, media: Media) -> u32 {
         // would show an empty screen and send `0x41` for `A` meaning the `9`
         // key. `src/bin/rsemu.rs` draws the same line by the same name for the
         // same reason, and the PC's output goes to its video adapter anyway.
-        let names = crate::host::chardev::ports::names(&hosts);
+        let names = rsemu_core::host::chardev::ports::names(&hosts);
         if let Some(port) = names
             .iter()
             .find(|n| n.as_str() != KEYBOARD_PORT)
-            .and_then(|n| crate::host::chardev::ports::get(&hosts, n).ok().flatten())
+            .and_then(|n| {
+                rsemu_core::host::chardev::ports::get(&hosts, n)
+                    .ok()
+                    .flatten()
+            })
         {
             state.console = Some(port);
         }
@@ -962,24 +944,13 @@ fn boot_with(index: u32, media: Media) -> u32 {
         // would have put on the wire, which is exactly what the 8042 on the
         // other end is expecting — the identical path the VNC front end uses,
         // so a browser and a VNC client type at a PC the same way.
-        state.keyboard = crate::host::chardev::ports::get(&hosts, KEYBOARD_PORT)
+        state.keyboard = rsemu_core::host::chardev::ports::get(&hosts, KEYBOARD_PORT)
             .ok()
             .flatten()
-            .map(crate::host::input::KeyboardSink::new);
+            .map(rsemu_core::host::input::KeyboardSink::new);
 
-        // And whatever pad port its controllers read is where buttons go. The
-        // same name-based seam as the console, for the same reason: a machine
-        // file can hand a device a name and nothing else. Which console's pad
-        // it is decides how a host mask reaches its pins — see [`Pads`].
-        #[cfg(any(
-            feature = "dev-nes",
-            feature = "dev-gb",
-            feature = "dev-sms",
-            feature = "dev-snes"
-        ))]
-        {
-            state.pad = Pads::take(&hosts);
-        }
+        // Each console registers its translation from the shared button mask.
+        state.pad = rsemu_core::host::input::take_pad(catalog.hooks().pads(), &hosts);
         state.hosts = Some(hosts);
         state.buttons = [0; 2];
 
@@ -999,15 +970,7 @@ pub extern "C" fn rsemu_shutdown() {
         state.keyboard = None;
         state.audio = None;
         state.hosts = None;
-        #[cfg(any(
-            feature = "dev-nes",
-            feature = "dev-gb",
-            feature = "dev-sms",
-            feature = "dev-snes"
-        ))]
-        {
-            state.pad = None;
-        }
+        state.pad = None;
         state.shown = u64::MAX;
     });
 }
@@ -1026,7 +989,7 @@ pub extern "C" fn rsemu_reset() -> u32 {
         let Some(machine) = state.machine.as_mut() else {
             return fail(state, "no machine is loaded");
         };
-        machine.reset(crate::core::device::ResetKind::Warm);
+        machine.reset(rsemu_core::device::ResetKind::Warm);
         // Whatever was queued belongs to the run that just ended. Playing it
         // after a reset would be a second or two of the previous game.
         if let Some(audio) = state.audio.as_mut() {
@@ -1068,7 +1031,7 @@ pub extern "C" fn rsemu_run_frame() -> u32 {
         let Some(machine) = state.machine.as_mut() else {
             return fail(state, "no machine is loaded");
         };
-        if let Err(e) = machine.run_for(crate::core::clock::GlobalTime::from_nanos(period)) {
+        if let Err(e) = machine.run_for(rsemu_core::clock::GlobalTime::from_nanos(period)) {
             return fail(state, e);
         }
 
@@ -1312,11 +1275,9 @@ pub extern "C" fn rsemu_audio_dropped() -> u64 {
 /// `0x200` Y, `0x400` L, `0x800` R. The low byte is the NES shift register's own
 /// output order
 /// ([NESdev, "Standard controller"](https://www.nesdev.org/wiki/Standard_controller),
-/// and [`dev::nes::input::buttons`](crate::dev::nes::input::buttons), which is
-/// where the constants live), and it is **the ABI's order for every machine**,
-/// not only that one: a page presses "A" and each console receives whatever A
-/// is wired to on its own pins. The module's own `Pads` is the translation, and
-/// it says what each console does with a button it has not got — a Game Boy has
+/// also used by [`rsemu_core::host::input::buttons`]). The ABI uses this
+/// order for every machine. Each console implements [`rsemu_core::host::input::PadPort`]
+/// to translate the mask into its own wiring. A Game Boy has
 /// one pad, a Master System has two and no Select, and its Start is the Pause
 /// switch on the console rather than a line on the pad.
 ///
@@ -1329,12 +1290,6 @@ pub extern "C" fn rsemu_set_buttons(port: u32, mask: u32) {
         if let Some(slot) = state.buttons.get_mut(port as usize) {
             *slot = mask & 0xfff;
         }
-        #[cfg(any(
-            feature = "dev-nes",
-            feature = "dev-gb",
-            feature = "dev-sms",
-            feature = "dev-snes"
-        ))]
         if let Some(pad) = state.pad.as_ref() {
             pad.set(port as usize, (mask & 0xfff) as u16);
         }
@@ -1355,29 +1310,7 @@ pub extern "C" fn rsemu_buttons(port: u32) -> u32 {
 /// hardware. It also decides whether the arrow keys belong to the guest.
 #[unsafe(no_mangle)]
 pub extern "C" fn rsemu_has_pad() -> u32 {
-    with_state(|state| {
-        #[cfg(any(
-            feature = "dev-nes",
-            feature = "dev-gb",
-            feature = "dev-sms",
-            feature = "dev-snes"
-        ))]
-        {
-            u32::from(state.pad.is_some())
-        }
-        // A build with no controller device has no pad on any machine, and the
-        // export still exists so a page never has to feature-detect.
-        #[cfg(not(any(
-            feature = "dev-nes",
-            feature = "dev-gb",
-            feature = "dev-sms",
-            feature = "dev-snes"
-        )))]
-        {
-            let _ = state;
-            0
-        }
-    })
+    with_state(|state| u32::from(state.pad.is_some()))
 }
 
 /// Give the machine's console the first `len` bytes of the input buffer, as if
@@ -1447,13 +1380,13 @@ pub extern "C" fn rsemu_key(keysym: u32, down: u32) -> u32 {
         // `set2` is the same table the sink consults, asked here so the answer
         // distinguishes "this keyboard has no such key" from "there is no
         // keyboard" — the page shows the two differently.
-        let sym = crate::host::input::Keysym(keysym);
-        if crate::host::input::set2(sym).is_none() {
+        let sym = rsemu_core::host::input::Keysym(keysym);
+        if rsemu_core::host::input::set2(sym).is_none() {
             return 0;
         }
-        crate::host::input::InputSink::deliver(
+        rsemu_core::host::input::InputSink::deliver(
             keyboard,
-            crate::host::input::InputEvent::Key {
+            rsemu_core::host::input::InputEvent::Key {
                 keysym: sym,
                 down: down != 0,
             },
@@ -1552,7 +1485,7 @@ pub extern "C" fn rsemu_load(len: usize) -> u32 {
 fn battery_ram(
     state: &State,
     index: u32,
-) -> core::result::Result<alloc::sync::Arc<crate::core::nvram::BatteryRam>, &'static str> {
+) -> core::result::Result<alloc::sync::Arc<rsemu_core::nvram::BatteryRam>, &'static str> {
     let machine = state.machine.as_ref().ok_or("no machine is loaded")?;
     machine
         .battery_rams()
@@ -1705,7 +1638,7 @@ pub extern "C" fn rsemu_nvram_write(index: u32, len: usize) -> u32 {
 /// **checked** — it names a slot in this thread's activation stack and it
 /// carries a sequence number, so a value that is stale, forged, or simply
 /// wrong finds no activation and the import answers
-/// [`status::ERROR`](crate::jit::wasm::abi::status::ERROR), which the engine
+/// [`status::ERROR`](rsemu_jit::wasm::abi::status::ERROR), which the engine
 /// turns into an `Err` and the dispatcher into an interpreted block. Nothing a
 /// hostile or broken page can put in that argument is unsound.
 ///
@@ -1800,14 +1733,14 @@ static NEXT_CTX: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::
 ))]
 fn with_activation<R>(
     mem: &mut [u8],
-    env: &mut dyn crate::jit::wasm::Env,
+    env: &mut dyn rsemu_jit::wasm::Env,
     enter: impl FnOnce(u32, u32) -> R,
 ) -> R {
     // Both references become raw addresses here and are not named again until
     // `enter` returns — the clause of `Activation`'s invariant this function
     // is responsible for, and the reason the reborrow in `jit_dispatch` is the
     // only live `&mut` to either.
-    let mut env_ref: &mut dyn crate::jit::wasm::Env = env;
+    let mut env_ref: &mut dyn rsemu_jit::wasm::Env = env;
     let env_at = (&raw mut env_ref) as usize;
     let frame = mem.as_mut_ptr() as usize;
     let len = mem.len();
@@ -1880,7 +1813,7 @@ fn jit_dispatch(ctx: u32, func: u32, args: &[i64]) -> i64 {
         // import called after `jit_enter` returned. Not a panic and not a
         // dereference — the block reports an error and the dispatcher
         // interprets it.
-        return crate::jit::wasm::abi::status::ERROR;
+        return rsemu_jit::wasm::abi::status::ERROR;
     };
     // SAFETY: `active.env` is the address of a `&mut dyn Env` local to the
     // `Browser::enter` frame that pushed this activation, and `active.frame`
@@ -1895,7 +1828,7 @@ fn jit_dispatch(ctx: u32, func: u32, args: &[i64]) -> i64 {
     // `mem` argument it is being passed as.
     let (env, mem) = unsafe {
         (
-            &mut *(active.env as *mut &mut dyn crate::jit::wasm::Env),
+            &mut *(active.env as *mut &mut dyn rsemu_jit::wasm::Env),
             core::slice::from_raw_parts_mut(active.frame as *mut u8, active.len),
         )
     };
@@ -1932,7 +1865,7 @@ unsafe extern "C" {
 struct Browser;
 
 #[cfg(all(feature = "jit-wasm", target_arch = "wasm32", target_os = "unknown"))]
-impl crate::jit::wasm::Embedder for Browser {
+impl rsemu_jit::wasm::Embedder for Browser {
     fn compile(&self, module: &[u8]) -> u32 {
         // SAFETY: the import is handed a pointer into this module's own linear
         // memory and a length that matches it. `web/src/jit.js` reads exactly
@@ -1946,7 +1879,7 @@ impl crate::jit::wasm::Embedder for Browser {
         &self,
         handle: u32,
         mem: &mut [u8],
-        env: &mut dyn crate::jit::wasm::Env,
+        env: &mut dyn rsemu_jit::wasm::Env,
     ) -> Option<i64> {
         let status = with_activation(mem, env, |ctx, frame| {
             // SAFETY: `handle` came from this embedder's own `compile` and
@@ -1991,7 +1924,7 @@ static BROWSER: Browser = Browser;
 pub extern "C" fn rsemu_jit_enable() -> u32 {
     #[cfg(all(feature = "jit-wasm", target_arch = "wasm32", target_os = "unknown"))]
     {
-        crate::jit::wasm::install(&BROWSER);
+        rsemu_jit::wasm::install(&BROWSER);
         return 1;
     }
     #[cfg(not(all(feature = "jit-wasm", target_arch = "wasm32", target_os = "unknown")))]
@@ -2004,7 +1937,7 @@ pub extern "C" fn rsemu_jit_enable() -> u32 {
 pub extern "C" fn rsemu_jit_slot(ctx: u32, slot: u32) -> i64 {
     jit_dispatch(
         ctx,
-        crate::jit::wasm::abi::func::SLOT,
+        rsemu_jit::wasm::abi::func::SLOT,
         &[i64::from(ctx), i64::from(slot)],
     )
 }
@@ -2015,7 +1948,7 @@ pub extern "C" fn rsemu_jit_slot(ctx: u32, slot: u32) -> i64 {
 pub extern "C" fn rsemu_jit_load(ctx: u32, memop: u32, addr: i64, at: u32) -> i32 {
     jit_dispatch(
         ctx,
-        crate::jit::wasm::abi::func::LOAD,
+        rsemu_jit::wasm::abi::func::LOAD,
         &[i64::from(ctx), i64::from(memop), addr, i64::from(at)],
     ) as i32
 }
@@ -2026,7 +1959,7 @@ pub extern "C" fn rsemu_jit_load(ctx: u32, memop: u32, addr: i64, at: u32) -> i3
 pub extern "C" fn rsemu_jit_store(ctx: u32, memop: u32, addr: i64, value: i64, at: u32) -> i32 {
     jit_dispatch(
         ctx,
-        crate::jit::wasm::abi::func::STORE,
+        rsemu_jit::wasm::abi::func::STORE,
         &[i64::from(ctx), i64::from(memop), addr, value, i64::from(at)],
     ) as i32
 }
@@ -2037,7 +1970,7 @@ pub extern "C" fn rsemu_jit_store(ctx: u32, memop: u32, addr: i64, value: i64, a
 pub extern "C" fn rsemu_jit_note(ctx: u32, kind: u32, arg: i64) -> i32 {
     jit_dispatch(
         ctx,
-        crate::jit::wasm::abi::func::NOTE,
+        rsemu_jit::wasm::abi::func::NOTE,
         &[i64::from(ctx), i64::from(kind), arg],
     ) as i32
 }
@@ -2111,7 +2044,7 @@ static GUEST_STATS: [core::sync::atomic::AtomicU64; 8] =
 /// `engine`, and
 /// answer with a hash of everything a guest can see afterwards.
 ///
-/// `engine` is [`crate::cpu::riscv::Engine`]'s discriminant order: 0 `interp`,
+/// `engine` is [`rsemu_cpu_riscv::Engine`]'s discriminant order: 0 `interp`,
 /// 1 `jit`, 2 `jit-host`, 3 `jit-wasm`. An engine this build does not have
 /// falls back to the portable backend, which is `Jit::new`'s own rule and not
 /// this function's — a machine file is portable and a measurement is never
@@ -2128,8 +2061,8 @@ static GUEST_STATS: [core::sync::atomic::AtomicU64; 8] =
 pub extern "C" fn rsemu_jit_guest_run(engine: u32, quanta: u32, budget: u64) -> u64 {
     use alloc::sync::Arc;
 
-    use crate::core::space::{AddressSpace, Perms, RamStore, Region};
-    use crate::cpu::riscv::{Config, Engine, Hart};
+    use rsemu_core::space::{AddressSpace, Perms, RamStore, Region};
+    use rsemu_cpu_riscv::{Config, Engine, Hart};
 
     let engine = match engine {
         1 => Engine::Jit,
@@ -2237,7 +2170,7 @@ mod tests {
     }
 
     #[cfg(feature = "jit-wasm")]
-    impl crate::jit::wasm::Env for Recording {
+    impl rsemu_jit::wasm::Env for Recording {
         fn call(&mut self, func: u32, args: &[i64], mem: &mut [u8]) -> i64 {
             self.calls.push((func, args.to_vec()));
             self.frame_len = mem.len();
@@ -2251,7 +2184,7 @@ mod tests {
     #[cfg(feature = "jit-wasm")]
     #[test]
     fn an_import_reaches_the_env_its_token_names() {
-        use crate::jit::wasm::abi::func;
+        use rsemu_jit::wasm::abi::func;
 
         let mut frame = alloc::vec![0u8; 64];
         let mut env = Recording::default();
@@ -2290,7 +2223,7 @@ mod tests {
     #[cfg(feature = "jit-wasm")]
     #[test]
     fn a_token_naming_no_activation_is_refused_rather_than_dereferenced() {
-        use crate::jit::wasm::abi::status;
+        use rsemu_jit::wasm::abi::status;
 
         // A stale token: one that named an activation which has since been
         // popped. This is the case a *pointer* would have made unsound, and it
@@ -2992,7 +2925,7 @@ mod tests {
         // own record of them: the guest strobes $4016 and reads them back.
         #[cfg(feature = "dev-nes")]
         {
-            use crate::dev::nes::input::{buttons, pads};
+            use rsemu_dev_nes::input::{buttons, pads};
 
             rsemu_set_buttons(0, u32::from(buttons::A | buttons::START));
             let hosts = with_state(|state| state.hosts.clone()).expect("a machine is booted");
@@ -3028,7 +2961,7 @@ mod tests {
         // `LD A,$91 / LDH ($40),A` — the LCD on with the background enabled,
         // then a park. Enough for the controller to complete frames; the
         // picture a program draws is `host::display::gb`'s own test.
-        let image = crate::dev::gb::cart::synthetic_image(
+        let image = rsemu_dev_gb::cart::synthetic_image(
             2,
             0x00,
             0x00,
@@ -3046,9 +2979,10 @@ mod tests {
         assert_eq!(rsemu_frame_period_ns(), 16_742_706);
         assert!(rsemu_run_frames(4) > 0, "four frames produced no picture");
 
+        assert_eq!(rsemu_has_audio(), 1);
         assert_eq!(rsemu_has_pad(), 1, "and eight buttons to press");
         {
-            use crate::dev::gb::joypad::{Button, DEFAULT_PAD_PORT, pads};
+            use rsemu_dev_gb::joypad::{Button, DEFAULT_PAD_PORT, pads};
 
             let hosts = with_state(|state| state.hosts.clone()).expect("a machine is booted");
             let pad = pads::get(&hosts, DEFAULT_PAD_PORT)
@@ -3101,9 +3035,10 @@ mod tests {
         assert_eq!(rsemu_frame_height(), 192, "mode 4's default height");
         assert!(rsemu_run_frames(4) > 0, "four frames produced no picture");
 
+        assert_eq!(rsemu_has_audio(), 1);
         assert_eq!(rsemu_has_pad(), 1);
         {
-            use crate::dev::sms::io::{Button, DEFAULT_PAD_PORT, pads};
+            use rsemu_dev_sms::io::{Button, DEFAULT_PAD_PORT, pads};
 
             let hosts = with_state(|state| state.hosts.clone()).expect("a machine is booted");
             let pads = pads::get(&hosts, DEFAULT_PAD_PORT)
@@ -3170,7 +3105,7 @@ mod tests {
 
         assert_eq!(rsemu_has_pad(), 1);
         {
-            use crate::dev::snes::input::{buttons, pads};
+            use rsemu_dev_snes::input::{buttons, pads};
 
             let hosts = with_state(|state| state.hosts.clone()).expect("a machine is booted");
             let pad = pads::find(&hosts).expect("the machine opened its pad port");

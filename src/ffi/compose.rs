@@ -11,7 +11,7 @@
 use alloc::string::String;
 use std::sync::OnceLock;
 
-use crate::machine::Catalog;
+use rsemu_core::machine::Catalog;
 
 /// The composed catalog, for the life of the process: a catalog is a fact
 /// about the build, so composing it once is enough, and composing it on every
@@ -22,7 +22,7 @@ static CATALOG: OnceLock<Catalog> = OnceLock::new();
 /// — a bug in a family's `register` — is reported on every call rather than
 /// cached.
 #[unsafe(no_mangle)]
-fn __rsemu_ffi_catalog() -> crate::Result<&'static Catalog> {
+fn __rsemu_ffi_catalog() -> rsemu_core::Result<&'static Catalog> {
     if let Some(catalog) = CATALOG.get() {
         return Ok(catalog);
     }

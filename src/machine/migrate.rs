@@ -2,10 +2,10 @@
 //!
 //! A class version with no migration step is decoration: bumping it orphans
 //! every snapshot an earlier build wrote, cleanly and with a message naming the
-//! gap, but orphaned all the same. [`core::state`](crate::core::state) has the
+//! gap, but orphaned all the same. [`core::state`](rsemu_core::state) has the
 //! mechanism — [`Migrations`] and the `vN -> vN+1` chain — and this module is
 //! where the steps are collected so that
-//! [`Machine::load`](crate::machine::Machine::load) can run them without the
+//! [`Machine::load`](rsemu_core::machine::Machine::load) can run them without the
 //! caller arranging anything. That matters because the load path with real
 //! users on it is `rsemu_load` in `crate::wasm`, reached from a button in
 //! `web/src/session.js`: nobody there is in a position to build a table.
@@ -17,7 +17,7 @@
 //! A crate that ships one family's boards cannot carry a list naming every
 //! family, though (`docs/split/design.md` §2.1), so the steps are now
 //! registered beside the classes they upgrade: a family's `register` adds its
-//! components' `migrations` to the [`Catalog`](crate::machine::Catalog), and
+//! components' `migrations` to the [`Catalog`](rsemu_core::machine::Catalog), and
 //! this table is the composed catalog's. The one-file answer is
 //! `migrate/tests.rs`'s list of classes with steps, which a test keeps
 //! honest.
@@ -62,14 +62,14 @@
 //! There is a second reason not to read too much into those numbers, and it is
 //! worth knowing before anyone spends a week on retroactive steps: for a save
 //! state in the wild, class versions are not the binding constraint. A snapshot
-//! also carries a [`MachineShape`](crate::core::state::MachineShape), which is
+//! also carries a [`MachineShape`](rsemu_core::state::MachineShape), which is
 //! device classes at instance paths plus region layout, and that has **no**
 //! migration mechanism at all — adding a device to a board, or moving a region,
 //! orphans every old save state of it however complete the version table is.
 //! Boards change more often than chunk encodings do.
 //!
 //! That is deliberate rather than a second gap to fill, and it should not be
-//! filled: [`core::state`](crate::core::state)'s "The shape has no migration,
+//! filled: [`core::state`](rsemu_core::state)'s "The shape has no migration,
 //! and should not" makes the argument — a shape step would have to invent the
 //! state of a device the guest's own drivers were never told about, and it is
 //! not keyable anyway, since a snapshot header carries no board name and no
@@ -78,15 +78,15 @@
 //! `a_board_that_gained_a_device_refuses_its_older_save_states` pins the
 //! refusal, and pins that it names the device.
 //!
-//! [`DeviceClass`]: crate::core::device::DeviceClass
+//! [`DeviceClass`]: rsemu_core::device::DeviceClass
 
-use crate::core::error::Result;
-use crate::core::state::Migrations;
+use rsemu_core::error::Result;
+use rsemu_core::state::Migrations;
 
 /// Every upgrade step the classes in this build register: the composed
 /// catalog's ([`catalog::compose`](crate::machine::catalog::compose)).
 ///
-/// [`Machine::load`](crate::machine::Machine::load) calls this, so an ordinary
+/// [`Machine::load`](rsemu_core::machine::Machine::load) calls this, so an ordinary
 /// load already migrates. A caller with steps of its own — a tool converting a
 /// snapshot, a test — should start from this table and add to it rather than
 /// build one from scratch, or it loses the ones shipped here.
@@ -97,7 +97,7 @@ use crate::core::state::Migrations;
 ///
 /// # Errors
 ///
-/// [`crate::Error::State`] if two classes register the same step, which is a
+/// [`rsemu_core::Error::State`] if two classes register the same step, which is a
 /// bug in a family's `register` rather than in any snapshot, or anything else
 /// [`catalog::compose`](crate::machine::catalog::compose) refuses.
 pub fn default_migrations() -> Result<Migrations> {

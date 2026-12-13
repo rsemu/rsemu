@@ -190,7 +190,7 @@ fn the_composed_catalog_registers_every_map_this_list_has() {
             arch.class.name
         );
         assert!(core::ptr::eq(
-            crate::core::debug::for_class(registered, arch.class.name).unwrap(),
+            rsemu_core::debug::for_class(registered, arch.class.name).unwrap(),
             for_class(arch.class.name).unwrap()
         ));
         for bits in [
@@ -203,7 +203,7 @@ fn the_composed_catalog_registers_every_map_this_list_has() {
             Some(64),
         ] {
             assert!(core::ptr::eq(
-                crate::core::debug::for_cpu(registered, arch.class.name, bits).unwrap(),
+                rsemu_core::debug::for_cpu(registered, arch.class.name, bits).unwrap(),
                 for_cpu(arch.class.name, bits).unwrap()
             ));
         }

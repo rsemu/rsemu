@@ -7,21 +7,21 @@ use super::*;
 /// `the_named_classes_all_register_something` keeps it honest.
 const CLASSES: &[&str] = &[
     #[cfg(feature = "dev-flash-spinor")]
-    crate::dev::flash::spinor::CLASS_NAME,
+    rsemu_dev_storage::flash::spinor::CLASS_NAME,
     #[cfg(feature = "dev-stm32-octospi")]
-    crate::dev::stm32::octospi::CLASS_NAME,
+    rsemu_dev_stm32::octospi::CLASS_NAME,
     #[cfg(feature = "dev-stm32-flash")]
     "st.flash",
     #[cfg(feature = "dev-rcar")]
-    crate::dev::rcar::scif::CLASS_NAME,
+    rsemu_dev_rcar::rcar::scif::CLASS_NAME,
     #[cfg(feature = "dev-navi")]
-    crate::dev::navi::psc::CLASS_NAME,
+    rsemu_dev_rcar::navi::psc::CLASS_NAME,
     #[cfg(feature = "cpu-arm-aprofile")]
     "cpu.arm",
     #[cfg(feature = "cpu-x86")]
     "cpu.x86",
     #[cfg(feature = "dev-amiga")]
-    crate::dev::amiga::akiko::CLASS_NAME,
+    rsemu_dev_amiga::amiga::akiko::CLASS_NAME,
     #[cfg(feature = "cpu-sm83")]
     "cpu.sm83",
     #[cfg(feature = "dev-nes")]
@@ -33,7 +33,7 @@ const CLASSES: &[&str] = &[
     #[cfg(feature = "cpu-z80")]
     "cpu.z80",
     #[cfg(feature = "dev-snes")]
-    crate::dev::snes::scpu::CLASS_NAME,
+    rsemu_dev_snes::scpu::CLASS_NAME,
     #[cfg(feature = "dev-st25dv")]
     "st.st25dv",
     #[cfg(feature = "dev-ssd1306")]
@@ -98,12 +98,12 @@ fn the_named_classes_all_register_something() {
 /// stops one short and every older snapshot is orphaned again — silently,
 /// because nothing else looks at both numbers.
 ///
-/// [`DeviceClass`]: crate::core::device::DeviceClass
+/// [`DeviceClass`]: rsemu_core::device::DeviceClass
 #[cfg(feature = "dev-flash-spinor")]
 #[test]
 fn the_spi_flash_chain_reaches_the_shipping_version() {
     let table = default_migrations().expect("the table builds");
-    let class = &crate::dev::flash::spinor::CLASS;
+    let class = &rsemu_dev_storage::flash::spinor::CLASS;
     let steps = table.steps_for(class.name);
     let top = steps.last().copied().expect("spinor registers steps");
     assert_eq!(
