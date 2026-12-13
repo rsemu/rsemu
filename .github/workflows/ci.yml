@@ -794,7 +794,7 @@ jobs:
     # the round rendezvous, the realizer, the address space and the RAM store
     # are all in the picture, where the rows above are two `Exec`s and a
     # `std::thread::scope`. They are also a **less sensitive instrument**, and
-    # `docs/techniques/parallel-execution.md` has the measurement: between the
+    # `rsemu-core/docs/techniques/parallel-execution.md` has the measurement: between the
     # guest's store and the guest's load sits a whole interpreted instruction
     # plus per-access cycle accounting, which is tens of nanoseconds where the
     # host's store-buffer window is tens of nanoseconds too. So the

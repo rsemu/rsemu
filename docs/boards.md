@@ -165,18 +165,16 @@ of wall in `parallel` against 137 s in `deterministic` — because the rendezvou
 costs a dispatch per runnable per round and two runnables do not repay it;
 `ThreadingMode::Parallel`'s own table says where the crossover is.
 
-No board in `machines/` declares the mode, and that is a decision rather than an
-oversight: a state hash is refused outside a deterministic mode, so a shipped
-board that declared `parallel` would take itself out of the regression suite for
-everybody who builds it. `machines/tests/smp-parallel.machine` is the in-tree
+No shipped board declares the mode. A state hash requires deterministic
+execution, so a board that declared `parallel` would skip the regression
+checks that use state hashes. `machines/tests/smp-parallel.machine` is the in-tree
 board that does declare it, and `tests/parallel_smp_boards.rs` runs two RV64
 harts through 20 000 atomic increments each with no update lost — beside a
 *plain* counter that loses 7 700–10 800 of 40 000, which is what proves the two
 harts genuinely collided rather than taking turns.
-[`docs/techniques/parallel-execution.md`](techniques/parallel-execution.md)
-is the whole argument: what the mode promises, what a machine file may say, what
-a run with no state hash is checked by instead, and a named list of what still
-does not work.
+[The parallel execution guide](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/parallel-execution.md)
+explains the mode's guarantees, machine file options, checks for runs
+without a state hash and known limitations.
 
 `rsemu-dev-platform/docs/platforms/arm64-virt.md` has the ledger, and it is long: PSCI
 `CPU_SUSPEND` is refused rather than implemented (`CPU_ON`, `CPU_OFF` and

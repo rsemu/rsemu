@@ -287,11 +287,11 @@ something a person can actually run (§2).
 > not the whole of it) — and *ordering*, since every data barrier still retires
 > as a no-op, which is not harmless even when guest and host share an
 > architecture. **Both are reachable only under `ThreadingMode::Parallel`**,
-> which is opt-in and which no board in `machines/` selects, so they are
+> which is opt-in and which no shipped board selects by default, so they are
 > documented boundaries rather than live defects. A machine file *can* select
 > it — `threading parallel`, a claim about the board's hardware, which
 > `--threading` still overrides — and
-> `docs/techniques/parallel-execution.md` records why no shipped board does. `rsemu-core/src/space/monitor.rs`,
+> `rsemu-core/docs/techniques/parallel-execution.md` records why no shipped board does. `rsemu-core/src/space/monitor.rs`,
 > `rsemu-core/src/space/buslock.rs` and `rsemu-ir/docs/techniques/memory-models.md` carry the
 > long form, the last with `rsemu-cpu-x86/tests/smp_single_copy_atomicity.rs` and
 > `rsemu-cpu-x86/tests/memory_model_costs.rs` putting numbers on both.
@@ -2710,8 +2710,8 @@ a single repetition of the arm64 leg can flatter rsemu by nearly 2×.
    `RamStore` is a `Vec<AtomicU8>` and every access is a byte loop, so an
    aligned load racing an aligned store can tear, and every data barrier still
    retires as a no-op. Both are reachable only under `ThreadingMode::Parallel`,
-   which no board in `machines/` selects
-   ([`docs/techniques/parallel-execution.md`](docs/techniques/parallel-execution.md)).
+   which no shipped board selects by default
+   ([parallel execution](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/parallel-execution.md)).
 
 **Gate:** published benchmark suite; **within 2× of QEMU wall-clock** on the
 committed workload set, on the reference host (**black-box comparison only** —

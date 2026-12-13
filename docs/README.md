@@ -16,7 +16,7 @@ each page where it lives; this table says which crate holds which topics.
 
 | Crate | Its `docs/` |
 | --- | --- |
-| [`rsemu-core`](https://github.com/rsemu/rsemu-core/tree/master/docs) | `design.md`, `execution.md`, `system/*` (firmware boot, the usermode ABI, debug protocols, the monitor, remote display, Kickstart media, the CPU state model), `techniques/execution-budgets.md` |
+| [`rsemu-core`](https://github.com/rsemu/rsemu-core/tree/master/docs) | `design.md`, `execution.md`, `system/*` (firmware boot, the usermode ABI, debug protocols, the monitor, remote display, Kickstart media, the CPU state model), `techniques/execution-budgets.md`, `techniques/clock-control.md`, `techniques/parallel-execution.md` |
 | [`rsemu-bus`](https://github.com/rsemu/rsemu-bus/tree/master/docs) | `buses/*`: PCI, USB, storage, virtio, the low-speed buses |
 | [`rsemu-ir`](https://github.com/rsemu/rsemu-ir/tree/master/docs) | `techniques/memory-models.md` |
 | [`rsemu-jit`](https://github.com/rsemu/rsemu-jit/tree/master/docs) | `techniques/binary-translation.md`, `techniques/a64-code-generation.md` |
@@ -25,12 +25,12 @@ each page where it lives; this table says which crate holds which topics.
 | [`rsemu-cpu-mos6502`](https://github.com/rsemu/rsemu-cpu-mos6502/tree/master/docs), [`rsemu-cpu-w65c816`](https://github.com/rsemu/rsemu-cpu-w65c816/tree/master/docs), [`rsemu-cpu-z80`](https://github.com/rsemu/rsemu-cpu-z80/tree/master/docs) (and [`rsemu-cpu-sm83`](https://github.com/rsemu/rsemu-cpu-sm83/tree/master/docs)), [`rsemu-cpu-spc700`](https://github.com/rsemu/rsemu-cpu-spc700/tree/master/docs), [`rsemu-cpu-x86`](https://github.com/rsemu/rsemu-cpu-x86/tree/master/docs), [`rsemu-cpu-arm`](https://github.com/rsemu/rsemu-cpu-arm/tree/master/docs), [`rsemu-cpu-riscv`](https://github.com/rsemu/rsemu-cpu-riscv/tree/master/docs), [`rsemu-cpu-mips`](https://github.com/rsemu/rsemu-cpu-mips/tree/master/docs), [`rsemu-cpu-m68k`](https://github.com/rsemu/rsemu-cpu-m68k/tree/master/docs), [`rsemu-cpu-sh4a`](https://github.com/rsemu/rsemu-cpu-sh4a/tree/master/docs) (and [`rsemu-cpu-xtensa`](https://github.com/rsemu/rsemu-cpu-xtensa/tree/master/docs)) | `cpu/<architecture>.md` |
 | [`rsemu-dev-pc`](https://github.com/rsemu/rsemu-dev-pc/tree/master/docs) | `platforms/ibm-pc.md`, `pc-at.md`, `pc64.md`, `q35*.md`; `devices/pc-video.md` |
 | [`rsemu-dev-platform`](https://github.com/rsemu/rsemu-dev-platform/tree/master/docs) | `platforms/riscv-virt.md`, `arm64-virt.md`; `devices/network-input.md` |
-| [`rsemu-dev-stm32`](https://github.com/rsemu/rsemu-dev-stm32/tree/master/docs) | `platforms/stm32*.md`; `devices/stm32-clock-power.md`, `stm32wb-cpu2.md` |
+| [`rsemu-dev-stm32`](https://github.com/rsemu/rsemu-dev-stm32/tree/master/docs) | `platforms/stm32*.md`; `devices/stm32-clock-power.md`, `stm32wb-cpu2.md`, `dma.md`, `interrupts-timers.md` |
 | [`rsemu-dev-snes`](https://github.com/rsemu/rsemu-dev-snes/tree/master/docs) | `platforms/snes.md`; `devices/snes-ppu.md`, `snes-dsp.md` |
 | [`rsemu-dev-rcar`](https://github.com/rsemu/rsemu-dev-rcar/tree/master/docs) | `platforms/alphard-navi*.md`; `devices/sgx-usse-encoding.md` |
 | [`rsemu-dev-display`](https://github.com/rsemu/rsemu-dev-display/tree/master/docs) | `devices/video-audio.md` |
 | [`rsemu-dev-amiga`](https://github.com/rsemu/rsemu-dev-amiga/tree/master/docs), [`rsemu-dev-mac`](https://github.com/rsemu/rsemu-dev-mac/tree/master/docs), [`rsemu-dev-apple`](https://github.com/rsemu/rsemu-dev-apple/tree/master/docs), [`rsemu-dev-nes`](https://github.com/rsemu/rsemu-dev-nes/tree/master/docs), [`rsemu-dev-gb`](https://github.com/rsemu/rsemu-dev-gb/tree/master/docs), [`rsemu-dev-sms`](https://github.com/rsemu/rsemu-dev-sms/tree/master/docs), [`rsemu-dev-rp2`](https://github.com/rsemu/rsemu-dev-rp2/tree/master/docs), [`rsemu-dev-esp32`](https://github.com/rsemu/rsemu-dev-esp32/tree/master/docs), [`rsemu-dev-k210`](https://github.com/rsemu/rsemu-dev-k210/tree/master/docs), [`rsemu-dev-nrf52`](https://github.com/rsemu/rsemu-dev-nrf52/tree/master/docs), [`rsemu-dev-samd51`](https://github.com/rsemu/rsemu-dev-samd51/tree/master/docs), [`rsemu-dev-bcm2835`](https://github.com/rsemu/rsemu-dev-bcm2835/tree/master/docs), [`rsemu-dev-secure`](https://github.com/rsemu/rsemu-dev-secure/tree/master/docs) | `platforms/<board>.md` |
-| this repository | this index, [`status.md`](status.md), [`boards.md`](boards.md), [`building.md`](building.md), [`bench-host.md`](bench-host.md), [`upstream/`](upstream/), [`testing/`](testing/) (the conformance harness and the long-run and benchmark gates live here), the WebAssembly pages, and four pages whose home is not decided yet: [`devices/dma.md`](devices/dma.md), [`devices/interrupts-timers.md`](devices/interrupts-timers.md), [`techniques/clock-control.md`](techniques/clock-control.md), [`techniques/parallel-execution.md`](techniques/parallel-execution.md) |
+| this repository | this index, [`status.md`](status.md), [`boards.md`](boards.md), [`building.md`](building.md), [`bench-host.md`](bench-host.md), [`upstream/`](upstream/), [`testing/`](testing/) (the conformance harness and the long-run and benchmark gates live here) and the WebAssembly pages |
 
 The boards' `.machine` files moved the same way: each lives in the `machines/`
 directory of the crate that registers it, and `rsemu machines` lists every one
@@ -235,7 +235,7 @@ suite for everybody. `machines/tests/smp-parallel.machine` is the in-tree board
 that does, and `tests/parallel_smp_boards.rs` is what runs it: two RV64 harts,
 20 000 atomic increments each, no update lost, with a plain counter beside it
 losing 7 700–10 800 of 40 000 to prove the two really collided.
-[`techniques/parallel-execution.md`](techniques/parallel-execution.md) has the
+[The parallel execution guide](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/parallel-execution.md) has the
 whole argument, including what a parallel run is checked by when a state hash
 is not available.
 
@@ -261,12 +261,12 @@ would answer that the machine file does not.
 ### Devices
 | | |
 | --- | --- |
-| [`devices/interrupts-timers.md`](devices/interrupts-timers.md) | 8259, APIC/IOAPIC, PIT, HPET, RTC, PLIC/CLINT |
+| [`rsemu-dev-stm32`: `devices/interrupts-timers.md`](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/devices/interrupts-timers.md) | STM32 timers, EXTI, watchdogs, 8259, APIC/IOAPIC, PIT, HPET, RTC, PLIC/CLINT |
 | [`rsemu-dev-display`: `devices/video-audio.md`](https://github.com/rsemu/rsemu-dev-display/blob/master/docs/devices/video-audio.md) | VGA/VBE, framebuffers, sound hardware |
 | [`rsemu-dev-pc`: `devices/pc-video.md`](https://github.com/rsemu/rsemu-dev-pc/blob/master/docs/devices/pc-video.md) | `pc.video`: the VGA's planar memory and its scanout, and the part that is **ours** — the extension registers a linear framebuffer is set up through, and the VBE services the in-house BIOS builds on them. Deliberately not Bochs' DISPI interface, whose only specification is a GPL program's source |
 | [`rsemu-dev-platform`: `devices/network-input.md`](https://github.com/rsemu/rsemu-dev-platform/blob/master/docs/devices/network-input.md) | NIC models, PS/2, HID |
 | [`rsemu-dev-snes`: `devices/snes-ppu.md`](https://github.com/rsemu/rsemu-dev-snes/blob/master/docs/devices/snes-ppu.md) | `snes.ppu`: the S-PPU's registers and latches, modes 0-7, sprites, windows and colour math, beam timing, and the beam handle the S-CPU builds NMI, H/V IRQ and the counter latch on |
-| [`devices/dma.md`](devices/dma.md) | DMA controllers as bus masters, and the peripheral-request seam |
+| [`rsemu-dev-stm32`: `devices/dma.md`](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/devices/dma.md) | STM32 and 8237A DMA controllers, peripheral requests and bus access |
 | [`rsemu-dev-stm32`: `devices/stm32-clock-power.md`](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/devices/stm32-clock-power.md) | STM32 RCC and PWR: the ready bits, the clock tree, the peripheral gates, `DBP` |
 | [`rsemu-dev-stm32`: `devices/stm32wb-cpu2.md`](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/devices/stm32wb-cpu2.md) | STM32WB CPU2 behaviourally: the SRAM2 mailbox, FUS and the system channel, a BLE stack answering every AN5270 command with no radio; which layouts are documented, which inferred |
 | [`rsemu-dev-snes`: `devices/snes-dsp.md`](https://github.com/rsemu/rsemu-dev-snes/blob/master/docs/devices/snes-dsp.md) | The SNES S-DSP: BRR, Gaussian interpolation, envelopes on the shared rate counter, noise, echo and FIR, on fullsnes's 32-slot timeline; the interpretations made where the documents leave a choice |
@@ -289,10 +289,10 @@ would answer that the machine file does not.
 | [`rsemu-jit`: `techniques/binary-translation.md`](https://github.com/rsemu/rsemu-jit/blob/master/docs/techniques/binary-translation.md) | DBT, JIT, register allocation |
 | [`rsemu-jit`: `techniques/a64-code-generation.md`](https://github.com/rsemu/rsemu-jit/blob/master/docs/techniques/a64-code-generation.md) | Emitting AArch64 specifically: why fixed-width encoding is the easy half and a non-coherent instruction cache is the hard one. Written while `rsemu-jit/src/arm64` was built, and the record of which decisions came from the manual and which from measurement |
 | [`techniques/wasm-jit.md`](techniques/wasm-jit.md) | The wasm backend: lowering an IR block to a `WebAssembly.Module`, the browser embedder's three imports and four exports, and the measurement — 1.50× the IR interpreter in V8, against a `ROADMAP.md` §11.4 that doubted it would win at all. The browser column moves run to run (1.48× to 1.60× over five), which is why `web/check.mjs` prints the ratio instead of gating on it |
-| [`techniques/clock-control.md`](techniques/clock-control.md) | How a device re-rates a clock domain at runtime, why the change is applied between rounds and how a processor's write ends its round so that the change lands at the write, and what becomes of the ticks already counted |
+| [`rsemu-core`: `techniques/clock-control.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/clock-control.md) | How a device re-rates a clock domain at runtime, why the change is applied between rounds and how a processor's write ends its round so that the change lands at the write, and what becomes of the ticks already counted |
 | [`rsemu-core`: `techniques/execution-budgets.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/execution-budgets.md) | How many ticks a scheduler round hands a processor, why a rate-blind cap made a board's declared clock rate a fiction, and what removing it cost in host instructions |
 | [`rsemu-ir`: `techniques/memory-models.md`](https://github.com/rsemu/rsemu-ir/blob/master/docs/techniques/memory-models.md) | x86-TSO, ARM/POWER relaxed models, barrier lowering |
-| [`techniques/parallel-execution.md`](techniques/parallel-execution.md) | What `ThreadingMode::Parallel` promises, what a machine file may say, and how a run with no state hash is checked |
+| [`rsemu-core`: `techniques/parallel-execution.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/parallel-execution.md) | What `ThreadingMode::Parallel` promises, what a machine file may say, and how a run with no state hash is checked |
 | [`rsemu-accel`: `techniques/virtualization.md`](https://github.com/rsemu/rsemu-accel/blob/master/docs/techniques/virtualization.md) | KVM, Hypervisor.framework, WHPX |
 | [`techniques/webassembly.md`](techniques/webassembly.md) | Wasm core, threads, browser APIs |
 | [`rsemu-host`: `testing/tracing.md`](https://github.com/rsemu/rsemu-host/blob/master/docs/testing/tracing.md) | Measuring a run from inside it: counters rather than an event stream, and what it costs to put one on a path a guest access takes (listed again under *Testing*, where the file lives) |

@@ -9,7 +9,7 @@
 # processors** - and it exists because that is the case the parallel round has
 # to get right and the one nothing was testing.
 #
-# `docs/techniques/parallel-execution.md` is the argument this file is the
+# `rsemu-core/docs/techniques/parallel-execution.md` is the argument this file is the
 # instrument for. Two things about it are worth stating here.
 #
 # ## It declares its own threading mode
@@ -40,7 +40,7 @@
 # hart ran at half its rate; before that a rate-blind
 # `SchedulerConfig::max_ticks_per_quantum` of 10 000 stood in for the division,
 # and raising it past a round's span starved the second hart for ever.
-# `docs/techniques/parallel-execution.md` has that history and the arithmetic.
+# `rsemu-core/docs/techniques/parallel-execution.md` has that history and the arithmetic.
 #
 # ## Sources
 #
