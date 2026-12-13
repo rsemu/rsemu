@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.38](https://github.com/rsemu/rsemu/compare/v0.0.37...v0.0.38) - 2026-12-13
+
+### Fixed
+
+- *(bench)* set up the STM32F407 clock tree before timing it
+- *(cli)* finish listings cleanly when a pipe reader exits
+
+### Other
+
+- update the split roadmap, conformance results and performance measurements
+- smoke-test the STM32 firmware and clock assertions on Linux
+- *(smp)* run torn flag diagnostics with byte-backed RAM
+- *(smp)* require intact message flags on wide RAM boards
+
 ## [0.0.37](https://github.com/rsemu/rsemu/compare/v0.0.36...v0.0.37) - 2026-12-13
 
 ### Other
