@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.35](https://github.com/rsemu/rsemu/compare/v0.0.34...v0.0.35) - 2026-12-13
+
+### Added
+
+- *(dev)* expose haptic and wireless power controllers in the CLI
+
+### Other
+
+- use the family releases with catalog version reporting
+- *(machine)* compare component versions across catalog compositions
+- *(machine)* exercise nrf52832 links to an stm32u5g9 on one board
+- *(longrun)* decode current AArch64 and x86 snapshot fields
+- move to rsemu-cpu-arm 0.4 and rsemu-cpu-x86 0.4
+
 ## [0.0.34](https://github.com/rsemu/rsemu/compare/v0.0.33...v0.0.34) - 2026-12-12
 
 ### Fixed
