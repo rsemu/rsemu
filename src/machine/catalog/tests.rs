@@ -282,6 +282,32 @@ fn every_shipped_machine_resumes_from_its_own_snapshot() {
     }
 }
 
+/// An embedder recording a build must see the same versions through
+/// nested registration as through the complete catalog.
+#[test]
+fn every_shipped_family_supplies_its_package_version() {
+    let full = compose().expect("the catalog composes");
+    let versions: Vec<_> = full.family_versions().collect();
+    assert_eq!(versions.len(), full.families().count());
+    for (key, version) in &versions {
+        assert!(
+            version.is_some_and(|v| !v.is_empty()),
+            "{key} has no package version"
+        );
+    }
+    for (key, register) in families() {
+        let mut alone = Catalog::new();
+        register(&mut alone).unwrap_or_else(|e| panic!("{key}: {e}"));
+        for pair in alone.family_versions() {
+            assert!(
+                versions.contains(&pair),
+                "{key} registered a different version of {}",
+                pair.0
+            );
+        }
+    }
+}
+
 /// Every family, composed **alone** into an empty [`Catalog`], builds each of
 /// its boards: the families a board's description names come with it, which
 /// is what lets a downstream depend on one family and run its boards
