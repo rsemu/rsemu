@@ -1,7 +1,12 @@
 # Splitting `rsemu` into per-family crates: design
 
-Status: Phase A done; Phase B's repositories exist (§16). §10 to §16 record
-what executing them changed in this design.
+**Current status (2026-12-13).** All 44 family crates are published and
+maintained independently. Version 0.0.33 was the last monolith. The
+frontend now imports the family crates directly and hides its legacy
+re-exports for a transition release. See [§16.5](#165-frontend-migration)
+for the current checklist and the remaining publishing setup. Earlier
+sections record the plan and the decisions made during the split.
+
 Inputs: `deps.txt` (the original scan), plus three scans made for this design,
 all in the same scratchpad: `deps2.py` / `deps2.txt` classify every
 `crate::X::Y` reference as **code / test / doc**; `where.txt` lists the files
@@ -1467,13 +1472,12 @@ check to `--strict`, and run `--visibility --strict` beside it.
 
 ### 16.2 Before publication: the patch mechanism
 
-Until a crate's rsemu dependencies are on crates.io, CI's `patch` action
-runs `gen-patch.py --git --unpublished --manifest Cargo.toml`, which writes a
-`.cargo/config.toml` `[patch.crates-io]` pointing exactly the unpublished
-crates the manifest reaches at their git repositories (master). Once all are
-published the table is empty and the step is a no-op; it can then be dropped
-from the workflows. Locally, `gen-patch.py --path DIR` writes the same table
-over side-by-side checkouts, one level above them.
+The initial releases used `gen-patch.py --git --unpublished` in CI to
+resolve unpublished siblings from Git. CI now builds from crates.io.
+For local development, run `./clone-all.sh` in
+[rsemu-dev](https://github.com/rsemu/rsemu-dev). It writes the sibling
+overrides to `crates/.cargo/config.toml`. Run Cargo inside a checkout for
+these overrides to apply.
 
 ### 16.3 Release
 
@@ -1548,35 +1552,35 @@ NES and PC families) go last, in that order.
 * CLAUDE.md's "baseline shows only `rsemu`" needs the §3.3 amendment; the
   split crates' CI checks the amended rule.
 
-### 16.5 Follow-up for this repository (not done)
+### 16.5 Frontend migration
 
-Once the leaf crates are published (in `crates.toml` order):
-
-1. Per crate, leaf first (§5 step 5): delete its files here, add
-   `rsemu-<x> = { version = "0.1", optional = true, default-features = false }`,
-   forward each of its features (`dev-stm32-i2c = ["rsemu-dev-stm32/dev-stm32-i2c"]`,
-   the gate features also turning on `dep:`), and re-export it at the old
-   path (`pub mod dev { pub use rsemu_dev_stm32 as stm32; … }`) so the
-   remaining in-tree code, `src/bin`, `src/wasm.rs` and `tests/` still
-   resolve. `rsemu-core` goes first: every family's types are rsemu-core's,
-   so the CLI cannot use a family crate while it still has its own core.
-   Then the rest in `crates.toml` order.
-   **Done** against the 0.2 series, one commit per crate. As executed: a
-   crate whose module was not feature-gated here (`bus`, `cpu-arm`, the
-   `dev-{platform,storage,display,periph,secure,apple}` families, `host`) is
-   a plain dependency rather than an optional one, because the catalog
-   registers it unconditionally; the composition files that sat inside a
-   moved module stay as modules beside a glob re-export (`host::gdb::arch`,
-   `host::trace`'s hook table, `ffi/compose.rs`); and the external crates
-   only the moved code named (`oxideav-png`, `minifb`, `fstool`, `pktkit`,
-   `purecrypto`, `oscall`) are no longer dependencies here.
-2. `catalog::compose()` calls each family crate's `register`; `ffi/compose.rs`
-   stays the C library's provider over it.
-3. Move `tests/`, `benches/` and `fuzz/` to the crates that own the boards
-   (§1.3), checking test counts per crate; keep the cross-family ones here.
-4. Drop the `patch` step from `rsemu/.github` once nothing is unpublished,
-   and switch each crate to crates.io trusted publishing.
-5. B45 (§8.4): hide or drop the compatibility re-exports.
+1. **Family extraction complete.** Each family owns its library code and
+   machine files. The frontend depends on all 44 packages by version.
+   Families previously available without a feature gate remain unconditional
+   dependencies. Other families are optional, including `rsemu-accel` on
+   Linux x86-64. The frontend forwards feature selection to the owners.
+2. **Catalog composition complete.** [`rsemu::compose`](../../src/machine/catalog.rs)
+   calls the enabled families' registration functions. The CLI, WebAssembly
+   frontend and [C ABI provider](../../src/ffi/compose.rs) use the same
+   catalog. Its hooks supply the CLI's GDB register maps and trace handlers
+   and the browser's controller ports.
+3. **Tests and guides moved.** The family repositories own their tests,
+   benchmarks, fuzz targets, fixtures and documentation. This repository
+   retains tests for the CLI, browser, composed catalog and interactions
+   among families. The [fuzz index](../../fuzz/README.md) and
+   [documentation index](../README.md) list the current locations.
+4. **CI uses published dependencies.** The shared workflows and the PC
+   and m68k long runs no longer patch unpublished siblings. The shared
+   release workflow supports [trusted publishing](https://github.com/rsemu/.github#trusted-publishing).
+   Each repository still needs a publisher registered by the crate owner
+   on crates.io before its workflow can stop using a registry token.
+5. **B45 transition implemented.** The CLI, browser, integration tests,
+   benches and fuzz targets import family APIs directly. The documented
+   frontend API provides `compose`, `VERSION`, `build_info` and the enabled
+   FFI and WebAssembly exports. The old family paths are `#[doc(hidden)]`
+   for the transition described in §8.3. Remove the aliases in a later
+   release after consumers have had time to switch. The
+   [embedding example](../../README.md#embedding-in-rust) shows direct imports.
 
 ### 16.6 Released (2026-12-10)
 

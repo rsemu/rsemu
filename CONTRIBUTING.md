@@ -97,17 +97,25 @@ Any non-obvious algorithm should name its source — which manual, which section
 in the commit message or a comment. Provenance has to be auditable years later
 by someone who was not in the room.
 
-## 3. Everything else
+## 3. Choosing the repository
+
+Find the [crate that owns the component](docs/README.md). Submit library
+changes and their tests there. The CLI, browser frontend, catalog composition,
+C ABI provider and cross-family tests belong here. For changes spanning
+multiple crates use the [local development setup](https://github.com/rsemu/rsemu-dev).
+
+## 4. Everything else
 
 - **Commit messages are Conventional Commits** — `feat(cpu-arm): …`,
-  `fix(space): …`, `docs: …`, with `!` for a breaking change. Release-plz reads
+  `fix(space): …`, `docs: …`. Leave version classification to release-plz. It reads
   the prefix to build the changelog and choose the version bump, so a fix
   labelled `chore:` ships silently. Full rules in [`CLAUDE.md`](CLAUDE.md).
 - Read [`CLAUDE.md`](CLAUDE.md) for the design rules (crate shape, `no_std`, the
   `sync` seam, determinism, error handling, testing) and
   [`ROADMAP.md`](ROADMAP.md) for the architecture and phase order.
-- Dependency policy is strict: the default build must have an empty
-  `cargo tree`. Only first-party Karpelès Lab crates, feature-gated.
+- The baseline build (`--no-default-features --features std`) uses only
+  `rsemu` packages. See [the dependency policy](CLAUDE.md#dependency-policy)
+  for the optional dependencies enabled by a full build.
 - `cargo fmt` and `cargo clippy -D warnings` must be clean, across the whole
   target matrix — native, `no_std`, and both wasm configurations.
 - **`scripts/check.sh` runs what CI runs**, so the two are the same claim. With

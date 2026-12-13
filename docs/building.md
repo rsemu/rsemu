@@ -11,19 +11,10 @@ tests" and "CI is green" stop being different claims. It prints one marked
 summary at the end and exits non-zero if any stage failed; `--list` names the
 stages and any of them runs alone.
 
-`fuzz/` is a separate crate — detached from the workspace, so `libfuzzer-sys`
-never appears in `rsemu`'s dependency tree — and it carries **twenty-nine
-targets**: the `.machine` parser, the snapshot container and the migrations that
-read an old one, the qcow2/DfuSe/ADF image parsers, three lifter differentials
-against the interpreters that are their oracles, and every MMIO surface that has
-acquired one. None of it is a merge gate, deliberately: thirty seconds a target
-finds nothing a real campaign would, so a daily job runs them for *drift* and
-[`fuzz/README.md`](../fuzz/README.md) has the command for the hour-long phase-2
-gate. That job now reports **every** failing target rather than the first, which
-is not a tidiness fix — it was `set -e` and died on `blk_image`, fourth of
-twenty-nine alphabetically, with three further targets red behind it for weeks:
-one of them a remotely reachable panic in the RFB server and one a reference
-cycle leaking a whole address space.
+The separate [fuzz package](../fuzz/README.md) exercises the composed
+catalog with `machine_mmio`, `machine_snapshot` and `state_migration`.
+Run the other targets from the crates that own them. The fuzz index
+links to each package and its corpus.
 
 WebAssembly — no `wasm-bindgen`; the module is instantiated directly and
 strings cross as a pointer/length pair read from exported memory:
@@ -49,34 +40,29 @@ cargo rustc --lib --release --features ffi --crate-type staticlib
 cargo rustc --lib --release --features ffi --crate-type cdylib
 ```
 
-The header is [`include/rsemu.h`](../include/rsemu.h). It is **generated** from
-`rsemu-ffi/src/abi.rs` and compared against it by `cargo test --features ffi`, so it
-cannot drift; regenerate it with `RSEMU_UPDATE_HEADER=1`. There is no cbindgen
-— the dependency policy has no room for one.
+The [C header](../include/rsemu.h) mirrors the one in
+[rsemu-ffi](https://github.com/rsemu/rsemu-ffi). Run
+`RSEMU_UPDATE_HEADER=1 cargo test --features ffi header` inside that
+repository and copy the generated header here when the ABI changes.
 
 See [`web/README.md`](../web/README.md). MSRV is 1.95, pinned by a CI job so it
 stays a checked claim.
 
 ## Built on
 
-The default `cargo tree` is exactly `rsemu`. An **`--all-features` build carries
-twelve crates besides it, and eight of those are Karpelès Lab and MIT**:
-[`pktkit`](https://github.com/KarpelesLab/pktkit-rs) (all networking),
-[`fstool`](https://github.com/KarpelesLab/fstool) (block devices, qcow2,
-partition tables, and read-write ext/FAT/exFAT/NTFS/XFS/HFS+),
-[`compcol`](https://github.com/KarpelesLab/compcol) (image + snapshot
-compression), [`purecrypto`](https://github.com/KarpelesLab/purecrypto),
-`oxideav-png` (`--screenshot`), [`oscall`](https://github.com/KarpelesLab/oscall)
-(the raw syscalls under `accel-kvm`), and `intl` and `charcode`, which
-`fstool` reaches for. The other four are one chain — `fstool → uuid (v4) →
-getrandom → libc, cfg-if` — so `libc` arrives through *randomness* rather than
-through an `ioctl`, and making `uuid`'s `v4` optional upstream would take all
-four out at once. That list was **33 crates two releases of `fstool` ago, then
-23, then 11**, and `oscall` is the twelfth; `Cargo.toml` records what each step
-dropped.
+The CLI composes independently released [family crates](README.md).
+For local changes across several repositories, follow the
+[rsemu-dev setup](https://github.com/rsemu/rsemu-dev). See the
+[embedding example](../README.md#embedding-in-rust) to use a single board
+without the CLI.
 
-`purecrypto` is the newest of them, and it arrived for a reason the dependency
-policy did not predict. It is named there for **disk and snapshot encryption**,
+The baseline `cargo tree --no-default-features --features std` contains
+only `rsemu` packages. Default features enable the CLI and a full set
+of components. See `cargo tree --all-features` for the dependencies on
+your target. [The dependency check](../scripts/deps-policy.sh) verifies
+the baseline and the permitted direct dependencies.
+
+The dependency policy lists `purecrypto` for **disk and snapshot encryption**,
 and for that it is still a seam and not a dependency: `rsemu-core/src/state.rs`
 carries the integrity and encryption fields in the container header and says, at
 the point where the encrypted path would be, that this build does not implement

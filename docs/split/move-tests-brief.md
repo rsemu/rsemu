@@ -1,10 +1,14 @@
 # Moving tests, benches and fuzz targets into the split crates (§16.5 step 3)
 
+> **Archived.** The move is complete. These instructions record the original
+> assignments and checkout layout. See [the current migration status](design.md#165-frontend-migration)
+> and [rsemu-dev](https://github.com/rsemu/rsemu-dev) for current development.
+
 Shared brief for the agents doing design §16.5 step 3. Read
 `docs/split/design.md` §1.3 (the `tests/`, `benches/`, `fuzz/`, `scripts/`
 rows say which crate owns what) and §16.5 first.
 
-## State
+## State at the start of the move
 
 - rsemu is split into 44 crates under github.com/rsemu, all published at
   0.2.0 on crates.io. Checkouts sit side by side in

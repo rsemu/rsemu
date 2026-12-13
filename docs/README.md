@@ -301,7 +301,7 @@ would answer that the machine file does not.
 | | |
 | --- | --- |
 | [`testing/README.md`](testing/README.md) | How to run each suite, the bring-up order, and what each gate requires |
-| [`../fuzz/README.md`](../fuzz/README.md) | The **twenty-nine** `cargo-fuzz` targets and the property each asserts — a separate crate, detached from the workspace, so `libfuzzer-sys` never reaches `rsemu`'s dependency tree. Also the phase-2 gate's exact command: a CPU-hour on the `.machine` parser from a seeded corpus, because unbounded fuzzing is never "clean" and a stated budget is |
+| [`../fuzz/README.md`](../fuzz/README.md) | Three catalog fuzz targets and the index of family fuzz packages — a separate crate, detached from the workspace, so `libfuzzer-sys` never reaches `rsemu`'s dependency tree. Also the phase-2 gate's exact command: a CPU-hour on the `.machine` parser from a seeded corpus, because unbounded fuzzing is never "clean" and a stated budget is |
 | [`testing/conformance-suites.md`](testing/conformance-suites.md) | Every suite, **with its licence** and whether it may be vendored |
 | [`testing/cpu-interface.md`](testing/cpu-interface.md) | The four methods a 6502 core must expose for the harness to drive it |
 | [`testing/accuracycoin.md`](testing/accuracycoin.md) | Reading AccuracyCoin's 141 results out of RAM with no screen and no controller |

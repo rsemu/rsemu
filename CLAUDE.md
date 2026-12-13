@@ -51,44 +51,27 @@ Roadmap §1 has the long form. When in doubt, ask **before** reading.
 
 ## Crate shape
 
-**rsemu is split, and this repository is becoming the CLI.** The library lives
-in 44 crates, one per family, each in its own repository under
-[github.com/rsemu](https://github.com/rsemu) (`rsemu-core`, `rsemu-cpu-arm`,
-`rsemu-dev-stm32`, …; `docs/split/design.md`, and `rsemu-dev` for the
-tooling). 0.0.33 was the last monolith release. **Every family's files have
-been deleted from here** (§16.5 step 1 of the design): this crate depends on
-the 44 crates and re-exports them at the old paths (`rsemu::core`,
-`rsemu::cpu::arm`, `rsemu::dev::stm32`, `rsemu::host::gdb`, …), so the CLI,
-the wasm exports, the C library and the tests still name the same items.
+The [44 family crates](docs/README.md) own the libraries. Version 0.0.33
+was the last monolith. See [the split status](docs/split/design.md#165-frontend-migration)
+for the migration history.
 
-- **Family code is not committed here, because it is not here.** Make the
-  change in the family's crate repository (checkouts side by side under one
-  directory, patched together by `rsemu-dev/clone-all.sh`'s
-  `.cargo/config.toml`), release it there, and bump the version here.
-- A feature here keeps its name and forwards to the crate that owns it
-  (`dev-stm32-i2c = ["rsemu-dev-stm32/dev-stm32-i2c"]`); a family whose module
-  was not feature-gated here (`cpu::arm`, `bus`, `dev::platform`, …) is a
-  plain dependency, the rest are optional ones their gate features turn on.
-- What stays here for good: `src/bin`, `src/wasm.rs` and `web/`, the catalog's
-  composition (`machine/catalog.rs`, `machine/migrate.rs`), the C library's
-  provider (`ffi/compose.rs`), the adapters (`host/*/compat.rs`,
-  `host/gdb/arch.rs`), `core/build.rs`, and the cross-family tests, benches
-  and fuzz targets (§8.2). `tests/`, `benches/` and `fuzz/` still hold the
-  per-family ones too, until §16.5 step 3 moves them.
-
-The rest of this file describes the shape every crate keeps: features, not
-sub-crates, inside each family.
-
-- One crate, `rsemu`. Every component is a Cargo **feature**, not a separate
-  crate: one per CPU core (`cpu-mos6502`), one per device (`dev-nvme`), one per
-  bus (`bus-pci`), one per board (`machine-nes`). A NES build links a 6502 and
-  nothing else.
-- The framework (`rsemu-core`; `src/core` here is only a re-export, beside
-  `build.rs`) is never feature-gated — it always compiles. A feature may still choose an *implementation* inside it:
-  `ram-wide` picks the word-at-a-time RAM store over the byte loop, and the
-  module, its API and its tests are there either way. Everything else lives under `cpu/`, `dev/`, `boards/`, `ir/`,
-  `jit/`, `accel/`, `machine/`, `host/`.
-- `src/lib.rs` contains feature-gated re-exports and nothing else.
+- Change a CPU, device, bus, board or host service in its owning repository.
+  Run `./clone-all.sh` in [rsemu-dev](https://github.com/rsemu/rsemu-dev)
+  to check the repositories out under `crates/`. Run Cargo inside a checkout
+  to pick up `crates/.cargo/config.toml` while developing locally. Release
+  the changed family before bumping its requirement in a consumer.
+- Keep the CLI, WebAssembly frontend, catalog composition and snapshot
+  migration table, C ABI provider and build information here. Tests,
+  benchmarks and fuzz targets for a family belong in that family. Exercise
+  the frontend and interactions across families here.
+- Import directly from the owning crate, for example `rsemu_core::machine`
+  or `rsemu_cpu_arm`. Use `rsemu::compose()` for the catalog of all enabled
+  families. Existing compatibility paths are hidden from rustdoc pending
+  their retirement. Use catalog hooks for host adapters.
+- Keep one Cargo feature per component, including CPUs, devices, buses
+  and boards. The frontend forwards features to their owners, for example
+  `dev-stm32-i2c = ["rsemu-dev-stm32/dev-stm32-i2c"]`. The framework
+  always compiles. Its `ram-wide` feature selects a RAM implementation.
 - Features are declared in `Cargo.toml` **with a comment explaining what the
   feature gets you** — see `compcol`'s manifest for the standard.
 
