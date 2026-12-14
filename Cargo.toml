@@ -121,7 +121,7 @@ rsemu-dev-periph = { version = "0.2.2", default-features = false }
 rsemu-dev-usb = { version = "0.2.4", default-features = false, optional = true }
 
 # Secure elements and NFC controllers.
-rsemu-dev-secure = { version = "0.2.6", default-features = false }
+rsemu-dev-secure = { version = "0.2.7", default-features = false }
 
 # STM32 peripherals and boards.
 rsemu-dev-stm32 = { version = "0.3.3", default-features = false, optional = true }

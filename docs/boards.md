@@ -473,6 +473,22 @@ as `otgfs`. The board models full-speed FIFO transfers. The
 [STM32U5 platform notes](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/platforms/stm32u5.md)
 cover PHY setup and remaining limitations.
 
+A board with a `tropic.tropic01` on SPI can specify the installed firmware
+versions that the host reads with `Get_Info_Req`. For example, these settings
+report RISC-V 2.3.4 and SPECT 1.5.6.
+
+```text
+object chip "tropic.tropic01" {
+    bus = "spi0"
+    riscv-fw-version = "00040302"
+    spect-fw-version = "00060501"
+}
+```
+
+Each value is eight hex digits in wire order `[RFU, patch, minor, major]`.
+Omitting either property leaves that version at 1.0.0. Versions stay fixed
+across resets. The model does not implement firmware update requests.
+
 `snes-ntsc` and `snes-pal` are the **Super Nintendo**: a 65C816 core that
 passes every one of SingleStepTests' five million vectors, the 5A22's DMA,
 HDMA, timers and joypads, the S-PPU in all eight modes, and the audio unit —

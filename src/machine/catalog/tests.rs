@@ -49,15 +49,23 @@ fn the_registry_and_the_bindings_agree() {
     assert!(reg.get("ram").is_some(), "the language's own class");
 }
 
-/// A board can configure all four slots using the property names advertised
-/// by the device class, without string substitutions in the names (#269).
+/// Use the numbered slot names directly (#269) and check that the firmware
+/// versions in the board description reach the chip on its named bus (#272).
 #[cfg(feature = "dev-tropic01")]
 #[test]
-fn tropic01_accepts_numbered_properties_in_a_board_description() {
+fn tropic01_accepts_numbered_slots_and_firmware_versions_in_a_board_description() {
+    use rsemu_bus::spi::{ChipSelect, buses};
+    use rsemu_dev_secure::tropic::tropic01::{
+        GET_RESPONSE, INFO_RISCV_FW, INFO_SPECT_FW, REQ_GET_INFO, STATUS_REQ_OK, crc16,
+    };
+
     let placeholder = "ab".repeat(32);
     let source = alloc::format!(
         r#"machine "board" {{
             object chip "tropic.tropic01" {{
+                bus = "spi0"
+                riscv-fw-version = "00040302"
+                spect-fw-version = "00060501"
                 pairing-key-0 = "{placeholder}"
                 pairing-key-1 = "{placeholder}"
                 pairing-key-2 = "{placeholder}"
@@ -65,14 +73,29 @@ fn tropic01_accepts_numbered_properties_in_a_board_description() {
             }}
         }}"#
     );
-    let machine = rsemu_core::machine::build(
-        "board.machine",
-        &source,
-        &registry().unwrap(),
-        &build_options().unwrap(),
-    )
-    .unwrap();
+    let options = build_options().unwrap();
+    let bus = buses::open(&options.realize.hosts, "spi0").unwrap();
+    let machine =
+        rsemu_core::machine::build("board.machine", &source, &registry().unwrap(), &options)
+            .unwrap();
     assert!(machine.device("chip").is_some());
+
+    for (object, version) in [(INFO_RISCV_FW, [0, 4, 3, 2]), (INFO_SPECT_FW, [0, 6, 5, 1])] {
+        let request = [REQ_GET_INFO, 2, object, 0];
+        bus.select(Some(ChipSelect(0)));
+        for byte in request.into_iter().chain(crc16(&request)) {
+            bus.transfer(u32::from(byte));
+        }
+        bus.select(None);
+
+        bus.select(Some(ChipSelect(0)));
+        bus.transfer(u32::from(GET_RESPONSE));
+        let response: [u8; 8] = ::core::array::from_fn(|_| bus.transfer(0) as u8);
+        bus.select(None);
+        assert_eq!(response[..2], [STATUS_REQ_OK, 4]);
+        assert_eq!(response[2..6], version);
+        assert_eq!(response[6..], crc16(&response[..6]));
+    }
 }
 
 #[test]
