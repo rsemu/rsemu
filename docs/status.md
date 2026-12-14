@@ -55,19 +55,35 @@ FF00: D8 A2 FF 9A A9 7F 8D 12
 ## Parallel memory
 
 With `ram-wide`, the x86, Arm and RISC-V tests require intact aligned loads
-for the widths backed by host atomics. The frontend tests exercised 20,000
-message-passing rounds each on RV64 and A64. On the same x86-64 host the
-byte-backed RV64 diagnostic observed 13 torn flags in one run of 80,000.
-These searches are sensitive to scheduling. A run with zero tears cannot
-establish a guarantee for a byte loop.
+for the widths backed by host atomics. All 22 release-mode litmus tests
+passed on x86-64, including 20,000 message-passing rounds each on RV64
+and A64. With byte-backed RAM, the diagnostic observed three torn flags
+on RV64 and one on A64 in 80,000 rounds per architecture. These searches
+are sensitive to scheduling. A run with zero tears cannot establish a
+guarantee for a byte loop.
 
-The [RV64 store-conditional fix](https://github.com/rsemu/rsemu-cpu-riscv/commit/1b9053d)
-rechecks the reservation and compares the word against the value loaded by
-LR. The reproducer lost ordinary stores in 40 of 40 optimized runs before
-the change and in zero of 40 after it. A same-value write or an entire
-A → B → A sequence can still escape detection between the final reservation
-check and compare-exchange. Unaligned and unsupported widths can still tear.
-A64 `STXP` remains two stores.
+The [first RV64 fix](https://github.com/rsemu/rsemu-cpu-riscv/commit/1b9053d)
+reduced lost stores from 40 of 40 optimized runs to zero of 40 by comparing
+the value read by `LR`. A comparison alone misses a write of the same value
+or a change from A to B and back to A. With two CPUs registered on the same
+monitor, ordinary scalar RAM stores and Arm and RISC-V exclusive commits now
+take the same [physical page lock](https://github.com/rsemu/rsemu-core/blob/master/docs/techniques/parallel-execution.md).
+A racing store either invalidates the reservation or waits for the commit.
+The A64 and RISC-V native engines keep compiling blocks and use the guarded
+memory path in shared spaces.
+
+For an aligned pair in one writable RAM mapping, A64 `STXP` checks both
+elements before it writes either. Scalar reads and reads of up to 16 bytes
+through the RAM slice API retry if they overlap a two-step commit. Two
+separate guest loads can still observe two different instants. On x86-64,
+160 optimized runs of the [A64](https://github.com/rsemu/rsemu-cpu-arm/blob/master/tests/a64_lse_atomicity.rs)
+and [RV64](https://github.com/rsemu/rsemu-cpu-riscv/blob/master/tests/riscv_amo_atomicity.rs)
+tests with byte-backed and wide RAM preserved every competing plain store.
+
+Register the CPUs before starting workers and access the same physical
+address through the shared space. The guarantee excludes aliases, raw host
+writes, unregistered writers racing a lone CPU, DMA bursts, device accesses
+and split mappings. Unaligned and unsupported widths can still tear.
 
 Run the mandatory wide checks and the separate byte-backed diagnostics with
 

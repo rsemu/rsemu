@@ -30,11 +30,12 @@ results](docs/status.md) and [performance measurements](docs/testing/performance
 
 The Game Boy passes **66/66** Mooneye DMG cases, including all three tests
 that depend on cartridge entry state. The [parallel memory tests](docs/status.md#parallel-memory)
-track the remaining limits on concurrent stores. For performance,
-the STM32F407 still misses real time even in the busy loop. Profile instruction
-execution and memory access on that board before optimizing the scheduler
-further. The phase 8 comparison needs a fresh run after changes to both the IR
-interpreter and the native backends.
+cover racing scalar writes during Arm and RISC-V exclusive commits and
+paired A64 stores in shared RAM. The STM32F407 still misses real time at
+168 MHz after improvements to Cortex-M execution, timer reads and APB
+synchronization. Profile the busy loop and DMA polling separately. The
+phase 8 comparison needs a fresh run after changes to both the IR interpreter
+and the native backends.
 
 <details>
 <summary>Historical measurements and limitations from the single-crate implementation (2026-09-11)</summary>
@@ -2710,9 +2711,10 @@ a single repetition of the arm64 leg can flatter rsemu by nearly 2×.
 7. **Parallel memory on native threads and wasm workers.** The frontend
    enables `ram-wide` by default. The [SMP tests](docs/status.md#parallel-memory)
    cover aligned accesses at supported widths and exercise guest barriers.
-   The remaining work includes paired stores, racing plain writes during
-   conditional stores and the fallback for unsupported accesses. Repeat the
-   stress tests on weakly ordered hosts and threaded WebAssembly.
+   Scalar RAM stores and exclusive commits share a physical page lock on
+   spaces with multiple registered CPUs. Extend coverage to bursts, aliases
+   and writers outside the shared monitor. Repeat the paired-store and
+   conditional-store tests on weakly ordered hosts and threaded WebAssembly.
 
 **Gate:** published benchmark suite; **within 2× of QEMU wall-clock** on the
 committed workload set, on the reference host (**black-box comparison only** —

@@ -182,8 +182,10 @@ The interpreter has three separate responsibilities.
   the value loaded by LR. A bus lock serializes participating operations such
   as x86 `LOCK XADD`. In an earlier two-thread test, this gave 40,000 of
   40,000 updates against 34,271 with the lock removed. Plain stores do not
-  take that lock. The [parallel memory results](status.md#parallel-memory)
-  describe the remaining race and limits on paired stores.
+  take that lock. Once two CPUs register on a shared monitor, plain scalar
+  RAM stores and exclusive commits take a separate lock selected by physical
+  page. See the [parallel memory results](status.md#parallel-memory) for
+  A64 paired stores, native execution and the limits of that guarantee.
 * **Ordering.** The CPU implementations issue host fences for guest
   barriers, including Arm `DMB` and `DSB`, RISC-V `FENCE` and x86 `MFENCE`.
   See the [memory model notes](https://github.com/rsemu/rsemu-ir/blob/master/docs/techniques/memory-models.md)
