@@ -49,6 +49,32 @@ fn the_registry_and_the_bindings_agree() {
     assert!(reg.get("ram").is_some(), "the language's own class");
 }
 
+/// A board can configure all four slots using the property names advertised
+/// by the device class, without string substitutions in the names (#269).
+#[cfg(feature = "dev-tropic01")]
+#[test]
+fn tropic01_accepts_numbered_properties_in_a_board_description() {
+    let placeholder = "ab".repeat(32);
+    let source = alloc::format!(
+        r#"machine "board" {{
+            object chip "tropic.tropic01" {{
+                pairing-key-0 = "{placeholder}"
+                pairing-key-1 = "{placeholder}"
+                pairing-key-2 = "{placeholder}"
+                pairing-key-3 = "{placeholder}"
+            }}
+        }}"#
+    );
+    let machine = rsemu_core::machine::build(
+        "board.machine",
+        &source,
+        &registry().unwrap(),
+        &build_options().unwrap(),
+    )
+    .unwrap();
+    assert!(machine.device("chip").is_some());
+}
+
 #[test]
 fn no_summary_has_a_gap_in_it() {
     // `rsemu machines` prints these verbatim. One of them was a string

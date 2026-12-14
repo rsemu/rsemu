@@ -466,8 +466,12 @@ the U585s add SAES with its hardware keys and the PKA. `stm32u5g9-tz` is the
 larger die the Trezor Safe 7's images name, TrustZone on: 4 MiB of flash,
 SRAM5 and SRAM6 behind their MPCBBs, and the graphics blocks — the LTDC, the
 DSI Host, the GFXMMU's virtual buffers, the DMA2D and the JPEG codec, with
-the GPU2D as registers only. `rsemu-dev-stm32/docs/platforms/stm32u5.md` lists what is not
-there yet.
+the GPU2D as registers only. LTDC frame transfer probes use the security and
+privilege settings in GTZC1's `LTDCUSB` fields. The U5G9's USB controller is
+OTG_HS with an embedded PHY. Existing board fragments can still refer to it
+as `otgfs`. The board models full-speed FIFO transfers. The
+[STM32U5 platform notes](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/platforms/stm32u5.md)
+cover PHY setup and remaining limitations.
 
 `snes-ntsc` and `snes-pal` are the **Super Nintendo**: a 65C816 core that
 passes every one of SingleStepTests' five million vectors, the 5A22's DMA,
