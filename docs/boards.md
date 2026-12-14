@@ -534,7 +534,11 @@ firmware jumps into hold a `b .`, and the core performs that work in Rust.
 User code runs with no vendor image at all. IO0 is the uart link `iso7816`,
 the same link the STM32 USART takes in Smartcard mode, and the chip also
 ships as a `template` (`rsemu-dev-secure/machines/st31h320-chip.machine`) for a board that
-pairs it with a host MCU. `rsemu-dev-secure/docs/platforms/st31h320.md` has the account.
+pairs it with a host MCU. The SC000 can return directly to Thread mode
+from PendSV nested inside SVCall. This deactivates both handlers, so the
+application can issue another SVC. The
+[ST31H320 platform notes](https://github.com/rsemu/rsemu-dev-secure/blob/master/docs/platforms/st31h320.md)
+cover the boot sequence and peripherals.
 `rsemu run st31h320 --media st31-flash=flash.bin`.
 `k210` is a **Kendryte K210**, the chip under the Maix modules and the
 M5StickV that Krux runs on: two RV64GC harts whose privileged architecture is
