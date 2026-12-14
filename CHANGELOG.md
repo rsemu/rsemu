@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.41](https://github.com/rsemu/rsemu/compare/v0.0.40...v0.0.41) - 2026-12-14
+
+### Fixed
+
+- *(tropic01)* support board-configured firmware versions
+- *(st31h320)* require the SC000 nested exception return fix
+
 ## [0.0.40](https://github.com/rsemu/rsemu/compare/v0.0.39...v0.0.40) - 2026-12-14
 
 ### Fixed
