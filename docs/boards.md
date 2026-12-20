@@ -611,8 +611,13 @@ contact-level framing and connect the IO0 pins. With `rsemu-dev-secure`
 0.2.16, an uninitialized SRAM read raises a parity alarm. Debug reads
 leave the alarm state unchanged. The SC000 has nine external interrupts and
 a 32-cycle multiplier. Above 15 MHz, flash reads add one wait state.
-AES and EDES can wake the core on completion, including after a snapshot
-taken mid-command. The SC000 can return directly to Thread mode
+AES, EDES and NESCRYPT can pause the core during a command and wake it
+on completion, including after a snapshot taken mid-command. For NESCRYPT
+the model rounds the duration up to a whole AutoRun tick. It estimates
+the independent oscillator speed and signals WFE at completion. On the
+chip that signal can arrive earlier.
+
+The SC000 can return directly to Thread mode
 from PendSV nested inside SVCall. This deactivates both handlers, so the
 application can issue another SVC. The
 [ST31H320 platform notes](https://github.com/rsemu/rsemu-dev-secure/blob/master/docs/platforms/st31h320.md)
