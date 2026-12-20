@@ -130,7 +130,7 @@ rsemu-dev-stm32 = { version = "0.3.5", default-features = false, optional = true
 rsemu-dev-rp2 = { version = "0.2.5", default-features = false, optional = true }
 
 # ESP32 and ESP32-S3 peripherals and boards.
-rsemu-dev-esp32 = { version = "0.2.10", default-features = false, optional = true }
+rsemu-dev-esp32 = { version = "0.2.11", default-features = false, optional = true }
 
 # Kendryte K210 peripherals and boards.
 rsemu-dev-k210 = { version = "0.2.4", default-features = false, optional = true }
