@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.43](https://github.com/rsemu/rsemu/compare/v0.0.42...v0.0.43) - 2026-12-20
+
+### Added
+
+- *(machine)* expose seven K210 boards and update peripheral families
+
 ## [0.0.42](https://github.com/rsemu/rsemu/compare/v0.0.41...v0.0.42) - 2026-12-20
 
 ### Added
