@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.44](https://github.com/rsemu/rsemu/compare/v0.0.43...v0.0.44) - 2026-12-20
+
+### Added
+
+- *(machine)* expose the 32-bit Zero 2 W with optional Waveshare HAT
+- *(machine)* expose the Digital Bitbox variants and SPI card socket
+- *(machine)* register the STM32H573 user flash board
+- *(machine)* exercise ATAES132A storage over the SAM4S SPI controller
+- *(machine)* register the Kinetis MK82 and SAM4S4A families
+- *(cpu-arm)* expose ARM1176 block translation and ESP32 warm restart support
+- *(machine)* expose the Raspberry Pi Zero 2 W AArch64 board
+
+### Other
+
+- require the ARM debug and ESP32-S3 encrypted storage releases
+- require the Pi Zero 2 W and Digital Bitbox board releases
+- group new machine variants within the registry feature limit
+- index the new MCU families and require tested peripheral versions
+- use the H7 SPI allocation changes and the corrected Arm register map
+- *(perf)* measure wired SPI delivery and Cortex-M interrupt checks
+- *(stm32)* pick up ST77xx frame delivery and Cortex-M interrupt reuse
+
 ## [0.0.43](https://github.com/rsemu/rsemu/compare/v0.0.42...v0.0.43) - 2026-12-20
 
 ### Added
