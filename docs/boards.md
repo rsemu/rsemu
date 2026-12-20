@@ -547,6 +547,15 @@ other end of. The chip also ships as a `template`
 (`rsemu-dev-stm32/machines/stm32f042-chip.machine`) for a board that pairs the two.
 `rsemu-dev-stm32/docs/platforms/stm32f0.md` has the account. `rsemu run stm32f042 --media firmware=app.bin`.
 
+The **MK82FN256** (`mk82fn256`, Cortex-M4F) and **SAM4S4A**
+(`sam4s4a`, Cortex-M4) boot from a raw flash image up to 256 KiB.
+Run `rsemu run mk82fn256 --media firmware=app.bin` or substitute
+`sam4s4a` for a SAM4S image. Synthetic guests exercise reset, clocks,
+flash and GPIO. The Kinetis has five LPUARTs, 256 KiB SRAM and USB FS.
+The SAM4S has 64 KiB SRAM, SPI, two TWI controllers and a USB device port.
+These machines model the MCUs. External storage and board-specific
+peripherals need their own wiring.
+
 On `raspi0` and `seedsigner`, build with `cpu-arm-aprofile-lift` and
 `jit-x86` or `jit-arm64` for the host, then use `-p engine=jit-host`.
 The ARM1176 translates ARM and Thumb-1 arithmetic and ARMv6 media blocks.

@@ -1291,6 +1291,11 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x09, 0x00, 0x00, 0x00, // PC = 0x00000008 | 1
             0xfe, 0xe7, // b .
         ],
+        // SRAM top, reset PC with Thumb bit, B . in the boot flash.
+        #[cfg(feature = "machine-mk82fn256")]
+        ("mk82fn256", "firmware") => &[0x00, 0x00, 0x03, 0x20, 0x09, 0x00, 0x00, 0x00, 0xfe, 0xe7],
+        #[cfg(feature = "machine-sam4s4a")]
+        ("sam4s4a", "firmware") => &[0x00, 0x00, 0x01, 0x20, 0x09, 0x00, 0x40, 0x00, 0xfe, 0xe7],
         // A SAM D51 boots straight from flash at zero; the stack is the
         // top of its 256 KiB of SRAM. `rsemu-dev-samd51/tests/samd51_board.rs` has the
         // programs that do something.

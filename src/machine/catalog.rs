@@ -367,6 +367,10 @@ fn families() -> Vec<(&'static str, Register)> {
     out.push(("dev-k210", rsemu_dev_k210::register));
     #[cfg(feature = "dev-nrf52")]
     out.push(("dev-nrf52", rsemu_dev_nrf52::register));
+    #[cfg(feature = "dev-kinetis")]
+    out.push(("dev-kinetis", rsemu_dev_kinetis::register));
+    #[cfg(feature = "dev-sam4s")]
+    out.push(("dev-sam4s", rsemu_dev_sam4s::register));
     #[cfg(feature = "dev-samd51")]
     out.push(("dev-samd51", rsemu_dev_samd51::register));
     #[cfg(feature = "dev-esp32")]
@@ -494,6 +498,8 @@ pub const ORDER: &[&str] = &[
     "stm32l4s5",
     "nrf52832",
     "nrf52840",
+    "mk82fn256",
+    "sam4s4a",
     "samd51j20a",
     "bitbox02",
     "rp2350a",
