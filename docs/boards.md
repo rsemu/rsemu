@@ -575,9 +575,16 @@ on both engines, including after an interpreter snapshot was restored.
 Use `rsemu run raspi02w --media kernel=kernel8.img` with an uncompressed
 AArch64 image. Core 0 receives the device tree in x0. The three secondary
 cores wait for their spin-table entries. Board tests exercise the hand-off,
-mailboxes and interrupt routing with small guest programs. A 32-bit
-`zImage`, including the one on the SeedSigner OS `pi02w` card, still
-requires an AArch32 boot path.
+mailboxes and interrupt routing with small guest programs.
+
+For 32-bit guests use `rsemu run raspi02w-arm32 --media kernel=kernel7.img`
+or supply an SD image with `--drive sd=card.img`. The boot device reads
+the kernel name from the FAT boot partition's `config.txt`. Core 0 starts
+in SVC mode with r2 pointing to a device tree or ATAGs. The other cores
+wait for a mailbox 3 entry address and an event. Use `seedsigner-pi02w`
+to add the Waveshare LCD, joystick and three keys. Synthetic guests cover
+handoff, timer interrupts and the HAT. Full OS boot remains unverified.
+The AArch32 subset omits LPAE and Advanced SIMD.
 
 `st31h320` is a secure microcontroller rather than a general-purpose one: an
 **ST31H320**, an Arm SecurCore SC000 at about 27.5 MHz with 320 KiB of flash,

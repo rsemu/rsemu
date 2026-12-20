@@ -274,7 +274,9 @@ full = [
     "dev-bcm2836-local",
     "machine-raspi0",
     "machine-raspi02w",
+    "machine-raspi02w-arm32",
     "machine-seedsigner",
+    "machine-seedsigner-pi02w",
     "dev-uart-ns16550",
     "dev-rcar",
     "dev-watchdog-pin",
@@ -2108,6 +2110,14 @@ machine-raspi02w = [
     "dev-usb-hid",
     "rsemu-dev-bcm2835/machine-raspi02w",
 ]
+machine-raspi02w-arm32 = [
+    "cpu-arm-aprofile-vfp",
+    "dev-arm",
+    "dev-bcm2836-local",
+    "dev-usb-dwc2",
+    "dev-usb-hid",
+    "rsemu-dev-bcm2835/machine-raspi02w-arm32",
+]
 
 # The `seedsigner` board (rsemu-dev-bcm2835/machines/seedsigner.machine): `raspi0` with the
 # Waveshare 1.3" LCD HAT SeedSigner is built from -- its ST7789 240x240 panel
@@ -2119,6 +2129,12 @@ machine-seedsigner = [
     "dev-st77xx",
     "dev-keypad-matrix",
     "rsemu-dev-bcm2835/machine-seedsigner",
+]
+machine-seedsigner-pi02w = [
+    "machine-raspi02w-arm32",
+    "dev-st77xx",
+    "dev-keypad-matrix",
+    "rsemu-dev-bcm2835/machine-seedsigner-pi02w",
 ]
 
 # An external watchdog kicked by a pin (rsemu-dev-platform/src/watchdog.rs, `watchdog.pin`):
