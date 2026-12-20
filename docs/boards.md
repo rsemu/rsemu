@@ -598,6 +598,10 @@ firmware that runs on it (MaixPy's Amigo configs, Krux's `maixpy_amigo`).
 Seven more K210 boards use the ST7789 over an eight-bit 8080 bus.
 Pick the board matching the flash image, for example
 `rsemu run maix-dock --media flash=krux-flash.bin --window`.
+The default build includes all seven. For a smaller build select
+`machine-k210` and the board feature on the family crate. For example,
+`cargo build --no-default-features --features cli,machine-k210,rsemu-dev-k210/machine-maix-dock`.
+Replace `maix-dock` with any board name below.
 
 | Board | Default camera | Input |
 | --- | --- | --- |

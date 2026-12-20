@@ -413,13 +413,15 @@ full = [
     "machine-k210",
     "machine-m5stickv",
     "machine-maix-amigo",
-    "machine-maix-dock",
-    "machine-maix-cube",
-    "machine-yahboom-k210",
-    "machine-wonder-mv",
-    "machine-wonder-k-pro",
-    "machine-tzt-canmv",
-    "machine-embed-fire-k210",
+    # Let the family own these switches. The CLI crate has a 300-feature
+    # limit on crates.io. See docs/boards.md for individual builds.
+    "rsemu-dev-k210/machine-maix-dock",
+    "rsemu-dev-k210/machine-maix-cube",
+    "rsemu-dev-k210/machine-yahboom-k210",
+    "rsemu-dev-k210/machine-wonder-mv",
+    "rsemu-dev-k210/machine-wonder-k-pro",
+    "rsemu-dev-k210/machine-tzt-canmv",
+    "rsemu-dev-k210/machine-embed-fire-k210",
     "dev-snes",
     "machine-snes",
     "cpu-z80",
@@ -4607,49 +4609,6 @@ machine-maix-amigo = [
     # The three buttons.
     "dev-keypad-matrix",
     "rsemu-dev-k210/machine-maix-amigo",
-]
-
-# K210 kits with an octal ST7789 and board-specific controls.
-machine-maix-dock = [
-    "machine-k210",
-    "dev-rotary-encoder",
-    "rsemu-dev-k210/machine-maix-dock",
-]
-machine-maix-cube = [
-    "machine-k210",
-    "dev-axp192",
-    "dev-keypad-matrix",
-    "rsemu-dev-k210/machine-maix-cube",
-]
-machine-yahboom-k210 = [
-    "machine-k210",
-    "dev-ft6x06",
-    "dev-keypad-matrix",
-    "rsemu-dev-k210/machine-yahboom-k210",
-]
-machine-wonder-mv = [
-    "machine-k210",
-    "dev-ft6x06",
-    "dev-keypad-matrix",
-    "rsemu-dev-k210/machine-wonder-mv",
-]
-machine-wonder-k-pro = [
-    "machine-k210",
-    "dev-gt911",
-    "dev-keypad-matrix",
-    "rsemu-dev-k210/machine-wonder-k-pro",
-]
-machine-tzt-canmv = [
-    "machine-k210",
-    "dev-ft6x06",
-    "dev-keypad-matrix",
-    "rsemu-dev-k210/machine-tzt-canmv",
-]
-machine-embed-fire-k210 = [
-    "machine-k210",
-    "dev-cst816s",
-    "dev-keypad-matrix",
-    "rsemu-dev-k210/machine-embed-fire-k210",
 ]
 
 # The Zilog Z80 core (rsemu-cpu-z80/src): a cycle-accurate interpreter covering the

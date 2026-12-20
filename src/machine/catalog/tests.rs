@@ -1332,20 +1332,12 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("m5stickv", "firmware" | "flash") => &[],
         #[cfg(feature = "machine-maix-amigo")]
         ("maix-amigo", "firmware" | "flash") => &[],
-        #[cfg(feature = "machine-maix-dock")]
-        ("maix-dock", "firmware" | "flash") => &[],
-        #[cfg(feature = "machine-maix-cube")]
-        ("maix-cube", "firmware" | "flash") => &[],
-        #[cfg(feature = "machine-yahboom-k210")]
-        ("yahboom-k210", "firmware" | "flash") => &[],
-        #[cfg(feature = "machine-wonder-mv")]
-        ("wonder-mv", "firmware" | "flash") => &[],
-        #[cfg(feature = "machine-wonder-k-pro")]
-        ("wonder-k-pro", "firmware" | "flash") => &[],
-        #[cfg(feature = "machine-tzt-canmv")]
-        ("tzt-canmv", "firmware" | "flash") => &[],
-        #[cfg(feature = "machine-embed-fire-k210")]
-        ("embed-fire-k210", "firmware" | "flash") => &[],
+        #[cfg(feature = "machine-k210")]
+        (
+            "maix-dock" | "maix-cube" | "yahboom-k210" | "wonder-mv" | "wonder-k-pro" | "tzt-canmv"
+            | "embed-fire-k210",
+            "firmware" | "flash",
+        ) => &[],
         // `jal x0, 0` — the RV32 jump-to-itself, which is the whole
         // four-byte program needed to prove the board realizes and the hart
         // fetches. `rsemu-dev-usb/tests/usb_msd.rs` supplies the one that enumerates a

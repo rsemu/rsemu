@@ -259,13 +259,6 @@ features! {
     "machine-k210",
     "machine-m5stickv",
     "machine-maix-amigo",
-    "machine-maix-dock",
-    "machine-maix-cube",
-    "machine-yahboom-k210",
-    "machine-wonder-mv",
-    "machine-wonder-k-pro",
-    "machine-tzt-canmv",
-    "machine-embed-fire-k210",
     "cpu-z80",
     "machine-z80-mini",
     "machine-usb-mini",
@@ -488,6 +481,15 @@ mod tests {
             }
         }
         names
+    }
+
+    #[test]
+    fn feature_count_fits_the_crates_io_limit() {
+        let count = declared().len();
+        assert!(
+            count <= 300,
+            "{count} features exceed the crates.io limit of 300. Forward board features from full."
+        );
     }
 
     /// The whole point of the module: nobody can add a feature and forget it.
