@@ -121,7 +121,7 @@ rsemu-dev-periph = { version = "0.2.11", default-features = false }
 rsemu-dev-usb = { version = "0.2.5", default-features = false, optional = true }
 
 # Secure elements and NFC controllers.
-rsemu-dev-secure = { version = "0.2.14", default-features = false }
+rsemu-dev-secure = { version = "0.2.15", default-features = false }
 
 # STM32 peripherals and boards.
 rsemu-dev-stm32 = { version = "0.3.5", default-features = false, optional = true }
@@ -146,7 +146,7 @@ rsemu-dev-samd51 = { version = "0.2.6", default-features = false, optional = tru
 rsemu-dev-nrf52 = { version = "0.2.7", default-features = false, optional = true }
 
 # Broadcom BCM2835 (Raspberry Pi Zero) peripherals and boards.
-rsemu-dev-bcm2835 = { version = "0.2.7", default-features = false, optional = true }
+rsemu-dev-bcm2835 = { version = "0.2.8", default-features = false, optional = true }
 
 # Renesas R-Car SoC, PowerVR SGX and the Alphard navigation board.
 rsemu-dev-rcar = { version = "0.2.4", default-features = false, optional = true }
