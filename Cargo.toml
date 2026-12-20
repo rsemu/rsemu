@@ -314,6 +314,7 @@ full = [
     "dev-fdt",
     "dev-flash-cfi",
     "dev-sd-card",
+    "dev-sd-spi",
     "dev-emmc",
     "dev-keypad-matrix",
     "dev-rotary-encoder",
@@ -417,6 +418,7 @@ full = [
     "machine-nrf52840",
     "machine-mk82fn256",
     "machine-sam4s4a",
+    "machine-bitbox01",
     "machine-samd51j20a",
     "machine-bitbox02",
     "dev-rp2350",
@@ -2502,6 +2504,7 @@ dev-flash-cfi = ["dev-medium", "rsemu-dev-storage/dev-flash-cfi"]
 # `ExportId::REMOVABLE_MEDIA` so a host can change the card in it while the
 # machine runs, through the same seam every other drive uses.
 dev-sd-card = ["dev-medium", "rsemu-dev-storage/dev-sd-card"]
+dev-sd-spi = ["dev-sd-card", "bus-spi", "rsemu-dev-storage/dev-sd-spi"]
 
 # An eMMC (rsemu-dev-storage/src/sd/emmc.rs), `mmc.emmc`: the SD card model's protocol with
 # the MMC differences JEDEC JESD84-B51 draws -- CMD1 SEND_OP_COND with the
@@ -4135,6 +4138,12 @@ machine-mk82fn256 = [
 # Microchip SAM4S4A with EEFC, SPI, both TWIs and a USB Device Port.
 dev-sam4s = ["bus-spi", "bus-i2c", "bus-usb", "dep:rsemu-dev-sam4s", "rsemu-dev-sam4s/dev-sam4s"]
 machine-sam4s4a = ["cpu-arm-v7m", "dev-sam4s", "rsemu-dev-sam4s/machine-sam4s4a"]
+machine-bitbox01 = [
+    "machine-sam4s4a",
+    "dev-ataes132a",
+    "dev-sd-spi",
+    "rsemu-dev-sam4s/machine-bitbox01",
+]
 
 # The ATSAMD51J20A board (rsemu-dev-samd51/machines/samd51j20a.machine plus the classes it
 # names): a Microchip ATSAMD51J20A -- the BitBox02's part -- a Cortex-M4F at up

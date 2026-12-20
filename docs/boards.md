@@ -556,6 +556,14 @@ The SAM4S has 64 KiB SRAM, SPI, two TWI controllers and a USB device port.
 These machines model the MCUs. External storage and board-specific
 peripherals need their own wiring.
 
+**Digital Bitbox** adds an ATAES132A and an SPI microSD socket to
+the SAM4S4A. Run `rsemu run bitbox01 --media firmware=app.bin --drive sd=card.img`
+for the SPI EEPROM board. Choose `bitbox01-i2c` for the TWI0 EEPROM board.
+Omit the drive for an empty socket or use `-p sd-size=8M` for a blank card.
+Both expose the active-low LED on `pioa.out16` and a USB device port.
+The model covers standard EEPROM transactions with synthetic storage.
+Authenticated commands, touch sensing and application boot remain unverified.
+
 On `raspi0` and `seedsigner`, build with `cpu-arm-aprofile-lift` and
 `jit-x86` or `jit-arm64` for the host, then use `-p engine=jit-host`.
 The ARM1176 translates ARM and Thumb-1 arithmetic and ARMv6 media blocks.

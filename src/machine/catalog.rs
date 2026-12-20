@@ -501,6 +501,8 @@ pub const ORDER: &[&str] = &[
     "nrf52840",
     "mk82fn256",
     "sam4s4a",
+    "bitbox01",
+    "bitbox01-i2c",
     "samd51j20a",
     "bitbox02",
     "rp2350a",
