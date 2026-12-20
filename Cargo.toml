@@ -121,7 +121,7 @@ rsemu-dev-periph = { version = "0.2.11", default-features = false }
 rsemu-dev-usb = { version = "0.2.5", default-features = false, optional = true }
 
 # Secure elements and NFC controllers.
-rsemu-dev-secure = { version = "0.2.12", default-features = false }
+rsemu-dev-secure = { version = "0.2.13", default-features = false }
 
 # STM32 peripherals and boards.
 rsemu-dev-stm32 = { version = "0.3.5", default-features = false, optional = true }
@@ -142,7 +142,7 @@ rsemu-dev-samd51 = { version = "0.2.6", default-features = false, optional = tru
 rsemu-dev-nrf52 = { version = "0.2.7", default-features = false, optional = true }
 
 # Broadcom BCM2835 (Raspberry Pi Zero) peripherals and boards.
-rsemu-dev-bcm2835 = { version = "0.2.6", default-features = false, optional = true }
+rsemu-dev-bcm2835 = { version = "0.2.7", default-features = false, optional = true }
 
 # Renesas R-Car SoC, PowerVR SGX and the Alphard navigation board.
 rsemu-dev-rcar = { version = "0.2.4", default-features = false, optional = true }
@@ -266,7 +266,9 @@ full = [
     "machine-arm926",
     "machine-alphard-navi",
     "dev-bcm2835",
+    "dev-bcm2836-local",
     "machine-raspi0",
+    "machine-raspi02w",
     "machine-seedsigner",
     "dev-uart-ns16550",
     "dev-rcar",
@@ -2053,6 +2055,9 @@ dev-bcm2835 = [
     "rsemu-dev-bcm2835/dev-bcm2835",
 ]
 
+# ARM-local interrupt controller, per-core mailboxes and local timer.
+dev-bcm2836-local = ["dev-bcm2835", "rsemu-dev-bcm2835/dev-bcm2836-local"]
+
 # The `raspi0` board (rsemu-dev-bcm2835/machines/raspi0.machine): a Raspberry Pi Zero -- a
 # BCM2835 with its ARM1176JZF-S (ARMv6KZ, VFPv2, the VMSAv6 MMU), 512 MiB of
 # SDRAM split with the VideoCore, the PL011 and mini UART, and an SD card
@@ -2066,6 +2071,16 @@ machine-raspi0 = [
     "dev-usb-dwc2",
     "dev-usb-hid",
     "rsemu-dev-bcm2835/machine-raspi0",
+]
+
+# Raspberry Pi Zero 2 W. This boots an AArch64 image at EL1.
+machine-raspi02w = [
+    "cpu-arm-a64",
+    "dev-arm",
+    "dev-bcm2836-local",
+    "dev-usb-dwc2",
+    "dev-usb-hid",
+    "rsemu-dev-bcm2835/machine-raspi02w",
 ]
 
 # The `seedsigner` board (rsemu-dev-bcm2835/machines/seedsigner.machine): `raspi0` with the

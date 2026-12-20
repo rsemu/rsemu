@@ -547,6 +547,14 @@ other end of. The chip also ships as a `template`
 (`rsemu-dev-stm32/machines/stm32f042-chip.machine`) for a board that pairs the two.
 `rsemu-dev-stm32/docs/platforms/stm32f0.md` has the account. `rsemu run stm32f042 --media firmware=app.bin`.
 
+**Raspberry Pi Zero 2 W** (`raspi02w`) starts a 64-bit kernel at EL1.
+Use `rsemu run raspi02w --media kernel=kernel8.img` with an uncompressed
+AArch64 image. Core 0 receives the device tree in x0. The three secondary
+cores wait for their spin-table entries. Board tests exercise the hand-off,
+mailboxes and interrupt routing with small guest programs. A 32-bit
+`zImage`, including the one on the SeedSigner OS `pi02w` card, still
+requires an AArch32 boot path.
+
 `st31h320` is a secure microcontroller rather than a general-purpose one: an
 **ST31H320**, an Arm SecurCore SC000 at about 27.5 MHz with 320 KiB of flash,
 10 KiB of RAM, AES, DES and a big-number coprocessor, whose only data line

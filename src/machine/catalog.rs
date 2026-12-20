@@ -432,6 +432,7 @@ pub const ORDER: &[&str] = &[
     "alphard-navi",
     "arm926",
     "raspi0",
+    "raspi02w",
     "seedsigner",
     "esp32",
     "esp32s3",
