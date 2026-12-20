@@ -547,6 +547,13 @@ other end of. The chip also ships as a `template`
 (`rsemu-dev-stm32/machines/stm32f042-chip.machine`) for a board that pairs the two.
 `rsemu-dev-stm32/docs/platforms/stm32f0.md` has the account. `rsemu run stm32f042 --media firmware=app.bin`.
 
+On `raspi0` and `seedsigner`, build with `cpu-arm-aprofile-lift` and
+`jit-x86` or `jit-arm64` for the host, then use `-p engine=jit-host`.
+The ARM1176 translates ARM and Thumb-1 arithmetic and ARMv6 media blocks.
+Other instructions fall back to the interpreter. A bare-metal guest
+with IRQs, MMIO and DMA produced the same console output and state hashes
+on both engines, including after an interpreter snapshot was restored.
+
 **Raspberry Pi Zero 2 W** (`raspi02w`) starts a 64-bit kernel at EL1.
 Use `rsemu run raspi02w --media kernel=kernel8.img` with an uncompressed
 AArch64 image. Core 0 receives the device tree in x0. The three secondary

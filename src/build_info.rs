@@ -101,6 +101,7 @@ features! {
     "cpu-mos6502",
     "cpu-w65c816",
     "cpu-arm-aprofile",
+    "cpu-arm-aprofile-lift",
     "cpu-arm-aprofile-vfp",
     "cpu-arm-a64",
     "cpu-arm-a64-lift",
