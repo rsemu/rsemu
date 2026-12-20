@@ -640,6 +640,13 @@ Replace `maix-dock` with any board name below.
 The [K210 board guide](https://github.com/rsemu/rsemu-dev-k210/blob/master/docs/platforms/k210.md)
 lists alternate camera modules, pin assignments and wiring assumptions.
 
+`stm32h573` boots a non-secure Cortex-M33 image from 2 MiB of flash at
+0x08000000. It has 640 KiB SRAM and starts on the 64 MHz HSI oscillator.
+Run `rsemu run stm32h573 --media firmware=app.bin`. Synthetic board tests
+drive the camera interface, program flash, exercise both GPDMA controllers
+and enumerate a USB FS device. TrustZone boot and option-byte programming
+remain outside this model.
+
 `stm32h743` is the first Cortex-M7: an **STM32H743ZI**, the NUCLEO-H743ZI2's
 part, with the M7's double-precision FPU (FPv5-DP-D16, so firmware built
 `-mfpu=fpv5-d16` runs), its 16 KiB instruction and data caches, its 64 KiB ITCM at

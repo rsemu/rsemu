@@ -491,6 +491,7 @@ pub const ORDER: &[&str] = &[
     "stm32f042",
     "stm32f205",
     "stm32l496",
+    "stm32h573",
     "stm32h743",
     "stm32h753",
     "stm32h747",

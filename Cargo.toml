@@ -403,6 +403,7 @@ full = [
     "machine-stm32l496",
     "dev-stm32-flash-h7",
     "dev-stm32-sysboot",
+    "machine-stm32h573",
     "machine-stm32h743",
     "machine-stm32h753",
     "machine-stm32h747",
@@ -4340,6 +4341,34 @@ machine-stm32l496 = [
     "dev-stm32-firewall",
     "dev-stm32-crs",
     "rsemu-dev-stm32/machine-stm32l496",
+]
+
+# STM32H573 user flash, with the USB FS device and both GPDMA controllers.
+machine-stm32h573 = [
+    "cpu-arm-v8m",
+    "cpu-arm-v7m-fp",
+    "dev-stm32",
+    "dev-stm32-rcc",
+    "dev-stm32-pwr",
+    "dev-stm32-exti",
+    "dev-stm32-icache",
+    "dev-stm32-tim",
+    "dev-stm32-wdg",
+    "dev-stm32-crc",
+    "dev-stm32-crs",
+    "dev-stm32-rng",
+    "dev-stm32-gpdma",
+    "dev-stm32-dcmi",
+    "dev-stm32-i2c-v2",
+    "dev-stm32-spi-h7",
+    "dev-stm32-flash",
+    "dev-stm32-usbfs",
+    "dev-camera",
+    "bus-i2c",
+    "bus-spi",
+    "bus-swi",
+    "bus-uart",
+    "rsemu-dev-stm32/machine-stm32h573",
 ]
 
 # The STM32H743 board (rsemu-dev-stm32/machines/stm32h743.machine): an STM32H743ZI as on ST's
