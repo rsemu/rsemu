@@ -137,7 +137,7 @@ rsemu-dev-k210 = { version = "0.2.4", default-features = false, optional = true 
 
 # NXP Kinetis K82 and Microchip SAM4S microcontrollers.
 rsemu-dev-kinetis = { version = "0.1", default-features = false, optional = true }
-rsemu-dev-sam4s = { version = "0.1", default-features = false, optional = true }
+rsemu-dev-sam4s = { version = "0.1.1", default-features = false, optional = true }
 
 # Microchip SAMD51 peripherals and boards.
 rsemu-dev-samd51 = { version = "0.2.6", default-features = false, optional = true }
@@ -146,7 +146,7 @@ rsemu-dev-samd51 = { version = "0.2.6", default-features = false, optional = tru
 rsemu-dev-nrf52 = { version = "0.2.7", default-features = false, optional = true }
 
 # Broadcom BCM2835 (Raspberry Pi Zero) peripherals and boards.
-rsemu-dev-bcm2835 = { version = "0.2.8", default-features = false, optional = true }
+rsemu-dev-bcm2835 = { version = "0.2.9", default-features = false, optional = true }
 
 # Renesas R-Car SoC, PowerVR SGX and the Alphard navigation board.
 rsemu-dev-rcar = { version = "0.2.4", default-features = false, optional = true }
