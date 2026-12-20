@@ -115,13 +115,13 @@ rsemu-dev-platform = { version = "0.2.4", default-features = false }
 rsemu-dev-display = { version = "0.2.5", default-features = false }
 
 # Small board peripherals (PMICs, touch controllers, RTCs, cameras, keypads).
-rsemu-dev-periph = { version = "0.2.9", default-features = false }
+rsemu-dev-periph = { version = "0.2.11", default-features = false }
 
 # USB host and device controllers and USB devices.
-rsemu-dev-usb = { version = "0.2.4", default-features = false, optional = true }
+rsemu-dev-usb = { version = "0.2.5", default-features = false, optional = true }
 
 # Secure elements and NFC controllers.
-rsemu-dev-secure = { version = "0.2.11", default-features = false }
+rsemu-dev-secure = { version = "0.2.12", default-features = false }
 
 # STM32 peripherals and boards.
 rsemu-dev-stm32 = { version = "0.3.4", default-features = false, optional = true }
@@ -130,10 +130,10 @@ rsemu-dev-stm32 = { version = "0.3.4", default-features = false, optional = true
 rsemu-dev-rp2 = { version = "0.2.5", default-features = false, optional = true }
 
 # ESP32 and ESP32-S3 peripherals and boards.
-rsemu-dev-esp32 = { version = "0.2.8", default-features = false, optional = true }
+rsemu-dev-esp32 = { version = "0.2.9", default-features = false, optional = true }
 
 # Kendryte K210 peripherals and boards.
-rsemu-dev-k210 = { version = "0.2.2", default-features = false, optional = true }
+rsemu-dev-k210 = { version = "0.2.4", default-features = false, optional = true }
 
 # Microchip SAMD51 peripherals and boards.
 rsemu-dev-samd51 = { version = "0.2.6", default-features = false, optional = true }
@@ -413,6 +413,13 @@ full = [
     "machine-k210",
     "machine-m5stickv",
     "machine-maix-amigo",
+    "machine-maix-dock",
+    "machine-maix-cube",
+    "machine-yahboom-k210",
+    "machine-wonder-mv",
+    "machine-wonder-k-pro",
+    "machine-tzt-canmv",
+    "machine-embed-fire-k210",
     "dev-snes",
     "machine-snes",
     "cpu-z80",
@@ -4600,6 +4607,49 @@ machine-maix-amigo = [
     # The three buttons.
     "dev-keypad-matrix",
     "rsemu-dev-k210/machine-maix-amigo",
+]
+
+# K210 kits with an octal ST7789 and board-specific controls.
+machine-maix-dock = [
+    "machine-k210",
+    "dev-rotary-encoder",
+    "rsemu-dev-k210/machine-maix-dock",
+]
+machine-maix-cube = [
+    "machine-k210",
+    "dev-axp192",
+    "dev-keypad-matrix",
+    "rsemu-dev-k210/machine-maix-cube",
+]
+machine-yahboom-k210 = [
+    "machine-k210",
+    "dev-ft6x06",
+    "dev-keypad-matrix",
+    "rsemu-dev-k210/machine-yahboom-k210",
+]
+machine-wonder-mv = [
+    "machine-k210",
+    "dev-ft6x06",
+    "dev-keypad-matrix",
+    "rsemu-dev-k210/machine-wonder-mv",
+]
+machine-wonder-k-pro = [
+    "machine-k210",
+    "dev-gt911",
+    "dev-keypad-matrix",
+    "rsemu-dev-k210/machine-wonder-k-pro",
+]
+machine-tzt-canmv = [
+    "machine-k210",
+    "dev-ft6x06",
+    "dev-keypad-matrix",
+    "rsemu-dev-k210/machine-tzt-canmv",
+]
+machine-embed-fire-k210 = [
+    "machine-k210",
+    "dev-cst816s",
+    "dev-keypad-matrix",
+    "rsemu-dev-k210/machine-embed-fire-k210",
 ]
 
 # The Zilog Z80 core (rsemu-cpu-z80/src): a cycle-accurate interpreter covering the

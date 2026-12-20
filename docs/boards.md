@@ -580,7 +580,7 @@ behaviourally that loads a kflash image from a 16 MiB SPI NOR (read through
 SPI3's XIP window too), starts both harts and answers Kboot's `printf`, a
 SYSCTL that re-rates the clock tree as firmware programs the PLLs, the FPIOA
 pin mux, and a Maix Dock's ST7789 on SPI0 with D/CX on a GPIOHS pin. The chip
-alone is `k210-soc`, which `k210`, `m5stickv` and `maix-amigo` extend.
+alone is `k210-soc`, the base for the K210 boards below.
 `rsemu-dev-k210/docs/platforms/k210.md` has the account.
 `rsemu run k210 --media firmware=maixpy.bin`.
 `m5stickv` is **M5Stack's StickV**: the K210 with its 1.14" 135x240 ST7789
@@ -594,6 +594,24 @@ D/CX on a GPIOHS pin), the FT6x36 touch panel and the AXP173 PMU on I2C0, the
 OV7740 camera and three buttons (host keys `a`, `b` and `c`), wired from the
 firmware that runs on it (MaixPy's Amigo configs, Krux's `maixpy_amigo`).
 `rsemu run maix-amigo --media flash=krux-flash.bin --window`.
+
+Seven more K210 boards use the ST7789 over an eight-bit 8080 bus.
+Pick the board matching the flash image, for example
+`rsemu run maix-dock --media flash=krux-flash.bin --window`.
+
+| Board | Default camera | Input |
+| --- | --- | --- |
+| `maix-dock` | GC0328 | Rotary encoder and push switch |
+| `maix-cube` | OV7740 | Three buttons |
+| `yahboom-k210` | GC2145 | FT6x36 and two buttons |
+| `wonder-mv` | GC2145 | FT6x36 and two buttons |
+| `wonder-k-pro` | GC2145 | GT911 and two buttons |
+| `tzt-canmv` | GC2145 | FT6x36 and four buttons |
+| `embed-fire-k210` | OV2640 | CST816S and one button |
+
+The [K210 board guide](https://github.com/rsemu/rsemu-dev-k210/blob/master/docs/platforms/k210.md)
+lists alternate camera modules, pin assignments and wiring assumptions.
+
 `stm32h743` is the first Cortex-M7: an **STM32H743ZI**, the NUCLEO-H743ZI2's
 part, with the M7's double-precision FPU (FPv5-DP-D16, so firmware built
 `-mfpu=fpv5-d16` runs), its 16 KiB instruction and data caches, its 64 KiB ITCM at
