@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.45](https://github.com/rsemu/rsemu/compare/v0.0.44...v0.0.45) - 2026-12-20
+
+### Other
+
+- require the timed ST31H320 and latest board releases
+
 ## [0.0.44](https://github.com/rsemu/rsemu/compare/v0.0.43...v0.0.44) - 2026-12-20
 
 ### Added
