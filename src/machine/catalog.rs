@@ -367,9 +367,9 @@ fn families() -> Vec<(&'static str, Register)> {
     out.push(("dev-k210", rsemu_dev_k210::register));
     #[cfg(feature = "dev-nrf52")]
     out.push(("dev-nrf52", rsemu_dev_nrf52::register));
-    #[cfg(feature = "dev-kinetis")]
+    #[cfg(feature = "machine-mk82fn256")]
     out.push(("dev-kinetis", rsemu_dev_kinetis::register));
-    #[cfg(feature = "dev-sam4s")]
+    #[cfg(feature = "machine-sam4s4a")]
     out.push(("dev-sam4s", rsemu_dev_sam4s::register));
     #[cfg(feature = "dev-samd51")]
     out.push(("dev-samd51", rsemu_dev_samd51::register));

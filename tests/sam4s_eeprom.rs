@@ -1,6 +1,6 @@
 //! A synthetic EEPROM on the second chip select on the SAM4S4A SPI controller. Exercise a
 //! complete write and subsequent read across family and snapshot boundaries.
-#![cfg(all(feature = "machine-sam4s4a", feature = "dev-ataes132a"))]
+#![cfg(feature = "machine-sam4s4a")]
 
 use rsemu::machine::catalog;
 use rsemu_core::machine::{Machine, build};

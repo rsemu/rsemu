@@ -1091,9 +1091,9 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
         ("raspi02w", "kernel") => &[0x00, 0x00, 0x00, 0x14], // A64 B .
         #[cfg(feature = "machine-raspi02w")]
         ("raspi02w", "dtb" | "cmdline" | "config") => &[],
-        #[cfg(feature = "machine-raspi02w-arm32")]
+        #[cfg(feature = "machine-raspi02w")]
         ("raspi02w-arm32" | "seedsigner-pi02w", "kernel") => &[0xfe, 0xff, 0xff, 0xea], // ARM B .
-        #[cfg(feature = "machine-raspi02w-arm32")]
+        #[cfg(feature = "machine-raspi02w")]
         ("raspi02w-arm32" | "seedsigner-pi02w", "dtb" | "cmdline" | "config") => &[],
         #[cfg(feature = "machine-seedsigner")]
         ("seedsigner", "kernel") => &[0xfe, 0xff, 0xff, 0xea],

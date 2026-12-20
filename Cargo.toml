@@ -105,7 +105,7 @@ rsemu-usermode = { version = "0.2.4", default-features = false, optional = true 
 rsemu-fw-pcbios = { version = "0.2.2", default-features = false, optional = true }
 
 # Storage devices and disk images (ATA, AHCI, NVMe, SCSI, SD, NOR flash, PSRAM).
-rsemu-dev-storage = { version = "0.2.2", default-features = false }
+rsemu-dev-storage = { version = "0.2.4", default-features = false }
 
 # Platform devices (RISC-V CLINT/PLIC, ARM GIC/PL011, virtio, 16550), Linux
 # boot and networking.
@@ -259,7 +259,6 @@ full = [
     "cpu-mos6502",
     "cpu-w65c816",
     "cpu-arm-aprofile",
-    "cpu-arm-aprofile-lift",
     "cpu-arm-aprofile-vfp",
     "cpu-arm-a64",
     "cpu-arm-a64-lift",
@@ -271,12 +270,9 @@ full = [
     "machine-arm926",
     "machine-alphard-navi",
     "dev-bcm2835",
-    "dev-bcm2836-local",
     "machine-raspi0",
     "machine-raspi02w",
-    "machine-raspi02w-arm32",
     "machine-seedsigner",
-    "machine-seedsigner-pi02w",
     "dev-uart-ns16550",
     "dev-rcar",
     "dev-watchdog-pin",
@@ -316,7 +312,6 @@ full = [
     "dev-fdt",
     "dev-flash-cfi",
     "dev-sd-card",
-    "dev-sd-spi",
     "dev-emmc",
     "dev-keypad-matrix",
     "dev-rotary-encoder",
@@ -330,7 +325,6 @@ full = [
     "bus-swi",
     "bus-uart",
     "dev-at24c",
-    "dev-ataes132a",
     "dev-st25dv",
     "dev-st25r3916",
     "dev-atecc",
@@ -413,14 +407,11 @@ full = [
     "machine-stm32h757",
     "machine-stm32l4s5",
     "dev-nrf52",
-    "dev-kinetis",
-    "dev-sam4s",
     "dev-samd51",
     "machine-nrf52832",
     "machine-nrf52840",
     "machine-mk82fn256",
     "machine-sam4s4a",
-    "machine-bitbox01",
     "machine-samd51j20a",
     "machine-bitbox02",
     "dev-rp2350",
@@ -1551,6 +1542,7 @@ jit = [
     "rsemu-cpu-x86?/jit",
     "rsemu-cpu-arm?/jit",
     "rsemu-dev-bcm2835?/jit",
+    "rsemu-dev-bcm2835?/cpu-arm-aprofile-lift",
     "rsemu-dev-platform/jit",
     "rsemu-dev-stm32?/jit",
     "rsemu-dev-pc?/jit",
@@ -1786,14 +1778,6 @@ cpu-arm-aprofile = [
     "dep:rsemu-cpu-arm",
     "rsemu-cpu-arm/cpu-arm-aprofile",
     "rsemu-usermode?/cpu-arm-aprofile",
-]
-
-# Translate ARM and Thumb-1 blocks on A-profile CPUs.
-cpu-arm-aprofile-lift = [
-    "cpu-arm-aprofile",
-    "jit",
-    "rsemu-cpu-arm/cpu-arm-aprofile-lift",
-    "rsemu-dev-bcm2835?/cpu-arm-aprofile-lift",
 ]
 
 # VFPv2/VFPv3 floating point for `cpu-arm-aprofile` (rsemu-cpu-arm/src/aprofile/
@@ -2083,9 +2067,6 @@ dev-bcm2835 = [
     "rsemu-dev-bcm2835/dev-bcm2835",
 ]
 
-# ARM-local interrupt controller, per-core mailboxes and local timer.
-dev-bcm2836-local = ["dev-bcm2835", "rsemu-dev-bcm2835/dev-bcm2836-local"]
-
 # The `raspi0` board (rsemu-dev-bcm2835/machines/raspi0.machine): a Raspberry Pi Zero -- a
 # BCM2835 with its ARM1176JZF-S (ARMv6KZ, VFPv2, the VMSAv6 MMU), 512 MiB of
 # SDRAM split with the VideoCore, the PL011 and mini UART, and an SD card
@@ -2101,22 +2082,19 @@ machine-raspi0 = [
     "rsemu-dev-bcm2835/machine-raspi0",
 ]
 
-# Raspberry Pi Zero 2 W. This boots an AArch64 image at EL1.
+# The Zero 2 W, both execution states and the Waveshare HAT.
 machine-raspi02w = [
     "cpu-arm-a64",
-    "dev-arm",
-    "dev-bcm2836-local",
-    "dev-usb-dwc2",
-    "dev-usb-hid",
-    "rsemu-dev-bcm2835/machine-raspi02w",
-]
-machine-raspi02w-arm32 = [
     "cpu-arm-aprofile-vfp",
     "dev-arm",
-    "dev-bcm2836-local",
+    "dev-bcm2835",
     "dev-usb-dwc2",
     "dev-usb-hid",
+    "dev-st77xx",
+    "dev-keypad-matrix",
+    "rsemu-dev-bcm2835/machine-raspi02w",
     "rsemu-dev-bcm2835/machine-raspi02w-arm32",
+    "rsemu-dev-bcm2835/machine-seedsigner-pi02w",
 ]
 
 # The `seedsigner` board (rsemu-dev-bcm2835/machines/seedsigner.machine): `raspi0` with the
@@ -2129,12 +2107,6 @@ machine-seedsigner = [
     "dev-st77xx",
     "dev-keypad-matrix",
     "rsemu-dev-bcm2835/machine-seedsigner",
-]
-machine-seedsigner-pi02w = [
-    "machine-raspi02w-arm32",
-    "dev-st77xx",
-    "dev-keypad-matrix",
-    "rsemu-dev-bcm2835/machine-seedsigner-pi02w",
 ]
 
 # An external watchdog kicked by a pin (rsemu-dev-platform/src/watchdog.rs, `watchdog.pin`):
@@ -2520,7 +2492,7 @@ dev-flash-cfi = ["dev-medium", "rsemu-dev-storage/dev-flash-cfi"]
 # `ExportId::REMOVABLE_MEDIA` so a host can change the card in it while the
 # machine runs, through the same seam every other drive uses.
 dev-sd-card = ["dev-medium", "rsemu-dev-storage/dev-sd-card"]
-dev-sd-spi = ["dev-sd-card", "bus-spi", "rsemu-dev-storage/dev-sd-spi"]
+
 
 # An eMMC (rsemu-dev-storage/src/sd/emmc.rs), `mmc.emmc`: the SD card model's protocol with
 # the MMC differences JEDEC JESD84-B51 draws -- CMD1 SEND_OP_COND with the
@@ -2713,9 +2685,6 @@ bus-uart = ["rsemu-bus/bus-uart"]
 # uses size = 512. Supports write protection, acknowledge polling after
 # page writes, sequential reads and persistent storage.
 dev-at24c = ["bus-i2c", "rsemu-dev-secure/dev-at24c", "rsemu-dev-stm32?/dev-at24c"]
-
-# ATAES132A standard EEPROM commands, with SPI or I2C selected by the board.
-dev-ataes132a = ["bus-i2c", "bus-spi", "rsemu-dev-secure/dev-ataes132a"]
 
 # The ST ST25DV04K/16K/64K **dynamic NFC tag** (rsemu-dev-secure/src/st25dv): an EEPROM with
 # two faces. An I2C host reaches it on two device addresses -- 0x53 for user
@@ -4144,21 +4113,25 @@ machine-nrf52832 = [
 machine-nrf52840 = ["machine-nrf52832", "rsemu-dev-nrf52/machine-nrf52840"]
 
 # NXP MK82FN256 with FTFA, LPUART, USB FS and LTC.
-dev-kinetis = ["bus-usb", "dep:rsemu-dev-kinetis", "rsemu-dev-kinetis/dev-kinetis"]
 machine-mk82fn256 = [
     "cpu-arm-v7m-fp",
-    "dev-kinetis",
+    "bus-usb",
+    "dep:rsemu-dev-kinetis",
     "rsemu-dev-kinetis/machine-mk82fn256",
 ]
 
-# Microchip SAM4S4A with EEFC, SPI, both TWIs and a USB Device Port.
-dev-sam4s = ["bus-spi", "bus-i2c", "bus-usb", "dep:rsemu-dev-sam4s", "rsemu-dev-sam4s/dev-sam4s"]
-machine-sam4s4a = ["cpu-arm-v7m", "dev-sam4s", "rsemu-dev-sam4s/machine-sam4s4a"]
-machine-bitbox01 = [
-    "machine-sam4s4a",
-    "dev-ataes132a",
-    "dev-sd-spi",
+# SAM4S4A and both Digital Bitbox variants with ATAES132A and microSD.
+machine-sam4s4a = [
+    "cpu-arm-v7m",
+    "bus-spi",
+    "bus-i2c",
+    "bus-usb",
+    "dev-sd-card",
+    "dep:rsemu-dev-sam4s",
+    "rsemu-dev-sam4s/machine-sam4s4a",
     "rsemu-dev-sam4s/machine-bitbox01",
+    "rsemu-dev-secure/dev-ataes132a",
+    "rsemu-dev-storage/dev-sd-spi",
 ]
 
 # The ATSAMD51J20A board (rsemu-dev-samd51/machines/samd51j20a.machine plus the classes it
