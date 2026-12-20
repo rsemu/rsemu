@@ -549,9 +549,9 @@ other end of. The chip also ships as a `template`
 
 The **MK82FN256** (`mk82fn256`, Cortex-M4F) and **SAM4S4A**
 (`sam4s4a`, Cortex-M4) boot from a raw flash image up to 256 KiB.
-Run `rsemu run mk82fn256 --media firmware=app.bin` or substitute
-`sam4s4a` for a SAM4S image. Synthetic guests exercise reset, clocks,
-flash and GPIO. The Kinetis has five LPUARTs, 256 KiB SRAM and USB FS.
+Use `rsemu run mk82fn256 --console console --media firmware=app.bin`
+or `rsemu run sam4s4a --media firmware=app.bin`. Synthetic guests exercise
+reset, clocks, flash and GPIO. The Kinetis has five LPUARTs, 256 KiB SRAM and USB FS.
 The SAM4S has 64 KiB SRAM, SPI, two TWI controllers and a USB device port.
 These machines model the MCUs. External storage and board-specific
 peripherals need their own wiring.
@@ -563,7 +563,9 @@ for the SPI EEPROM board. Choose `bitbox01-i2c` for the TWI0 EEPROM board.
 Omit the drive for an empty socket or use `-p sd-size=8M` for a blank card.
 Both expose the active-low LED on `pioa.out16` and a USB device port.
 The model covers standard EEPROM transactions with synthetic storage.
-Authenticated commands, touch sensing and application boot remain unverified.
+With `rsemu-dev-secure` 0.2.16 it also reports a synthetic serial number
+and device ID. Authentication and touch sensing remain unmodelled.
+Original firmware boot is unverified.
 
 On `raspi0` and `seedsigner`, build with `jit-x86` or `jit-arm64` for
 the host, then use `-p engine=jit-host`.
@@ -574,30 +576,40 @@ on both engines, including after an interpreter snapshot was restored.
 
 **Raspberry Pi Zero 2 W** comes in three configurations under the
 `machine-raspi02w` CLI feature. `raspi02w` starts a 64-bit kernel at EL1.
-Use `rsemu run raspi02w --media kernel=kernel8.img` with an uncompressed
+Use `rsemu run raspi02w --console console --media kernel=kernel8.img` with an uncompressed
 AArch64 image. Core 0 receives the device tree in x0. The three secondary
 cores wait for their spin-table entries. Board tests exercise the hand-off,
 mailboxes and interrupt routing with small guest programs.
 
-For 32-bit guests use `rsemu run raspi02w-arm32 --media kernel=kernel7.img`
+For 32-bit guests use `rsemu run raspi02w-arm32 --console console --media kernel=kernel7.img`
 or supply an SD image with `--drive sd=card.img`. The boot device reads
 the kernel name from the FAT boot partition's `config.txt`. Core 0 starts
 in SVC mode with r2 pointing to a device tree or ATAGs. The other cores
 wait for a mailbox 3 entry address and an event. Use `seedsigner-pi02w`
 to add the Waveshare LCD, joystick and three keys. Synthetic guests cover
-handoff, timer interrupts and the HAT. Full OS boot remains unverified.
-The AArch32 subset omits LPAE and Advanced SIMD.
+handoff, timer interrupts and the HAT. On a board with multiple character
+ports, use `--headless` to leave the terminal detached.
 
-`st31h320` is a secure microcontroller rather than a general-purpose one: an
-**ST31H320**, an Arm SecurCore SC000 at about 27.5 MHz with 320 KiB of flash,
-10 KiB of RAM, AES, DES and a big-number coprocessor, whose only data line
-is an ISO 7816 IO pin. A bad address resets it rather than faulting the
-core, as on silicon. Its boot ROM is mostly unreadable, so the entry points
-firmware jumps into hold a `b .`, and the core performs that work in Rust.
-User code runs with no vendor image at all. IO0 is the uart link `iso7816`,
-the same link the STM32 USART takes in Smartcard mode, and the chip also
-ships as a `template` (`rsemu-dev-secure/machines/st31h320-chip.machine`) for a board that
-pairs it with a host MCU. The SC000 has nine external interrupts and
+SeedSigner OS 0.8.8 starts Linux on all four cores and reaches `/init`.
+The default AArch32 preset lacks LPAE and Advanced SIMD. With
+`rsemu-dev-bcm2835` 0.2.10 or later, add the Cargo feature
+`rsemu-dev-bcm2835/cpu-arm-aprofile-neon` and pass
+`-p cpu-model=cortex-a53-a32-simd` to try the integer SIMD subset.
+[Both presets stop in userspace](https://github.com/rsemu/rsemu-dev-bcm2835/blob/master/docs/platforms/raspi02w.md#verification)
+before the application starts.
+
+`st31h320` models the **ST31H320** secure microcontroller with an Arm
+SecurCore SC000 at about 27.5 MHz, 320 KiB of flash, 10 KiB of RAM, AES,
+DES and a big-number coprocessor. A bad address triggers a warm reset by
+default. User code can start without a vendor image. The synthetic
+service table covers a subset of the ROM calls.
+
+IO0 defaults to the `iso7816` UART link used by the STM32 USART in
+smartcard mode. For a board with a host MCU, instantiate
+`rsemu-dev-secure/machines/st31h320-chip.machine`. Set `link = ""` for
+contact-level framing and connect the IO0 pins. With `rsemu-dev-secure`
+0.2.16, an uninitialized SRAM read raises a parity alarm. Debug reads
+leave the alarm state unchanged. The SC000 has nine external interrupts and
 a 32-cycle multiplier. Above 15 MHz, flash reads add one wait state.
 AES and EDES can wake the core on completion, including after a snapshot
 taken mid-command. The SC000 can return directly to Thread mode
@@ -659,9 +671,11 @@ lists alternate camera modules, pin assignments and wiring assumptions.
 
 `stm32h573` boots a non-secure Cortex-M33 image from 2 MiB of flash at
 0x08000000. It has 640 KiB SRAM and starts on the 64 MHz HSI oscillator.
-Run `rsemu run stm32h573 --media firmware=app.bin`. Synthetic board tests
-drive the camera interface, program flash, exercise both GPDMA controllers
-and enumerate a USB FS device. TrustZone boot and option-byte programming
+Run `rsemu run stm32h573 --console console --media firmware=app.bin`.
+Synthetic board tests drive the camera interface, program flash, exercise
+both GPDMA controllers and enumerate a USB FS device. See the
+[H573 I/O fixture](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/platforms/stm32h573.md#keycard-shell-io-fixture)
+for a panel, keypad, SC031GS camera and smartcard UART. TrustZone boot and option-byte programming
 remain outside this model.
 
 `stm32h743` is the first Cortex-M7: an **STM32H743ZI**, the NUCLEO-H743ZI2's
