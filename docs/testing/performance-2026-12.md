@@ -1,10 +1,112 @@
-# Emulator performance on 2026-12-14
+# Emulator performance in December 2026
 
 All runs used Rust 1.100.0 on a shared Linux x86-64 host with an AMD Ryzen
 Threadripper 9970X. Timings vary with load. The [reference benchmarks](../bench-host.md)
 use their own workloads. These measurements leave the QEMU comparison open.
 
+## Wired SPI and Cortex-M interrupt checks, December 21
+
+[Issue #295](https://github.com/rsemu/rsemu/issues/295) identified two
+costs during a display update. These tests isolate them with synthetic
+guests. The original Passport firmware and its `SCR` setting are unverified.
+
+### One row over SPI1
+
+The [H753 test](../../tests/stm32h753_panel.rs) wires an ST7789 to SPI1,
+with chip select on PA15 and D/C on PE15. It sets RGB565, reads the
+format back over MISO, then sends 240 alternating red and blue pixels
+from AXI SRAM through DMA2. At a 32 MHz serial clock, both modes completed
+the 480-byte transfer in **120 µs** of guest time with the same pixels.
+
+| Delivery | Scheduler rounds for the row | Host instructions for the full test |
+| --- | ---: | ---: |
+| Forced per edge | 7,680 | 320,579,435 |
+| Automatic | 480 | 71,047,254 |
+
+The two measurements run separately. The round count polls EOT after
+each quantum. Callgrind runs the row uninterrupted with `Machine::run_for`
+and counts the whole executable, including setup and checks. The 78%
+reduction in host instructions applies to this test on frontend 0.0.42
+with [display c016b30](https://github.com/rsemu/rsemu-dev-display/commit/c016b30),
+[STM32 dadab87](https://github.com/rsemu/rsemu-dev-stm32/commit/dadab87)
+and [Arm 74ec565](https://github.com/rsemu/rsemu-cpu-arm/commit/74ec565).
+With STM32 at `a576574` instead, Memcheck counted 72,299 allocations
+for automatic delivery. Removing temporary pin and DMA lists reduced
+that to 71,342, including board construction.
+
+The four-line panel lets the master drive all due edges together. A GPIO
+change on CS, D/C or reset first delivers any earlier edges. A timed
+tearing-effect output, an observer on the clock net or another runnable
+sharing the crystal can still require individual edges.
+
+From the frontend checkout, use the executable path Cargo prints for
+`stm32h753_panel` as `test_bin`.
+
+```sh
+features=std,ram-wide,machine-stm32h753,dev-st77xx
+RUSTFLAGS='-D warnings' cargo test --release --no-default-features --features "$features" --test stm32h753_panel -- --nocapture
+for mode in per_edge automatic; do
+    valgrind --tool=callgrind "$test_bin" --exact "uninterrupted_$mode" --test-threads=1
+done
+```
+
+### Mixed H753 workload
+
+The existing `stm32h753_round_cost` workload exercises SPI4 flash reads,
+DMA, TIM2 interrupts and I²C together. With Arm 0.4.10, the switch from
+STM32 `a576574` to `dadab87` reduced whole-process host instructions
+from 1,433,921,783 to 1,415,970,720 (1.25%). Each run booted for 2 ms of
+guest time. During the next 4 ms both runs completed 200 passes, handled
+40 timer interrupts and received 160 I²C bytes. Wall times varied under
+load. From each STM32 checkout, use a separate target directory and set
+`test_bin` to the executable Cargo prints.
+
+```sh
+features=machine-stm32h753,dev-flash-spinor,dev-at24c
+RUSTFLAGS='-D warnings' cargo test --release --features "$features" --test stm32h753_round_cost --no-run
+RSEMU_ROUND_MS=4 valgrind --tool=callgrind "$test_bin" --ignored --nocapture --exact host_time
+```
+
+### Interrupt checks with SCR.SEVONPEND
+
+The Cortex-M interpreter used to repeat arbitration before every instruction
+with `SEVONPEND` set. It now keeps the result and pending bits until an
+input changes, an instruction can affect exception state, or either
+SysTick pends. New input events are counted before the instruction so
+that a `WFE` can consume one exactly once.
+
+The `systick` and `sevpend` guests run the same Cortex-M4 loop with a
+SysTick interrupt every 1,000 cycles. Only `sevpend` sets the bit.
+Both builds used the benchmark from `74ec565`, first with the library
+from `155e357` and then with `74ec565`. Each rate is the median of ten
+paired runs on logical CPU 8 after one warm-up pair, alternating which
+build ran first. We dropped pairs when the sibling hardware thread was
+more than 20% busy during either run. All nine guests matched their
+register and cycle digests between builds. Both timer guests ended at
+`f5bd9ee63b7362a1`.
+
+| Guest | Before, Mcycles/s | After, Mcycles/s | Before, host instructions | After, host instructions |
+| --- | ---: | ---: | ---: | ---: |
+| `systick` | 116.59 | 120.30 | 411,248,103 | 407,192,572 |
+| `sevpend` | 65.53 | 119.93 | 656,833,304 | 408,044,097 |
+
+In `rsemu-cpu-arm`, set `bench` to the executable Cargo builds. The rates
+use five million instructions per run. Callgrind 3.27.1 counts a separate
+one-million-instruction run including the harness's 100,000 calibration
+steps. Calls to `Exec::step_prologue` in the `sevpend` run fell from
+1,071,071 to 104,033. Single stepping still requires fresh arbitration.
+
+```sh
+RUSTFLAGS='-D warnings' cargo build --release --bench v7m_dispatch --features cpu-arm-v7m-fp,cpu-arm-v8m,rsemu-core/ram-wide
+taskset -c 8 "$bench" --no-step --insns 5000000 --reps 1
+for guest in systick sevpend; do
+    valgrind --tool=callgrind "$bench" --no-step --guest "$guest" --insns 1000000 --reps 1
+done
+```
+
 ## Combined machine measurements
+
+The following measurements are from December 14.
 
 All 13 STM32 workloads ran faster in the paired timing runs. The WB55
 exceeded real time in each workload. With DMA it reached 69.85 million
