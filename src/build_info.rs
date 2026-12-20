@@ -169,6 +169,7 @@ features! {
     "bus-swi",
     "bus-uart",
     "dev-at24c",
+    "dev-ataes132a",
     "dev-st25dv",
     "dev-st25r3916",
     "dev-atecc",

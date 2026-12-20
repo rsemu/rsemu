@@ -121,7 +121,7 @@ rsemu-dev-periph = { version = "0.2.11", default-features = false }
 rsemu-dev-usb = { version = "0.2.5", default-features = false, optional = true }
 
 # Secure elements and NFC controllers.
-rsemu-dev-secure = { version = "0.2.13", default-features = false }
+rsemu-dev-secure = { version = "0.2.14", default-features = false }
 
 # STM32 peripherals and boards.
 rsemu-dev-stm32 = { version = "0.3.5", default-features = false, optional = true }
@@ -327,6 +327,7 @@ full = [
     "bus-swi",
     "bus-uart",
     "dev-at24c",
+    "dev-ataes132a",
     "dev-st25dv",
     "dev-st25r3916",
     "dev-atecc",
@@ -2692,6 +2693,9 @@ bus-uart = ["rsemu-bus/bus-uart"]
 # uses size = 512. Supports write protection, acknowledge polling after
 # page writes, sequential reads and persistent storage.
 dev-at24c = ["bus-i2c", "rsemu-dev-secure/dev-at24c", "rsemu-dev-stm32?/dev-at24c"]
+
+# ATAES132A standard EEPROM commands, with SPI or I2C selected by the board.
+dev-ataes132a = ["bus-i2c", "bus-spi", "rsemu-dev-secure/dev-ataes132a"]
 
 # The ST ST25DV04K/16K/64K **dynamic NFC tag** (rsemu-dev-secure/src/st25dv): an EEPROM with
 # two faces. An I2C host reaches it on two device addresses -- 0x53 for user
