@@ -48,7 +48,7 @@ exclude = [
 
 [dependencies]
 # Emulation framework, machine language and host interfaces.
-rsemu-core = { version = "0.2.7", default-features = false }
+rsemu-core = { version = "0.2.8", default-features = false }
 
 # Soft floating point (IEEE 754 binary32/64, x87 extended).
 rsemu-float = { version = "0.2.4", default-features = false, optional = true }
@@ -96,7 +96,7 @@ rsemu-cpu-riscv = { version = "0.2.5", default-features = false, optional = true
 rsemu-cpu-x86 = { version = "0.4.6", default-features = false, optional = true }
 
 # ARM CPU cores (A64, A-profile AArch32, v6-M/v7-M/v8-M).
-rsemu-cpu-arm = { version = "0.4.6", default-features = false, optional = true }
+rsemu-cpu-arm = { version = "0.4.9", default-features = false, optional = true }
 
 # Linux user-mode emulation.
 rsemu-usermode = { version = "0.2.4", default-features = false, optional = true }
@@ -112,25 +112,25 @@ rsemu-dev-storage = { version = "0.2.2", default-features = false }
 rsemu-dev-platform = { version = "0.2.4", default-features = false }
 
 # Display controllers and panels.
-rsemu-dev-display = { version = "0.2.2", default-features = false }
+rsemu-dev-display = { version = "0.2.5", default-features = false }
 
 # Small board peripherals (PMICs, touch controllers, RTCs, cameras, keypads).
-rsemu-dev-periph = { version = "0.2.2", default-features = false }
+rsemu-dev-periph = { version = "0.2.9", default-features = false }
 
 # USB host and device controllers and USB devices.
 rsemu-dev-usb = { version = "0.2.4", default-features = false, optional = true }
 
 # Secure elements and NFC controllers.
-rsemu-dev-secure = { version = "0.2.7", default-features = false }
+rsemu-dev-secure = { version = "0.2.11", default-features = false }
 
 # STM32 peripherals and boards.
-rsemu-dev-stm32 = { version = "0.3.3", default-features = false, optional = true }
+rsemu-dev-stm32 = { version = "0.3.4", default-features = false, optional = true }
 
 # Raspberry Pi RP2350 peripherals and boards.
 rsemu-dev-rp2 = { version = "0.2.5", default-features = false, optional = true }
 
 # ESP32 and ESP32-S3 peripherals and boards.
-rsemu-dev-esp32 = { version = "0.2.2", default-features = false, optional = true }
+rsemu-dev-esp32 = { version = "0.2.8", default-features = false, optional = true }
 
 # Kendryte K210 peripherals and boards.
 rsemu-dev-k210 = { version = "0.2.2", default-features = false, optional = true }
@@ -139,10 +139,10 @@ rsemu-dev-k210 = { version = "0.2.2", default-features = false, optional = true 
 rsemu-dev-samd51 = { version = "0.2.6", default-features = false, optional = true }
 
 # Nordic nRF52 peripherals and boards.
-rsemu-dev-nrf52 = { version = "0.2.6", default-features = false, optional = true }
+rsemu-dev-nrf52 = { version = "0.2.7", default-features = false, optional = true }
 
 # Broadcom BCM2835 (Raspberry Pi Zero) peripherals and boards.
-rsemu-dev-bcm2835 = { version = "0.2.4", default-features = false, optional = true }
+rsemu-dev-bcm2835 = { version = "0.2.6", default-features = false, optional = true }
 
 # Renesas R-Car SoC, PowerVR SGX and the Alphard navigation board.
 rsemu-dev-rcar = { version = "0.2.4", default-features = false, optional = true }
@@ -246,6 +246,7 @@ full = [
     "dev-st77xx",
     "dev-uc81xx",
     "dev-ili9488",
+    "dev-ili9341",
     "dev-lcdc",
     "machine-spi-panel",
     "machine-oled-spi",
@@ -278,12 +279,15 @@ full = [
     "dev-ft6x06",
     "dev-gt911",
     "dev-cst3xx",
+    "dev-cst816s",
+    "dev-xpt2046",
     "dev-thd89",
     "dev-dsi-panel",
     "dev-camera",
     "camera-png",
     "dev-rx8581",
     "dev-stc3115",
+    "dev-bq27520",
     "dev-st21nfc",
     "dev-pca9420",
     "dev-sgm7220",
@@ -305,6 +309,8 @@ full = [
     "dev-sd-card",
     "dev-emmc",
     "dev-keypad-matrix",
+    "dev-rotary-encoder",
+    "dev-st8034",
     "dev-stm32-sdmmc",
     "dev-stm32-sdio",
     "dev-stm32-dcmi",
@@ -380,6 +386,8 @@ full = [
     "machine-stm32wb55",
     "machine-stm32wb35",
     "machine-stm32l476",
+    "machine-stm32l476-firewall",
+    "machine-stm32l475",
     "machine-stm32c011",
     "machine-st31h320",
     "machine-stm32f042",
@@ -1425,6 +1433,9 @@ dev-uc81xx = ["bus-spi", "rsemu-dev-display/dev-uc81xx", "rsemu-dev-rp2?/dev-uc8
 # Needs `bus-spi`. `no_std + alloc`, no dependencies.
 dev-ili9488 = ["bus-spi", "rsemu-dev-display/dev-ili9488"]
 
+# ILITEK ILI9341 TFT panel, 240 × 320 on four-wire SPI.
+dev-ili9341 = ["bus-spi", "rsemu-dev-display/dev-ili9341"]
+
 # A generic RGB scanout engine (rsemu-dev-display/src/lcd): the half of a display path that
 # owns *where the pixels are* — a framebuffer base in an address space, a
 # geometry, a pixel format, a stride, and a frame period derived from a clock
@@ -2146,6 +2157,12 @@ dev-gt911 = ["bus-i2c", "rsemu-dev-periph/dev-gt911"]
 # beyond the I2C bus.
 dev-cst3xx = ["bus-i2c", "rsemu-dev-periph/dev-cst3xx"]
 
+# Hynitron CST816S/T/D single-touch controller with IRQ and reset.
+dev-cst816s = ["bus-i2c", "rsemu-dev-periph/dev-cst816s"]
+
+# XPT2046 resistive touch controller on a named SPI bus or GPIO pins.
+dev-xpt2046 = ["bus-spi", "rsemu-dev-periph/dev-xpt2046"]
+
 # A black-box stand-in for a TMC THD89 secure element (rsemu-dev-periph/src/thd89.rs),
 # `tmc.thd89`, as OneKey's Pro bootloader talks to it over I2C: no host
 # interface or applet protocol for the chip is public, so this is the
@@ -2177,8 +2194,9 @@ dev-dsi-panel = ["bus-dsi", "rsemu-dev-display/dev-dsi-panel"]
 # DVP camera sensors on SCCB (rsemu-dev-periph/src/camera, `camera.sensor`): the OmniVision
 # OVM7690, OV7740 and OV2640 and the GalaxyCore GC0308, GC0328 and GC2145, one
 # register map per model -- chip ID, soft reset, pages, output format (YUV422
-# in four byte orders, RGB565, Y8, 8/10-bit RAW, and JPEG passed through),
-# window and crop, mirror/flip, sync polarities, blanking, test pattern -- with
+# in four byte orders, RGB565, Y8, 8/10-bit RAW, and JPEG). The OV2640
+# encodes raw scenes as baseline 4:2:2 or forwards a supplied JPEG. Other controls include
+# window and crop, mirror/flip, sync polarities, blanking and a test pattern, with
 # `pwdn`/`resetb` pins and the rest of a vendor init table stored as written.
 # The picture in front of the lens is host-supplied through a named scene on
 # the record/replay seam (`camera:<name>`), converted with BT.601's integer
@@ -2208,6 +2226,9 @@ dev-rx8581 = ["bus-i2c", "rsemu-dev-periph/dev-rx8581"]
 # battery-powered board's firmware reads its charge level from. No cell model.
 # `no_std + alloc`, no dependencies beyond the I2C bus.
 dev-stc3115 = ["bus-i2c", "rsemu-dev-periph/dev-stc3115"]
+
+# TI BQ27520-G4 battery gauge with SOC_INT and BAT_LOW outputs.
+dev-bq27520 = ["bus-i2c", "rsemu-dev-periph/dev-bq27520"]
 
 # An ST21NFC / ST54-family NFC controller on I2C (rsemu-dev-secure/src/st21nfc.rs,
 # `st.st21nfc`): NCI 2.0 control packets, the reset and initialisation
@@ -2478,6 +2499,12 @@ dev-emmc = ["dev-sd-card", "rsemu-dev-storage/dev-emmc"]
 # dependencies.
 dev-keypad-matrix = ["rsemu-dev-periph/dev-keypad-matrix"]
 
+# A quadrature dial with two contacts and an optional push switch.
+dev-rotary-encoder = ["rsemu-dev-periph/dev-rotary-encoder"]
+
+# ST8034HN or ST8034AT between a smartcard USART and the card UART.
+dev-st8034 = ["bus-uart", "rsemu-dev-periph/dev-st8034"]
+
 # The STM32H7 SDMMC host controller (rsemu-dev-stm32/src/sdmmc.rs): the register
 # block a driver programs -- POWER, CLKCR, ARGR, CMDR, RESPCMDR, RESP1R-RESP4R,
 # DTIMER, DLENR, DCTRL, DCNTR, STAR, ICR, MASKR and the sixteen-word FIFO --
@@ -2614,13 +2641,10 @@ bus-swi = ["rsemu-bus/bus-swi"]
 # `no_std + alloc`, no dependencies.
 bus-uart = ["rsemu-bus/bus-uart"]
 
-# The Atmel AT24C01D/02D I2C serial EEPROM (rsemu-dev-secure/src/atmel): 128 or 256 bytes on
-# two wires, and the smallest honest device that proves an I2C bus works. Byte
-# and page write with the in-page roll-over the datasheet warns about,
-# current-address / random / sequential read with whole-array roll-over, the
-# internally self-timed write cycle that makes acknowledge polling work, and the
-# WP pin sampled at the STOP condition. Written from Atmel-8871F, cited by
-# section. Needs `bus-i2c`.
+# Serial I2C EEPROMs from the AT24C01D through the CAT24C512. The size
+# in bytes selects the address format and default page size. A CAT24C04
+# uses size = 512. Supports write protection, acknowledge polling after
+# page writes, sequential reads and persistent storage.
 dev-at24c = ["bus-i2c", "rsemu-dev-secure/dev-at24c", "rsemu-dev-stm32?/dev-at24c"]
 
 # The ST ST25DV04K/16K/64K **dynamic NFC tag** (rsemu-dev-secure/src/st25dv): an EEPROM with
@@ -2743,9 +2767,9 @@ dev-ds28c36 = ["bus-i2c", "dev-medium", "rsemu-dev-secure/dev-ds28c36"]
 # needed), the boot ROM and flash with its controller, the security controller
 # (resets, TRNG, address errors), three timers, the watchdog, CRC, AES, DES/3DES
 # (EDES), the NESCRYPT big-number coprocessor, the ISO 7816 IART on a uart link,
-# and the register files that only hold state. Written from hardware notes and
-# measurements on an ST31H320; rsemu-dev-secure/docs/platforms/st31h320.md has the account. Needs
-# the ARMv6-M core and `bus-uart`, and pulls `purecrypto` for AES and DES.
+# clock gating and standby wake control. See the ST31H320 platform guide in
+# rsemu-dev-secure. Needs the ARMv6-M core and `bus-uart`, and pulls
+# `purecrypto` for AES and DES.
 dev-st31 = ["cpu-arm-v6m", "bus-uart", "rsemu-dev-secure/dev-st31"]
 
 # The STM32 I2C peripheral, **v1** -- the F1/F2/F4/L1 block with
@@ -2947,7 +2971,8 @@ cpu-arm-v8m = ["cpu-arm-v7m", "rsemu-cpu-arm/cpu-arm-v8m", "rsemu-dev-rp2?/cpu-a
 # CBZ/CBNZ and IT, plus 32-bit BL, MSR, MRS, DMB, DSB and ISB, with every other
 # encoding UNDEFINED -- and the v6-M system model: HardFault for every fault
 # and no fault status registers, two priority bits and no priority grouping,
-# 32 external interrupts, the v6-M SCB subset (CCR read-only with
+# 1 to 32 external interrupts (`irq-lines`, default 32), a selectable
+# multiplier (`mul-cycles`, 1 or 32), the v6-M SCB subset (CCR read-only with
 # UNALIGN_TRP and STKALIGN fixed at one, so every unaligned access faults),
 # optional VTOR, optional unprivileged execution, the PMSAv6 MPU on the parts
 # that have one, PRIMASK as the only mask register, and no bit-band. A v7-M
@@ -3045,8 +3070,9 @@ dev-stm32 = ["bus-swi", "bus-uart", "dep:rsemu-dev-stm32", "rsemu-dev-stm32/dev-
 # `DmaPeripheral::dma_last` on the beat that carries its final item. That is
 # how ST's own F4 SD driver arms the SDIO streams.
 #
-# The stream FIFO and MBURST/PBURST are still stored-and-inert, so FEIF and
-# DMEIF never fire; the DMAMUX is a separate class, `dev-stm32-dmamux`. See the
+# Streams pack and unpack FIFO items when the two port widths differ. The
+# model stores thresholds and burst settings without simulating FIFO timing.
+# The DMAMUX is a separate class, `dev-stm32-dmamux`. See the
 # module header for exactly what each of those costs. Written from ST RM0090
 # and RM0351; no emulator source was consulted (ROADMAP.md §1).
 #
@@ -4126,6 +4152,12 @@ machine-stm32l476 = [
     "dev-stm32-tsc",
     "rsemu-dev-stm32/machine-stm32l476",
 ]
+
+# Use separate firewall windows for CPU and DMA accesses.
+machine-stm32l476-firewall = ["machine-stm32l476", "dev-stm32-firewall", "rsemu-dev-stm32/machine-stm32l476-firewall"]
+
+# The STM32L475RG inherits the firewall and leaves the LCD range unmapped.
+machine-stm32l475 = ["machine-stm32l476-firewall", "rsemu-dev-stm32/machine-stm32l475"]
 
 # The STM32C011 board (rsemu-dev-stm32/machines/stm32c011.machine, and the same chip as a
 # `template` in rsemu-dev-stm32/machines/stm32c011-chip.machine, both generated by

@@ -507,6 +507,8 @@ pub const ORDER: &[&str] = &[
     "hub-mini",
     "z80-mini",
     "stm32u5g9-tz",
+    "stm32l476-firewall",
+    "stm32l475",
 ];
 
 /// Build a shipped machine by catalog name.

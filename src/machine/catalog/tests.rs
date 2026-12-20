@@ -49,6 +49,25 @@ fn the_registry_and_the_bindings_agree() {
     assert!(reg.get("ram").is_some(), "the language's own class");
 }
 
+#[test]
+fn optional_board_devices_have_their_classes_and_bindings() {
+    let registry = registry().unwrap();
+    let bindings = bindings().unwrap();
+    for (enabled, class) in [
+        (cfg!(feature = "dev-ili9341"), "ilitek.ili9341"),
+        (cfg!(feature = "dev-cst816s"), "hynitron.cst816s"),
+        (cfg!(feature = "dev-xpt2046"), "xpt.xpt2046"),
+        (cfg!(feature = "dev-bq27520"), "ti.bq27520-g4"),
+        (cfg!(feature = "dev-rotary-encoder"), "rotary.encoder"),
+        (cfg!(feature = "dev-st8034"), "st.st8034"),
+    ] {
+        if enabled {
+            assert!(registry.get(class).is_some(), "missing {class}");
+            assert!(bindings.classes().any(|c| c == class), "unbound {class}");
+        }
+    }
+}
+
 /// Use the numbered slot names directly (#269) and check that the firmware
 /// versions in the board description reach the chip on its named bus (#272).
 #[cfg(feature = "dev-tropic01")]
@@ -1189,7 +1208,7 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0xfe, 0xe7, // b .
         ],
         #[cfg(feature = "machine-stm32l476")]
-        ("stm32l476", "firmware") => &[
+        ("stm32l476" | "stm32l476-firewall" | "stm32l475", "firmware") => &[
             0x00, 0x80, 0x01, 0x20, // SP = 0x20018000
             0x09, 0x00, 0x00, 0x08, // PC = 0x08000008 | 1
             0xfe, 0xe7, // b .

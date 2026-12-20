@@ -6,6 +6,14 @@ use super::*;
 /// but a test wants that — so the list is repeated here, and
 /// `the_named_classes_all_register_something` keeps it honest.
 const CLASSES: &[&str] = &[
+    #[cfg(feature = "dev-stm32-dma")]
+    "st.dma",
+    #[cfg(feature = "dev-st31")]
+    "st31.core",
+    #[cfg(feature = "dev-st31")]
+    "st31.aes",
+    #[cfg(feature = "dev-st31")]
+    "st31.edes",
     #[cfg(feature = "dev-flash-spinor")]
     rsemu_dev_storage::flash::spinor::CLASS_NAME,
     #[cfg(feature = "dev-stm32-octospi")]

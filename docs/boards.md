@@ -518,6 +518,12 @@ thing the manual settled, with the line it was settled by, and a short list
 of what was not checked.
 `rsemu run stm32l476 --media firmware=app.bin`.
 
+Use `stm32l476-firewall` for firmware that configures the L4 firewall.
+This board routes CPU and DMA traffic through separate firewall windows.
+The `stm32l475` board models the L475RG in LQFP64 with the same firewall,
+1 MiB of flash, 96 KiB of SRAM1 and 32 KiB of SRAM2. Its LCD register
+range is unmapped.
+
 `stm32c011` is the other end of the range: an **STM32C011F6**, a Cortex-M0+
 on a 48 MHz RC with no PLL, 32 KiB of flash and 6 KiB of SRAM. It also ships
 as a `template` (`rsemu-dev-stm32/machines/stm32c011-chip.machine`) so a board can carry it
@@ -550,12 +556,23 @@ firmware jumps into hold a `b .`, and the core performs that work in Rust.
 User code runs with no vendor image at all. IO0 is the uart link `iso7816`,
 the same link the STM32 USART takes in Smartcard mode, and the chip also
 ships as a `template` (`rsemu-dev-secure/machines/st31h320-chip.machine`) for a board that
-pairs it with a host MCU. The SC000 can return directly to Thread mode
+pairs it with a host MCU. The SC000 has nine external interrupts and
+a 32-cycle multiplier. Above 15 MHz, flash reads add one wait state.
+AES and EDES can wake the core on completion, including after a snapshot
+taken mid-command. The SC000 can return directly to Thread mode
 from PendSV nested inside SVCall. This deactivates both handlers, so the
 application can issue another SVC. The
 [ST31H320 platform notes](https://github.com/rsemu/rsemu-dev-secure/blob/master/docs/platforms/st31h320.md)
 cover the boot sequence and peripherals.
 `rsemu run st31h320 --media st31-flash=flash.bin`.
+
+For a reader with a card socket, enable `dev-st8034` and put
+`st.st8034` between the reader's USART and IO0. Use distinct UART links
+for the USART and card, then wire the interface's `rst` output to
+`se.sec.rst-pin`. The card waits for that pin to rise before booting.
+The [reader test](../tests/st31h320_reader.rs) shows how to drive
+activation and reset from GPIO and exchange a byte in each direction.
+
 `k210` is a **Kendryte K210**, the chip under the Maix modules and the
 M5StickV that Krux runs on: two RV64GC harts whose privileged architecture is
 specification 1.9.1 (`part = "k210"`), 8 MiB of SRAM, a boot ROM modelled

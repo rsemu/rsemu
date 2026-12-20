@@ -78,18 +78,13 @@ timing.cortex-m0plus        # The Cortex-M0+'s two-stage pipeline -- a taken
                             # Cortex-M0's Table 3-1 figures. The single-cycle
                             # I/O port is the SoC's and not modelled either.
 
-timing.small-multiplier     # MULS is charged as the fast single-cycle
-                            # multiplier; the 32-cycle iterative option is
-                            # not selectable.
-
 ppb.word-access-only        # Byte and halfword accesses to the PPB are
                             # UNPREDICTABLE on ARMv6-M (B3.1.1); they perform
                             # the v7-M read-modify-write instead of faulting.
 
 nvic.irq-port-bank          # The `irq` port bank offers 240 lines on every
-                            # part; a line above 31 can be wired on a v6-M
-                            # part but never taken, because its enable bit
-                            # does not exist.
+                            # part. On v6-M the part accepts only the first
+                            # `irq-lines` interrupts (32 by default).
 
 debug-extension             # The v6-M Debug Extension -- DHCSR, DCRSR, DCRDR,
                             # DEMCR, DFSR, the BPU and DWT comparators -- is
