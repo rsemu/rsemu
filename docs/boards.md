@@ -590,13 +590,13 @@ to add the Waveshare LCD, joystick and three keys. Synthetic guests cover
 handoff, timer interrupts and the HAT. On a board with multiple character
 ports, use `--headless` to leave the terminal detached.
 
-SeedSigner OS 0.8.8 starts Linux on all four cores and reaches `/init`.
-The default AArch32 preset lacks LPAE and Advanced SIMD. With
-`rsemu-dev-bcm2835` 0.2.10 or later, add the Cargo feature
-`rsemu-dev-bcm2835/cpu-arm-aprofile-neon` and pass
-`-p cpu-model=cortex-a53-a32-simd` to try the integer SIMD subset.
-[Both presets stop in userspace](https://github.com/rsemu/rsemu-dev-bcm2835/blob/master/docs/platforms/raspi02w.md#verification)
-before the application starts.
+SeedSigner OS 0.8.8 starts Linux on all four cores and draws its Home
+screen on the HAT after about 13.5 guest seconds. The joystick moves the
+selection. Screens past Home, including the camera, are untested.
+`raspi02w-arm32` and `seedsigner-pi02w` default to the
+`cortex-a53-a32-simd` preset, which has Advanced SIMD. Pass
+`-p cpu-model=cortex-a53-a32` for the core without a vector unit. See the
+[verification notes](https://github.com/rsemu/rsemu-dev-bcm2835/blob/master/docs/platforms/raspi02w.md#verification).
 
 `st31h320` models the **ST31H320** secure microcontroller with an Arm
 SecurCore SC000 at about 27.5 MHz, 320 KiB of flash, 10 KiB of RAM, AES,
