@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.46](https://github.com/rsemu/rsemu/compare/v0.0.45...v0.0.46) - 2026-12-21
+
+### Other
+
+- require the access observer, Zero 2 W SIMD and reset fix releases
+
 ## [0.0.45](https://github.com/rsemu/rsemu/compare/v0.0.44...v0.0.45) - 2026-12-20
 
 ### Other
