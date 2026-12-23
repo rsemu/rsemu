@@ -592,7 +592,9 @@ ports, use `--headless` to leave the terminal detached.
 
 SeedSigner OS 0.8.8 starts Linux on all four cores and draws its Home
 screen on the HAT after about 13.5 guest seconds. The joystick moves the
-selection. Screens past Home, including the camera, are untested.
+selection. A seed made from dice rolls, its backup check, xpub export,
+Settings and the camera preview with SeedQR decoding in Scan all work.
+PSBT signing and the address screens are untested.
 `raspi02w-arm32` and `seedsigner-pi02w` default to the
 `cortex-a53-a32-simd` preset, which has Advanced SIMD. Pass
 `-p cpu-model=cortex-a53-a32` for the core without a vector unit. See the
