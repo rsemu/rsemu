@@ -680,8 +680,23 @@ Run `rsemu run stm32h573 --console console --media firmware=app.bin`.
 Synthetic board tests drive the camera interface, program flash, exercise
 both GPDMA controllers and enumerate a USB FS device. See the
 [H573 I/O fixture](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/platforms/stm32h573.md#keycard-shell-io-fixture)
-for a panel, keypad, SC031GS camera and smartcard UART. TrustZone boot and option-byte programming
-remain outside this model.
+for a panel, keypad, SC031GS camera and smartcard UART. Firmware can
+program the flash user options and sector write protection through
+OPTSTRT. The boot address, bank order, product state and TZEN are fixed.
+
+`stm32h573-tz` is the same part with TrustZone on. The Cortex-M33 resets
+Secure at 0x0c000000. The first 1 MiB flash bank is Secure and the second
+is Non-secure, so one raw image carries a Secure program at offset 0 and
+the application at offset 0x100000 (0x08100000).
+Run `rsemu run stm32h573-tz --console console --media firmware=image.bin`.
+SRAM and peripherals also answer at their Secure aliases. The GTZC gates
+the three SRAMs in 512-byte blocks and the securable peripherals, and
+reports illegal accesses on IRQ 8. In the synthetic board test, a Secure
+program assigns SRAM2 and USART1 to the application and enters it with
+BXNS. The
+[secure reset guide](https://github.com/rsemu/rsemu-dev-stm32/blob/master/docs/platforms/stm32h573.md#secure-reset-and-a-two-bank-image)
+lists the partition. ROM boot services, image verification, lifecycle
+changes, HDP and flash block attributes remain outside this model.
 
 `stm32h743` is the first Cortex-M7: an **STM32H743ZI**, the NUCLEO-H743ZI2's
 part, with the M7's double-precision FPU (FPv5-DP-D16, so firmware built
