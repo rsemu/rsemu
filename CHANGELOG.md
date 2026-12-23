@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.47](https://github.com/rsemu/rsemu/compare/v0.0.46...v0.0.47) - 2026-12-23
+
+### Added
+
+- *(machine)* list the Secure-reset STM32H573 and require its release
+
+### Other
+
+- require the gdb access watchpoints and the fixed x86, ARM and Xtensa cores
+
 ## [0.0.46](https://github.com/rsemu/rsemu/compare/v0.0.45...v0.0.46) - 2026-12-21
 
 ### Other
