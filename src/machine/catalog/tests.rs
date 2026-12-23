@@ -1253,6 +1253,17 @@ fn fixture(machine: &str, slot: &str) -> &'static [u8] {
             0x09, 0x00, 0x00, 0x08, // Thumb reset handler in flash
             0xfe, 0xe7, // b .
         ],
+        // The Secure-reset H573 fetches its vectors through the flash's
+        // Secure alias, with its stack in SRAM1's. `machine-stm32h573`
+        // registers it from rsemu-dev-stm32 0.3.7; an older release has no
+        // such board and leaves this arm unused.
+        // `rsemu-dev-stm32/tests/stm32h573_board.rs` has the programs that do something.
+        #[cfg(feature = "machine-stm32h573")]
+        ("stm32h573-tz", "firmware") => &[
+            0x00, 0x00, 0x04, 0x30, // SP = 0x30040000, SRAM1's Secure top
+            0x09, 0x00, 0x00, 0x0c, // PC = 0x0C000008 | 1
+            0xfe, 0xe7, // b .
+        ],
         // And for an H743, which boots through `VTOR` = 0x08000000 like a
         // U5, with the ITCM at zero; the stack is the top of the DTCM.
         // `rsemu-dev-stm32/tests/stm32h743_board.rs` has the programs that do something.
