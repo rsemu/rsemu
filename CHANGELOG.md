@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.48](https://github.com/rsemu/rsemu/compare/v0.0.47...v0.0.48) - 2026-12-23
+
+### Other
+
+- require the x86, ARM, usermode and host releases of this round
+
 ## [0.0.47](https://github.com/rsemu/rsemu/compare/v0.0.46...v0.0.47) - 2026-12-23
 
 ### Added
