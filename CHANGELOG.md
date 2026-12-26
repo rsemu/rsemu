@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.50](https://github.com/rsemu/rsemu/compare/v0.0.49...v0.0.50) - 2026-12-26
+
+### Other
+
+- require rsemu-cpu-x86 0.4.11 and rsemu-float 0.2.5
+
 ## [0.0.49](https://github.com/rsemu/rsemu/compare/v0.0.48...v0.0.49) - 2026-12-26
 
 ### Other
