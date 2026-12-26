@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.49](https://github.com/rsemu/rsemu/compare/v0.0.48...v0.0.49) - 2026-12-26
+
+### Other
+
+- require rsemu-cpu-arm 0.4.24
+- require rsemu-cpu-arm 0.4.23 and rsemu-host 0.2.9
+- require the stop-before-access cores and the faster A-profile engine
+
 ## [0.0.48](https://github.com/rsemu/rsemu/compare/v0.0.47...v0.0.48) - 2026-12-23
 
 ### Other
