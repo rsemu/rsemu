@@ -96,7 +96,7 @@ rsemu-cpu-riscv = { version = "0.2.5", default-features = false, optional = true
 rsemu-cpu-x86 = { version = "0.4.10", default-features = false, optional = true }
 
 # ARM CPU cores (A64, A-profile AArch32, v6-M/v7-M/v8-M).
-rsemu-cpu-arm = { version = "0.4.22", default-features = false, optional = true }
+rsemu-cpu-arm = { version = "0.4.23", default-features = false, optional = true }
 
 # Linux user-mode emulation.
 rsemu-usermode = { version = "0.2.8", default-features = false, optional = true }
@@ -174,7 +174,7 @@ rsemu-dev-apple = { version = "0.2.2", default-features = false }
 
 # Host frontends (GDB stub, monitor, VNC, native window, trace, PNG capture,
 # media loaders).
-rsemu-host = { version = "0.2.8", default-features = false }
+rsemu-host = { version = "0.2.9", default-features = false }
 
 # NES/Famicom hardware (PPU, APU, cartridges) and boards.
 rsemu-dev-nes = { version = "0.2.2", default-features = false, optional = true }
