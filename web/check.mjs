@@ -32,6 +32,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { Rsemu } from "./src/rsemu.js";
 import "./test-battery.mjs";
+import "./test-state-file.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 

@@ -526,9 +526,18 @@ and `No bootable device.` comes back. No font table at either end.
   `KeyboardEvent.code`, so they are positions rather than letters. A stored map
   is sanitised on load — a button the pad has not got or a reserved key is
   dropped — because storage outlives the code that wrote it.
-* **Save states** — `Save to a file` writes a file this tab produced;
-  `Restore` reads one back into an identically configured machine. Nothing is
-  uploaded, and a save state can also be dropped onto the page.
+* **Save states** — **Save to a file** downloads a `.rsemustate` with the
+  same machine and media key as a quick slot. Restore or drop it onto the
+  page with the same cartridge and staged images loaded. The page checks
+  the key before touching the machine and asks before replacing battery
+  data. The key prevents accidental mix-ups. It does not authenticate files.
+
+  **Export raw** writes a native `RSEMUSNP` snapshot for other frontends.
+  The browser asks before restoring one because these and older downloads
+  have no cartridge identity. The default browser file starts with
+  `RSEMUWEB`, two little-endian u32 values (version 1 and key length in
+  bytes), the UTF-8 key and the unmodified native snapshot. The wasm ABI
+  and the quick-slot format are unchanged.
 
   Beside them, **four quick-save slots per cartridge** in IndexedDB
   (`src/slots.js`), each with its time and a thumbnail drawn from the frame

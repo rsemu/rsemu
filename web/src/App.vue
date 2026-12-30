@@ -11,6 +11,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import { Session } from "./session.js";
 import { SLOT_COUNT, familyOf, loadSettings, storeSettings } from "./settings.js";
 import { cartKey, digest, getSlot, listSlots, putSlot, slotsSupported, thumbnail } from "./slots.js";
+import { readStateFile, stateFile } from "./state-file.js";
 import { BatteryKeeper, POLL_MS } from "./battery.js";
 import ScreenView from "./components/ScreenView.vue";
 import TerminalView from "./components/TerminalView.vue";
@@ -388,7 +389,9 @@ async function bootWith(m, b) {
   // save are filed under it, so it has to describe the bytes the machine is
   // about to run.
   const bound = b ? null : m.media ? romBytes : null;
-  const staging = staged.value.map((s) => `${s.slot}=${s.digest}`);
+  const stagedAtBoot = staged.value;
+  const staging = stagedAtBoot.map((s) => `${s.slot}=${s.digest}`);
+  const label = b?.name ?? rom.value?.name ?? "";
   const token = (identifying += 1);
   if (!(await canLeave(token))) return;
   // The key first, and this cartridge's battery save with it: the save has to
@@ -397,6 +400,9 @@ async function bootWith(m, b) {
   const kept = slotsOk ? await keeper.lookup(key) : null;
   // Another boot or an eject started while those were being answered.
   if (token !== identifying) return;
+  if (stagedAtBoot !== staged.value) {
+    return say("The staged media changed. Boot again to use the new images.", true);
+  }
   cartId.value = null;
   slotRecords.value = {};
   keeper.detach();
@@ -409,7 +415,6 @@ async function bootWith(m, b) {
     return;
   }
   // Same task as the boot, so still before the first frame.
-  const label = b?.name ?? rom.value?.name ?? "";
   let restored = false;
   let warning = "";
   if (slotsOk) {
@@ -440,7 +445,7 @@ async function bootWith(m, b) {
   hasKeyboard.value = session.hasKeyboard;
   hasPad.value = session.hasPad;
   aspect.value = defaultAspect(session.width, session.height);
-  const on = b ? ` on ${b.name}` : rom.value ? ` — ${rom.value.name}` : "";
+  const on = b ? ` on ${b.name}` : label ? ` — ${label}` : "";
   if (warning) say(warning, true);
   else say(`${m.name} running${on}.${restored ? " Its battery save is back." : ""}`);
   // A console machine is useless until it has focus, and asking the visitor to
@@ -539,16 +544,21 @@ async function onBayPicked(event) {
   if (!file) return;
   const slot = spareSlots.value[bay.value];
   if (!slot) return;
+  const machine = entry.value;
+  const generation = mediaGeneration;
   const image = new Uint8Array(await file.arrayBuffer());
+  const id = await digest(image);
+  if (entry.value !== machine || generation !== mediaGeneration) return;
+  // Bind and publish the digest in one task. No boot can see a staged
+  // image before its digest is part of the cartridge identity.
   try {
-    session.stageMedia(entry.value, slot, image);
+    session.stageMedia(machine, slot, image);
   } catch (e) {
     say(String(e?.message ?? e), true);
     return;
   }
   // Staged media is part of what a snapshot was taken with, so it is part of
   // the key the quick-save slots are filed under.
-  const id = await digest(image);
   staged.value = [
     ...staged.value.filter((s) => s.slot !== slot.name),
     { slot: slot.name, name: file.name, size: image.length, digest: id },
@@ -559,7 +569,9 @@ async function onBayPicked(event) {
   );
 }
 
+let mediaGeneration = 0;
 function clearStaged() {
+  mediaGeneration++;
   session.clearMedia();
   staged.value = [];
 }
@@ -580,27 +592,39 @@ function onDrop(event) {
 
 // -- save states ------------------------------------------------------------
 
-function saveState() {
-  let snapshot;
+function saveState(raw = false) {
+  let file;
   try {
-    snapshot = session.save();
+    const snapshot = session.save();
+    file = raw
+      ? new Blob([snapshot], { type: "application/octet-stream" })
+      : stateFile(cartId.value, snapshot);
   } catch (e) {
     say(String(e?.message ?? e), true);
     return;
   }
-  const url = URL.createObjectURL(new Blob([snapshot], { type: "application/octet-stream" }));
+  const url = URL.createObjectURL(file);
   const a = document.createElement("a");
   a.href = url;
   const name = running.value?.machine.name ?? "rsemu";
   a.download = `${name}-${new Date().toISOString().replace(/[:.]/g, "-")}.rsemustate`;
   a.click();
   URL.revokeObjectURL(url);
-  say(`Saved ${bytes(snapshot.length)} at state hash ${stats.value.hash}. Nothing was uploaded.`);
+  say(`Saved ${bytes(file.size)} at state hash ${stats.value.hash}. Nothing was uploaded.`);
 }
 
 async function restoreFile(file) {
+  const token = identifying;
+  const key = cartId.value;
   try {
-    session.restore(new Uint8Array(await file.arrayBuffer()));
+    const data = new Uint8Array(await file.arrayBuffer());
+    if (token !== identifying || cartId.value !== key) return;
+    const { state, verified } = readStateFile(key, data);
+    const warnings = [];
+    if (!verified) warnings.push("This raw snapshot has no cartridge identity. Check that the same images are loaded.");
+    if (battery.value) warnings.push("Restoring replaces the current game's battery data.");
+    if (warnings.length && !window.confirm(warnings.join(" ") + " Restore this state?")) return;
+    session.restore(state);
     say(`Restored — state hash ${session.emu.stateHash()}.`);
   } catch (e) {
     say(String(e?.message ?? e), true);
@@ -1067,8 +1091,11 @@ function onHotkey(action) {
           <h2 class="panel-title"><span>save state</span></h2>
           <div class="panel-body">
             <div class="row">
-              <button class="btn" type="button" :disabled="!booted" @click="saveState">
+              <button class="btn" type="button" :disabled="!booted" @click="saveState()">
                 Save to a file
+              </button>
+              <button class="btn" type="button" :disabled="!booted" @click="saveState(true)">
+                Export raw
               </button>
               <label class="file">
                 <span>Restore</span>
@@ -1082,8 +1109,8 @@ function onHotkey(action) {
               </label>
             </div>
             <p class="hint">
-              A snapshot restores into an identically configured machine — same description,
-              same cartridge. The bytes never leave this tab.
+              Save to a file checks the machine and images when you restore. Export raw
+              creates a native snapshot without cartridge identification.
             </p>
             <SaveSlots
               :records="slotRecords"
