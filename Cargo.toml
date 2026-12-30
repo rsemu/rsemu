@@ -124,7 +124,7 @@ rsemu-dev-usb = { version = "0.2.5", default-features = false, optional = true }
 rsemu-dev-secure = { version = "0.2.17", default-features = false }
 
 # STM32 peripherals and boards.
-rsemu-dev-stm32 = { version = "0.3.7", default-features = false, optional = true }
+rsemu-dev-stm32 = { version = "0.3.9", default-features = false, optional = true }
 
 # Raspberry Pi RP2350 peripherals and boards.
 rsemu-dev-rp2 = { version = "0.2.5", default-features = false, optional = true }

@@ -47,10 +47,18 @@
 //! second, what ended them, which lazily-advanced device's next event was the
 //! soonest when a round began, and the budgets the core was handed.
 //!
+//! `--engine` selects CPU1's machine parameter. The header prints the
+//! effective engine because the board can fall back to the interpreter.
+//! With `--verify`, a second board runs the same firmware on the interpreter.
+//! The benchmark compares full state hashes after warm-up and after each
+//! run, outside the timed interval. This also checks repeatability when
+//! both boards use the interpreter.
+//!
 //! # Running it
 //!
 //! ```text
 //! cargo bench --bench board_realtime
+//! cargo bench --all-features --bench board_realtime -- --engine jit-host --verify
 //! cargo bench --bench board_realtime -- --runs 9 --millis 500
 //! cargo bench --bench board_realtime -- --only wb55 --census
 //! cargo bench --bench board_realtime -- --smoke          # CI: does it still work
@@ -548,9 +556,11 @@ fn image(board: &Board, workload: Workload) -> Vec<u8> {
 // measurement
 // ---------------------------------------------------------------------------
 
-fn boot(board: &Board, workload: Workload) -> Machine {
+fn boot(board: &Board, workload: Workload, engine: &str) -> Machine {
     let entry = catalog::machine(board.name).expect("this build ships the board");
-    let mut options = catalog::build_options().expect("the catalog agrees with itself");
+    let mut options = catalog::build_options()
+        .expect("the catalog agrees with itself")
+        .with_param("engine", engine);
     options
         .realize
         .media
@@ -595,8 +605,8 @@ const WARM_UP_MS: u64 = 20;
 
 /// Boot a row and run it through its warm-up, checking the guest got where
 /// its listing says.
-fn warmed(board: &Board, workload: Workload) -> Machine {
-    let mut m = boot(board, workload);
+fn warmed(board: &Board, workload: Workload, engine: &str) -> Machine {
+    let mut m = boot(board, workload, engine);
     assert_eq!(
         device_hz(&m, "cpu"),
         board.reset_hclk,
@@ -677,14 +687,28 @@ struct Measured {
     ratio: Vec<f64>,
 }
 
-fn measure(board: &Board, workload: Workload, runs: usize, ms: u64) -> Measured {
-    let mut m = warmed(board, workload);
+fn measure(board: &Board, workload: Workload, runs: usize, ms: u64, args: &Args) -> Measured {
+    let mut m = warmed(board, workload, args.engine);
+    let mut reference = args.verify.then(|| warmed(board, workload, "interp"));
+    let compare = |m: &Machine, other: &Machine, run: usize| {
+        assert_eq!(
+            m.state_hash().expect("deterministic board"),
+            other.state_hash().expect("deterministic reference"),
+            "{}/{} {} differs from interp after {run} timed runs",
+            board.name,
+            workload.name(),
+            args.engine,
+        );
+    };
+    if let Some(other) = &reference {
+        compare(&m, other, 0);
+    }
     let mut out = Measured {
         hz: device_hz(&m, "cpu"),
         rate: Vec::new(),
         ratio: Vec::new(),
     };
-    for _ in 0..runs {
+    for run in 1..=runs {
         let before = counters(&m);
         let ticks = cpu_ticks(&m);
         let started = Instant::now();
@@ -693,6 +717,14 @@ fn measure(board: &Board, workload: Workload, runs: usize, ms: u64) -> Measured 
         out.rate.push((cpu_ticks(&m) - ticks) as f64 / wall);
         out.ratio.push(ms as f64 / 1000.0 / wall);
         check_guest(board, workload, &m, before, ms);
+        if let Some(other) = &mut reference {
+            let before = counters(other);
+            other
+                .run_for(nanos(ms * 1_000_000))
+                .expect("reference runs");
+            check_guest(board, workload, other, before, ms);
+            compare(&m, other, run);
+        }
     }
     out
 }
@@ -709,8 +741,8 @@ fn spread(samples: &[f64]) -> (f64, f64, f64) {
 // ---------------------------------------------------------------------------
 
 /// The same span one round at a time, counting instead of timing.
-fn census(board: &Board, workload: Workload, ms: u64) {
-    let mut m = warmed(board, workload);
+fn census(board: &Board, workload: Workload, ms: u64, engine: &str) {
+    let mut m = warmed(board, workload, engine);
     let cpu = m
         .device("cpu")
         .and_then(|d| d.runnable())
@@ -810,6 +842,14 @@ fn main() {
     println!("  host      {}", host());
     println!("  profile   {}", profile());
     println!(
+        "  engine    {} (effective {:?})",
+        args.engine,
+        args.effective()
+    );
+    if args.verify {
+        println!("  checking  full state against interp after warm-up and each run");
+    }
+    println!(
         "  {runs} run(s) of {ms} ms of virtual time per row, after {WARM_UP_MS} ms of warm-up"
     );
     println!("  the bar: 1.00x real time, and 70 M cycles/s for a 64 MHz part");
@@ -830,7 +870,7 @@ fn main() {
                 continue;
             }
             ran += 1;
-            let got = measure(board, workload, runs, ms);
+            let got = measure(board, workload, runs, ms, &args);
             let (rate, rate_min, rate_max) = spread(&got.rate);
             let (ratio, ratio_min, ratio_max) = spread(&got.ratio);
             println!(
@@ -846,7 +886,7 @@ fn main() {
                 ratio_max
             );
             if args.census {
-                census(board, workload, ms);
+                census(board, workload, ms, args.engine);
             }
         }
     }
@@ -901,6 +941,8 @@ fn profile() -> &'static str {
 
 /// The benchmark's own command line, hand-parsed.
 struct Args {
+    engine: &'static str,
+    verify: bool,
     runs: usize,
     millis: u64,
     only: Option<String>,
@@ -910,11 +952,28 @@ struct Args {
 }
 
 impl Args {
+    fn effective(&self) -> rsemu_cpu_arm::v7m::Engine {
+        use rsemu_cpu_arm::v7m::Engine;
+        match self.engine {
+            "interp" => Engine::Interp,
+            #[cfg(all(feature = "cpu-arm-v7m-lift", feature = "jit"))]
+            "jit-host" => Engine::JitHost.effective(),
+            #[cfg(all(feature = "cpu-arm-v7m-lift", feature = "jit"))]
+            "jit" => Engine::Jit.effective(),
+            _ => {
+                eprintln!("--engine {} needs cpu-arm-v7m-lift and jit", self.engine);
+                std::process::exit(2);
+            }
+        }
+    }
+
     fn parse<I: Iterator<Item = String>>(mut args: I) -> Args {
         // Five runs is the fewest a median and a spread mean anything over;
         // 200 ms is 12.8 M cycles of a 64 MHz core, long enough that a run is
         // hundreds of rounds and short enough that five of them are seconds.
         let mut out = Args {
+            engine: "interp",
+            verify: false,
             runs: 5,
             millis: 200,
             only: None,
@@ -924,6 +983,18 @@ impl Args {
         };
         while let Some(arg) = args.next() {
             match arg.as_str() {
+                "--verify" => out.verify = true,
+                "--engine" => {
+                    out.engine = match args.next().as_deref() {
+                        Some("interp") => "interp",
+                        Some("jit") => "jit",
+                        Some("jit-host") => "jit-host",
+                        _ => {
+                            eprintln!("--engine takes interp, jit or jit-host");
+                            std::process::exit(2);
+                        }
+                    };
+                }
                 "--runs" => out.runs = number(args.next(), "--runs").max(1) as usize,
                 "--millis" => out.millis = number(args.next(), "--millis").max(1),
                 "--only" => out.only = args.next(),
