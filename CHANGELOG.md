@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.51](https://github.com/rsemu/rsemu/compare/v0.0.50...v0.0.51) - 2026-12-30
+
+### Added
+
+- *(ffi)* expose absolute deadlines in the frontend C header
+- *(cli)* save and resume checkpoints with relative or absolute deadlines
+- *(cli)* inspect family versions and extract and hash snapshot chunks
+- *(bench)* compare STM32 engines against interpreter state after each run
+- *(cli)* inspect and compare native snapshots without booting a machine
+- *(web)* verify downloaded save states against the running cartridge
+- *(wasm)* share optional media defaults and borrow boot images and snapshots
+
+### Fixed
+
+- *(replay)* resume partial console input and match offline guest hashes
+- *(cli)* honor interactive run deadlines and drain the final audio slice
+- *(web)* retry failed battery saves and protect unreadable or refused records
+- *(cli)* check all output paths and capture ports before truncating logs
+
+### Other
+
+- *(wasm)* reuse save buffers and roll back rejected imports
+- *(cli)* format snapshot command usage
+
 ## [0.0.50](https://github.com/rsemu/rsemu/compare/v0.0.49...v0.0.50) - 2026-12-26
 
 ### Other
