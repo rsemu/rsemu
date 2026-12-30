@@ -180,7 +180,7 @@ rsemu-host = { version = "0.2.11", default-features = false }
 rsemu-dev-nes = { version = "0.2.2", default-features = false, optional = true }
 
 # C ABI over a caller-provided machine catalog.
-rsemu-ffi = { version = "0.2.2", default-features = false, optional = true }
+rsemu-ffi = { version = "0.2.4", default-features = false, optional = true }
 
 # The KVM backend (`accel-kvm`) is Linux x86-64 only, the one target it
 # compiles on, so a macOS, Windows or wasm build with the feature on fetches

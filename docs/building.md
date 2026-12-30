@@ -31,14 +31,25 @@ cp target/wasm32-unknown-unknown/release/rsemu.wasm web/public/
 cd web && npm ci && npm run build && python3 -m http.server -d dist 8080
 ```
 
-The C ABI — `rsemu run` as twenty-three `extern "C"` functions, so a program
-that is not written in Rust can build a machine, run it for an amount of
-virtual time, read and write its memory, snapshot it and hash it:
+The C ABI lets an application build a machine, advance its virtual clock,
+read and write memory, take snapshots and compare state hashes. Choose
+the static or shared library build.
 
 ```sh
 cargo rustc --lib --release --features ffi --crate-type staticlib
 cargo rustc --lib --release --features ffi --crate-type cdylib
 ```
+
+Use `rsemu_machine_run_ns(vm, duration)` for a relative interval. For
+repeatable checkpoints, call `rsemu_machine_run_until_ns(vm, 1000000)`,
+save, then call `rsemu_machine_run_until_ns(vm, 2000000)` after loading.
+Absolute times avoid rounding each interval separately. A deadline in
+the past leaves the machine unchanged.
+
+To size a snapshot, call `rsemu_machine_save` with a null output pointer
+and a length initialized to zero. It returns `RSEMU_BUFFER_TOO_SMALL`
+and writes the required length. Keep the machine stopped while allocating
+the buffer and retrying. A short buffer stays untouched.
 
 The [C header](../include/rsemu.h) mirrors the one in
 [rsemu-ffi](https://github.com/rsemu/rsemu-ffi). Run

@@ -396,14 +396,27 @@ rsemu_status rsemu_last_error(rsemu_handle handle, char *out, size_t *out_len);
  * same `rsemu_machine_state_hash` on any host. How long the call takes is a
  * property of the host; how far the machine moves is not.
  *
- * Additive, so driving a machine in slices and driving it in one call reach
- * the same place. That is what lets an embedder interleave its own work
- * without changing the result.
+ * Each duration is rounded down separately to the virtual clock's
+ * resolution. Use `rsemu_machine_run_until_ns` for exact agreement
+ * with one uninterrupted run when driving a machine in slices.
  */
 rsemu_status rsemu_machine_run_ns(rsemu_handle machine, uint64_t nanos);
 
 /*
- * Writes how far the machine has run, in nanoseconds of virtual time.
+ * Advances to an absolute time in nanoseconds since the virtual clock
+ * started. A deadline already reached leaves the machine unchanged.
+ *
+ * Use this after a snapshot load or to step through a series of absolute
+ * deadlines. For example, running to 1000000 and then to 2000000 reaches
+ * the same state as running directly to 2000000 on a deterministic
+ * machine with the same inputs.
+ */
+rsemu_status rsemu_machine_run_until_ns(rsemu_handle machine, uint64_t nanos);
+
+/*
+ * Writes elapsed virtual time in whole nanoseconds, rounded down.
+ * Converting to and from the internal clock can lose one nanosecond.
+ * Keep the original deadline when scheduling the next absolute step.
  *
  * Safety:
  *
@@ -497,7 +510,9 @@ rsemu_status rsemu_machine_write(
  * Follows the buffer convention: call it once with a zero capacity to learn
  * the size, then again with a buffer that big. The snapshot is
  * self-describing and versioned; `rsemu_machine_load` restores it into a
- * machine built from the same description.
+ * machine built from the same description. A short buffer is left
+ * untouched. Keep the machine stopped between the two calls since
+ * another step may change the size.
  *
  * Safety:
  *
@@ -515,7 +530,9 @@ rsemu_status rsemu_machine_save(
  *
  * The machine must have been built from the same description: a snapshot
  * records the shape it was taken from and a mismatch is reported rather than
- * half-applied.
+ * half-applied. After initial validation the loader keeps a temporary
+ * backup, including RAM, to recover if a device rejects its payload.
+ * If recovery itself fails, the error message reports both failures.
  *
  * Safety:
  *
