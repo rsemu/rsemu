@@ -26,6 +26,9 @@ use rsemu_core::sched::ThreadingMode;
 use rsemu_core::sync::{Global, GlobalGuard, LockRank};
 use rsemu_host::terminal::Terminal;
 
+#[path = "rsemu/snapshot.rs"]
+mod snapshot;
+
 const USAGE: &str = "\
 rsemu — a multiplatform emulator built bottom-up on a generic framework
 
@@ -39,6 +42,8 @@ COMMANDS:
     machines            List machines this build can emulate
     devices             List registered device classes
     describe <class>    Show a device class: properties, defaults, buses
+    snapshot info <file>  Show the saved machine shape and chunk sizes
+    snapshot diff <a> <b> Compare native snapshots by device and payload offset
     convert <machine>   Convert a machine file between its text and JSON forms
 
 RUN OPTIONS:
@@ -354,6 +359,7 @@ fn main() -> ExitCode {
             Some(code) => code,
             None => describe(args.get(1).map(String::as_str)),
         },
+        "snapshot" => snapshot::command(&args[1..]),
         "run" => run(&args[1..]),
         #[cfg(feature = "gdb")]
         "debug" => debug(&args[1..]),

@@ -34,6 +34,22 @@ FF00: D8 A2 FF 9A A9 7F 8D 12
 --media <slot>=<image>` runs one. No guest image is shipped — you bring your
 own ROM, cartridge, kernel or disk.
 
+## Inspecting save states
+
+```sh
+rsemu snapshot info before.state
+rsemu snapshot diff before.state after.state
+```
+
+These commands read the native container without booting the machine.
+`info` lists each device path, class, state version and payload size.
+`diff` reports changes to the machine layout and to individual chunks,
+including the first differing byte offset within a changed payload.
+It exits with 0 for identical files, 1 for differences and 2 for an invalid
+command or input. This compares the stored bytes. Only loading a snapshot
+checks device-specific payloads and applies migrations. For browser saves,
+use **Export raw** to obtain a native file.
+
 ## What it runs
 
 Each board's `.machine` file lives in the `machines/` directory of the
