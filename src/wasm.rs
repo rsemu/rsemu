@@ -1396,16 +1396,19 @@ pub extern "C" fn rsemu_save() -> usize {
             fail(state, "no machine is loaded");
             return 0;
         };
-        match machine.save() {
-            Ok(bytes) => {
-                state.output = bytes;
-                state.output.len()
-            }
-            Err(e) => {
-                fail(state, e);
-                0
-            }
+        // Reuse the output allocation between saves, including when
+        // another ABI call has used a few bytes of it in the meantime.
+        let output = &mut state.output;
+        let saved = machine.save_buffered().and_then(|snapshot| {
+            output.reserve_exact(snapshot.encoded_len()?);
+            snapshot.write_to(output)
+        });
+        if let Err(e) = saved {
+            output.clear();
+            fail(state, e);
+            return 0;
         }
+        output.len()
     })
 }
 
@@ -1424,7 +1427,7 @@ pub extern "C" fn rsemu_load(len: usize) -> u32 {
         let Some(machine) = state.machine.as_mut() else {
             return fail(state, "no machine is loaded");
         };
-        match machine.load(bytes) {
+        match machine.load_with_rollback(bytes) {
             Ok(()) => {
                 state.shown = u64::MAX;
                 // Same argument as `rsemu_reset`: the queue holds audio from
@@ -2916,6 +2919,34 @@ mod tests {
         let snapshot = with_state(|state| state.output.clone());
         rsemu_run_frames(2);
         assert_ne!(rsemu_state_hash(), hash, "time did not pass");
+
+        // A syntactically valid file can fail partway through loading
+        // the devices. A failed import should leave the game playable
+        // at its current frame. Remove the payload from the last device.
+        let before = rsemu_state_hash();
+        let mut broken = Vec::new();
+        {
+            use rsemu_core::state::{StateReader, StateWriter};
+            let reader = StateReader::new(&snapshot).unwrap();
+            let mut writer = StateWriter::new(reader.shape().clone());
+            let last = reader
+                .chunks()
+                .filter(|c| reader.shape().device_class(c.path).is_some() && c.len != 0)
+                .map(|c| c.path)
+                .last()
+                .unwrap();
+            for c in reader.chunks() {
+                let (_, _, payload) = reader.load_raw(c.path).unwrap();
+                let bytes = if c.path == last { &[] } else { payload };
+                writer.raw_chunk(c.path, c.class, c.version, bytes).unwrap();
+            }
+            writer.write_to(&mut broken).unwrap();
+        }
+        rsemu_input_reserve(broken.len());
+        with_state(|state| state.input.copy_from_slice(&broken));
+        assert_eq!(rsemu_load(broken.len()), 0);
+        assert_eq!(rsemu_state_hash(), before, "failed import changed the game");
+        assert_ne!(rsemu_save(), 0);
 
         // Buttons reach the console's controller port, not just the module's
         // own record of them: the guest strobes $4016 and reads them back.
