@@ -344,6 +344,22 @@ function flushBattery() {
   keeper.flush();
 }
 
+// Stop the old game before its last RAM read. If storage failed or a
+// rejected record was protected, leave the game available for export.
+async function canLeave(token) {
+  if (!keeper.active) return true;
+  const resume = !session.paused;
+  session.pause();
+  await keeper.flush();
+  if (token !== identifying) return false;
+  if (!keeper.unsaved || window.confirm(
+    "Progress in the current game has not been saved. Leave and discard it? " +
+      "Cancel to export your battery save first.",
+  )) return true;
+  if (resume) session.resume();
+  return false;
+}
+
 // -- actions ----------------------------------------------------------------
 
 function onCanvas(canvas) {
@@ -368,8 +384,7 @@ async function bootWith(m, b) {
   const bound = b ? null : m.media ? romBytes : null;
   const staging = staged.value.map((s) => `${s.slot}=${s.digest}`);
   const token = (identifying += 1);
-  // The outgoing cartridge's save, read before its machine is replaced.
-  keeper.flush();
+  if (!(await canLeave(token))) return;
   // The key first, and this cartridge's battery save with it: the save has to
   // be in the RAM before the first frame, and both answers are asynchronous.
   const key = await keyFor(m, b, bound, staging);
@@ -389,18 +404,24 @@ async function bootWith(m, b) {
   // Same task as the boot, so still before the first frame.
   const label = b?.name ?? rom.value?.name ?? "";
   let restored = false;
+  let warning = "";
   if (slotsOk) {
     try {
       const got = keeper.attach(session.emu, { key, machine: m.name, label }, kept);
       if (got.rams.length) {
         restored = got.restored.length > 0;
-        battery.value = { len: got.rams[0].len, restored, saved: restored ? kept.saved : null };
+        battery.value = {
+          len: got.rams[0].len, restored, saved: restored ? kept.saved : null, protected: keeper.protected,
+        };
       }
       if (got.refused.length) {
-        say(`A kept battery save did not fit this cartridge's RAM and was left alone.`, true);
+        warning = kept?.readError
+          ? `Could not read the battery save (${kept.readError}). Automatic saving is off.`
+          : "The stored battery save does not fit this cartridge. Automatic saving is off.";
       }
     } catch (e) {
-      say(`The battery save could not be put back: ${e?.message ?? e}`, true);
+      keeper.detach();
+      warning = `The battery save could not be put back: ${e?.message ?? e}`;
     }
   }
   cartId.value = key;
@@ -413,7 +434,8 @@ async function bootWith(m, b) {
   hasPad.value = session.hasPad;
   aspect.value = defaultAspect(session.width, session.height);
   const on = b ? ` on ${b.name}` : rom.value ? ` — ${rom.value.name}` : "";
-  say(`${m.name} running${on}.${restored ? " Its battery save is back." : ""}`);
+  if (warning) say(warning, true);
+  else say(`${m.name} running${on}.${restored ? " Its battery save is back." : ""}`);
   // A console machine is useless until it has focus, and asking the visitor to
   // discover that is a worse page than just giving it to them.
   if (session.hasConsole && !session.hasVideo) {
@@ -466,8 +488,9 @@ function onVolume(event) {
   session.setVolume(volume.value / 100);
 }
 
-function eject() {
-  keeper.flush();
+async function eject() {
+  const token = ++identifying;
+  if (!(await canLeave(token)) || token !== identifying) return;
   keeper.detach();
   battery.value = null;
   session.shutdown();
@@ -477,7 +500,6 @@ function eject() {
   hasConsole.value = false;
   hasKeyboard.value = false;
   hasPad.value = false;
-  identifying += 1; // a digest still in flight belongs to nothing now
   cartId.value = null;
   slotRecords.value = {};
   say("Machine shut down.");
@@ -693,16 +715,18 @@ async function onBatteryPicked(event) {
   const file = event.target.files?.[0];
   event.target.value = ""; // so the same file can be imported twice
   if (!file || !battery.value) return;
+  if (battery.value.protected && !window.confirm(
+    "Replace the protected battery save with this file and turn automatic saving back on?",
+  )) return;
+  const token = identifying;
   try {
-    keeper.importFile(new Uint8Array(await file.arrayBuffer()));
-    // A reset, so the game reads the save the way it would at power-on rather
-    // than finding its cells changed under it mid-frame.
-    session.reset();
+    const data = new Uint8Array(await file.arrayBuffer());
+    if (token !== identifying) return;
+    await changeBattery(() => keeper.importFile(data), true,
+      `${file.name} was saved and the machine was reset to read it.`);
   } catch (e) {
-    return say(String(e?.message ?? e), true);
+    say(String(e?.message ?? e), true);
   }
-  battery.value = { ...battery.value, restored: true };
-  say(`${file.name} is this cartridge's battery save now, and the machine was reset to read it.`);
 }
 
 async function eraseBattery() {
@@ -711,15 +735,28 @@ async function eraseBattery() {
     "Erase this cartridge's battery save? The game's own saved progress is cleared here and " +
       "in this browser's storage. Quick-save slots are kept.",
   );
-  if (!ok) return;
+  if (ok) await changeBattery(() => keeper.erase(), false, "Battery save erased and machine reset.");
+}
+
+// Keep the game from writing during an import or erase. A refused
+// transaction leaves it paused only if it was already paused.
+async function changeBattery(change, restored, message) {
+  const token = identifying;
+  const resume = !session.paused;
+  session.pause();
   try {
-    await keeper.erase();
+    await change();
+    if (token !== identifying) return;
     session.reset();
+    battery.value = {
+      ...battery.value, restored, protected: false, saved: restored ? battery.value.saved : null,
+    };
+    say(message);
   } catch (e) {
-    return say(String(e?.message ?? e), true);
+    if (token === identifying) say(String(e?.message ?? e), true);
+  } finally {
+    if (resume && token === identifying) session.resume();
   }
-  battery.value = { ...battery.value, restored: false, saved: null };
-  say("Battery save erased, and the machine reset: the game finds a blank cartridge.");
 }
 
 function onHotkey(action) {
@@ -1073,15 +1110,19 @@ function onHotkey(action) {
                 </label>
                 <button class="btn" type="button" @click="eraseBattery">Erase battery save</button>
               </div>
-              <p class="hint">
-                {{ bytes(battery.len) }} of battery-backed RAM, kept in this browser under this
+              <p v-if="battery.protected" class="hint" role="alert">
+                Automatic saving is off to protect a save that could not be restored. Export your
+                current progress before leaving. Reboot to retry, or import a file to replace it.
+              </p>
+              <p v-else class="hint">
+                {{ bytes(battery.len) }} of battery data, kept in this browser under this
                 cartridge's digest and put back before the first frame of every boot, so the
                 game's own save is there without a save state.
                 <template v-if="battery.saved">
                   Last kept {{ new Date(battery.saved).toLocaleTimeString() }}.
                 </template>
                 <template v-else-if="!battery.restored">Nothing kept for this cartridge yet.</template>
-                The file is the raw RAM other emulators read and write.
+                Game Boy MBC3 saves with a clock include a 24-byte clock trailer.
               </p>
             </div>
           </div>

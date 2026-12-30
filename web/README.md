@@ -553,13 +553,22 @@ and `No bootable device.` comes back. No font table at either end.
   the fast path no device sees), so it is compared every two seconds and filed
   once it has held still for one comparison, or after ten seconds of changing;
   and straight away when the tab is hidden or closed, or the machine is about
-  to be replaced or ejected. Under the slots, **Export** writes the raw RAM as
-  a `.srm` (SNES) or `.sav` (others), **Import** takes one of exactly the RAM's
-  size and resets the machine so the game reads it, and **Erase battery save**
-  clears the RAM and the stored copy and resets. RAM with no battery behind it
-  is not a save and is not kept. A snapshot still carries the RAM as well, so
-  loading a quick slot replaces the battery save with the one in the slot — the
-  next comparison files it. An MBC3's clock is not part of the kept bytes.
+  to be replaced or ejected. A failed write stays dirty for the next poll
+  or flush. If storage could not be read, or the previous save did not fit,
+  automatic writes stop for that boot. Export any new progress before leaving.
+  A reboot retries the read. Importing a replacement or erasing the old
+  record explicitly re-enables automatic saves.
+
+  **Export** downloads a `.srm` (SNES) or `.sav` (others). **Import** replaces
+  the save and resets the machine. **Erase battery save** clears stored and
+  live data, then resets. A failed deletion leaves live data alone. Quick
+  slots and snapshots also include battery RAM. Loading one changes the RAM
+  that automatic saving will write on the next comparison.
+
+  A Game Boy MBC3 with a clock appends a 24-byte `rRTC` trailer to the RAM.
+  For example, 8 KiB of RAM produces an 8,216-byte file. Import accepts the
+  complete file or just the RAM. Keep the trailer for a clock round trip.
+  Other emulators may use a different clock format.
 * **Step** is a *frame* step. `rsemu_run_frame` is the finest advance the ABI
   offers; there is no instruction- or cycle-step export, and the button says
   "Step frame" rather than implying one.

@@ -48,18 +48,7 @@ export class BatteryKeeper {
    */
   constructor(store = { get: getBattery, put: putBattery, del: deleteBattery }) {
     this.store = store;
-    /** The module, while a machine with a battery is attached. */
-    this.emu = null;
-    /** What the save is filed under: `slots.js`'s `cartKey`. */
-    this.key = null;
-    this.machine = "";
-    this.label = "";
-    /** The RAM as last filed, or as found at boot: `{ name: Uint8Array }`. */
-    this.saved = null;
-    /** The RAM at the previous poll, to tell "still changing" from "done". */
-    this.seen = null;
-    /** When the RAM first differed from `saved`, or null. */
-    this.dirtySince = null;
+    this.detach();
     /** Writes run one after another, so an old one never lands last. */
     this.writing = Promise.resolve(null);
     /** Told every record that reaches storage. */
@@ -73,17 +62,22 @@ export class BatteryKeeper {
     return Boolean(this.emu && this.key && this.saved && Object.keys(this.saved).length);
   }
 
+  /** After a flush, whether live progress still needs a successful write. */
+  get unsaved() {
+    return this.active && this.emu.running && !sameRams(this.read(), this.saved);
+  }
+
   /**
    * The save filed under `key`, or null — after any write still in flight, so
    * a reboot of the same cartridge finds what its last run just filed.
-   * Never throws: a browser that refuses its storage boots with no save.
+   * An unreadable save needs protection from later automatic writes.
    */
   async lookup(key) {
     await this.writing;
     try {
       return (await this.store.get(key)) ?? null;
-    } catch {
-      return null;
+    } catch (e) {
+      return { key, readError: String(e?.message ?? e) || "read failed" };
     }
   }
 
@@ -102,21 +96,28 @@ export class BatteryKeeper {
     const restored = [];
     const refused = [];
     if (rams.length === 0) return { rams, restored, refused };
-    if (record && record.key === key) {
-      for (const r of rams) {
-        const bytes = record.rams?.[r.name];
-        if (!bytes) continue;
-        // The core decides what fits: the whole save, or (for a cartridge
-        // whose save carries a clock after its RAM) the RAM alone.
-        try {
-          emu.nvramWrite(r.index, bytes);
-        } catch {
-          refused.push(r.name);
-          continue;
+    if (record) {
+      // All banks share a single record. If even one cannot be restored,
+      // replacing that record would discard it.
+      const banks = Object.keys(record.rams ?? {});
+      if (record.key !== key || (record.machine && record.machine !== machine) ||
+          record.readError || banks.length !== rams.length ||
+          rams.some((r) => !(record.rams?.[r.name] instanceof Uint8Array))) {
+        refused.push(...rams.map((r) => r.name));
+      } else {
+        for (const r of rams) {
+          try {
+            // The core accepts a complete save or just the RAM before a
+            // clock trailer, and refuses an incompatible size.
+            emu.nvramWrite(r.index, record.rams[r.name]);
+            restored.push(r.name);
+          } catch {
+            refused.push(r.name);
+          }
         }
-        restored.push(r.name);
       }
     }
+    this.protected = refused.length > 0;
     this.emu = emu;
     this.key = key;
     this.machine = machine;
@@ -128,6 +129,11 @@ export class BatteryKeeper {
 
   /** Let go of the machine. Call `flush` first if its RAM matters. */
   detach() {
+    // A previous write may finish after a reboot of the very same key.
+    this.attachment = {};
+    this.pending = null;
+    this.protected = false;
+    this.erasing = false;
     this.emu = null;
     this.key = null;
     this.saved = null;
@@ -148,9 +154,9 @@ export class BatteryKeeper {
    * when there is one, else null.
    */
   poll(now = Date.now()) {
-    if (!this.active || !this.emu.running) return null;
+    if (!this.active || !this.emu.running || this.protected || this.erasing) return null;
     const current = this.read();
-    if (sameRams(current, this.saved)) {
+    if (sameRams(current, this.pending ?? this.saved)) {
       this.seen = current;
       this.dirtySince = null;
       return null;
@@ -167,29 +173,39 @@ export class BatteryKeeper {
    * before this returns, so it is safe to drop the machine straight after.
    */
   flush() {
-    if (!this.active || !this.emu.running) return this.writing;
+    if (!this.active || !this.emu.running || this.protected || this.erasing) return this.writing;
     const current = this.read();
-    if (sameRams(current, this.saved)) return this.writing;
+    if (sameRams(current, this.pending ?? this.saved)) return this.writing;
     return this.persist(current);
   }
 
   persist(rams) {
-    this.saved = rams;
+    const attachment = this.attachment;
+    this.pending = rams;
     this.seen = rams;
     this.dirtySince = null;
     const entry = { key: this.key, machine: this.machine, label: this.label, rams };
-    this.writing = this.writing
-      .then(() => this.store.put(entry))
-      .then(
-        (record) => {
-          this.onSaved(record ?? entry);
-          return record ?? entry;
-        },
-        (e) => {
+    this.writing = this.writing.then(async () => {
+      let record;
+      try {
+        record = (await this.store.put(entry)) ?? entry;
+      } catch (e) {
+        if (attachment === this.attachment) {
+          if (this.pending === rams) this.pending = null;
           this.onError(e);
-          return null;
-        },
-      );
+        }
+        return null;
+      }
+      if (attachment === this.attachment) {
+        // Advance the baseline only on commit. A later change may already
+        // be queued, so clear only our own pending value.
+        this.saved = rams;
+        if (this.pending === rams) this.pending = null;
+        this.protected = false;
+        this.onSaved(record);
+      }
+      return record;
+    });
     return this.writing;
   }
 
@@ -209,6 +225,8 @@ export class BatteryKeeper {
   importFile(bytes) {
     const [first] = this.emu?.nvrams() ?? [];
     if (!first) throw new Error("this machine has no battery-backed RAM");
+    const previous = this.emu.nvramRead(first.index);
+    const attachment = this.attachment;
     // The core refuses a size that is not this cartridge's: its RAM, or its
     // RAM plus the trailer (an MBC3's clock) it saves after it.
     try {
@@ -219,7 +237,13 @@ export class BatteryKeeper {
           `so it is a save for some other cartridge (${e.message})`,
       );
     }
-    return this.persist(this.read());
+    return this.persist(this.read()).then((record) => {
+      if (!record) {
+        if (attachment === this.attachment) this.emu.nvramWrite(first.index, previous);
+        throw new Error("The imported save could not be stored in this browser.");
+      }
+      return record;
+    });
   }
 
   /**
@@ -228,20 +252,24 @@ export class BatteryKeeper {
    */
   erase() {
     if (!this.active) return this.writing;
-    for (const r of this.emu.nvrams()) this.emu.nvramWrite(r.index, new Uint8Array(r.len));
-    this.saved = this.read();
-    this.seen = this.saved;
-    this.dirtySince = null;
-    const key = this.key;
-    this.writing = this.writing
-      .then(() => this.store.del(key))
-      .then(
-        () => null,
-        (e) => {
-          this.onError(e);
-          return null;
-        },
-      );
-    return this.writing;
+    const { key, attachment } = this;
+    this.erasing = true;
+    const operation = this.writing.then(async () => {
+      try {
+        // Keep the live RAM intact if the transaction is refused.
+        await this.store.del(key);
+        if (attachment !== this.attachment) return;
+        for (const r of this.emu.nvrams()) this.emu.nvramWrite(r.index, new Uint8Array(r.len));
+        this.saved = this.read();
+        this.seen = this.saved;
+        this.dirtySince = null;
+        this.protected = false;
+      } finally {
+        if (attachment === this.attachment) this.erasing = false;
+      }
+    });
+    // Let the caller report the failure without poisoning the write queue.
+    this.writing = operation.catch(() => null);
+    return operation;
   }
 }
