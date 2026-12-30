@@ -1,4 +1,4 @@
-//! Offline inspection of native snapshot containers. Neither operation
+//! Offline inspection of native snapshot containers. No operation
 //! needs the original machine, media, device classes or migration code.
 
 use std::collections::BTreeSet;
@@ -18,19 +18,29 @@ pub(super) fn command(args: &[String]) -> ExitCode {
 }
 
 fn inspect(args: &[String]) -> Result<ExitCode, String> {
-    let (path, other) = match args {
-        [verb, path] if verb == "info" => (path, None),
-        [verb, path, other] if verb == "diff" => (path, Some(other)),
+    let (verb, path, extra) = match args {
+        [verb, path] if matches!(verb.as_str(), "info" | "hash") => (verb, path, None),
+        [verb, path, extra] if matches!(verb.as_str(), "diff" | "extract") => {
+            (verb, path, Some(extra))
+        }
         _ => {
             return Err(
-                "usage: rsemu snapshot info <file> | snapshot diff <before> <after>".into(),
+                "usage: rsemu snapshot info <file> | hash <file> | diff <before> <after> | extract <file> <path>".into(),
             );
         }
     };
     let read = |path: &str| std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"));
     let before = read(path)?;
     let a = StateReader::new(&before).map_err(|e| format!("{path}: {e}"))?;
-    let Some(other) = other else {
+    if verb == "hash" {
+        // Same FNV-1a as Machine::state_hash. Hash the bytes on disk,
+        // including the header, before any version migrations.
+        let hash = before.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &byte| {
+            (h ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        });
+        return Ok(super::listing(|out| writeln!(out, "{hash:#018x}")));
+    }
+    let Some(other) = extra else {
         return Ok(super::listing(|out| {
             let shape = a.shape();
             writeln!(
@@ -47,6 +57,18 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
             for feature in shape.features() {
                 writeln!(out, "feature {feature:?}")?;
             }
+            for region in shape.regions() {
+                writeln!(
+                    out,
+                    "region {:?}/{:?} at {:#x}, {:#x} bytes",
+                    region.space, region.name, region.base, region.size
+                )?;
+            }
+            for (path, class) in shape.devices() {
+                if a.find(path).is_none() {
+                    writeln!(out, "device {path:?} {class:?} without a chunk")?;
+                }
+            }
             for c in a.chunks() {
                 writeln!(
                     out,
@@ -57,6 +79,10 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
             Ok(())
         }));
     };
+    if verb == "extract" {
+        let (_, _, payload) = a.load_raw(other).map_err(|e| format!("{path}: {e}"))?;
+        return Ok(super::listing(|out| out.write_all(payload)));
+    }
     let after = read(other)?;
     let b = StateReader::new(&after).map_err(|e| format!("{other}: {e}"))?;
     if before == after {
@@ -87,8 +113,8 @@ fn diff(out: &mut dyn Write, a: &StateReader<'_>, b: &StateReader<'_>) -> io::Re
                 bytes.len()
             )?,
             (Ok((ac, av, left)), Ok((bc, bv, right))) => {
-                let changed = left != right;
-                if (ac, av) == (bc, bv) && !changed {
+                let offset = first_difference(left, right);
+                if (ac, av) == (bc, bv) && offset.is_none() {
                     continue;
                 }
                 write!(
@@ -97,12 +123,7 @@ fn diff(out: &mut dyn Write, a: &StateReader<'_>, b: &StateReader<'_>) -> io::Re
                     left.len(),
                     right.len()
                 )?;
-                if changed {
-                    let offset = left
-                        .iter()
-                        .zip(right)
-                        .position(|(x, y)| x != y)
-                        .unwrap_or_else(|| left.len().min(right.len()));
+                if let Some(offset) = offset {
                     write!(out, ", first payload difference at {offset:#x}")?;
                 }
                 writeln!(out)?;
@@ -111,4 +132,25 @@ fn diff(out: &mut dyn Write, a: &StateReader<'_>, b: &StateReader<'_>) -> io::Re
         }
     }
     Ok(())
+}
+
+/// Large RAM chunks often differ in just a few bytes. Compare whole
+/// blocks at slice speed and walk only the first unequal block bytewise.
+fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
+    const BLOCK: usize = 4096;
+    let common = a.len().min(b.len());
+    for (i, (x, y)) in a[..common]
+        .chunks(BLOCK)
+        .zip(b[..common].chunks(BLOCK))
+        .enumerate()
+    {
+        if x != y {
+            return x
+                .iter()
+                .zip(y)
+                .position(|(x, y)| x != y)
+                .map(|j| i * BLOCK + j);
+        }
+    }
+    (a.len() != b.len()).then_some(common)
 }

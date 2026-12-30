@@ -34,15 +34,27 @@ FF00: D8 A2 FF 9A A9 7F 8D 12
 --media <slot>=<image>` runs one. No guest image is shipped — you bring your
 own ROM, cartridge, kernel or disk.
 
+When reporting a problem, include `rsemu --version` for the enabled
+features and `rsemu --version --families` for the versions the build
+actually uses. The family list comes from the catalog, including nested
+registrations. These package versions are independent of each device's
+snapshot format version.
+
 ## Inspecting save states
 
 ```sh
 rsemu snapshot info before.state
+rsemu snapshot hash before.state
 rsemu snapshot diff before.state after.state
+rsemu snapshot extract before.state /clock > clock.bin
 ```
 
 These commands read the native container without booting the machine.
-`info` lists each device path, class, state version and payload size.
+`info` lists the memory map and each chunk's path, class, state version and
+payload size. `extract` writes one raw payload to stdout, including any
+device-specific length prefixes. `hash` reports the FNV-1a value used by
+the deterministic run summary. It hashes the file as stored and serves
+as a regression check.
 `diff` reports changes to the machine layout and to individual chunks,
 including the first differing byte offset within a changed payload.
 It exits with 0 for identical files, 1 for differences and 2 for an invalid

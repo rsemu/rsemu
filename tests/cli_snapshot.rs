@@ -36,6 +36,8 @@ fn compare_native_states_without_loading_a_device() {
     let files = Files::new("diff");
     let mut shape = MachineShape::new();
     shape.add_device("board.ram", "fixture").unwrap();
+    shape.add_region("mem", "board.ram", 0x8000, 0x100);
+    shape.add_device("bus", "no-state").unwrap();
     let mut a = StateWriter::new(shape.clone());
     a.raw_chunk("board.ram", "fixture", 3, &[1, 2, 3]).unwrap();
     a.raw_chunk("removed", "other", 1, &[]).unwrap();
@@ -52,6 +54,8 @@ fn compare_native_states_without_loading_a_device() {
         text.contains("2 chunks") && text.contains("\"fixture\" v3"),
         "{text}"
     );
+    assert!(text.contains(r#"region "mem"/"board.ram" at 0x8000, 0x100 bytes"#));
+    assert!(text.contains(r#"device "bus" "no-state" without a chunk"#));
     let out = files.run(&["snapshot", "diff", "a state", "a state"]);
     assert!(out.status.success());
     let out = files.run(&["snapshot", "diff", "a state", "b"]);
@@ -70,6 +74,8 @@ fn a_bad_container_is_distinct_from_a_different_snapshot() {
     std::fs::write(files.0.join("bad"), b"invalid").unwrap();
     for args in [
         &["snapshot", "info", "bad"][..],
+        &["snapshot", "hash", "bad"],
+        &["snapshot", "extract", "bad", "ram"],
         &["snapshot", "diff", "a", "bad"],
         &["snapshot", "info", "missing"],
         &["snapshot", "info", "a", "extra"],
@@ -79,5 +85,38 @@ fn a_bad_container_is_distinct_from_a_different_snapshot() {
         assert_eq!(out.status.code(), Some(2));
         assert!(out.stdout.is_empty());
         assert!(!out.stderr.is_empty());
+    }
+}
+
+#[test]
+fn extract_preserves_binary_bytes_and_diff_finds_late_changes() {
+    let files = Files::new("extract");
+    let mut payload = vec![0xff; 12_289];
+    payload[4] = 0;
+    payload[5] = b'\n';
+    let save = |name, bytes: &[u8]| {
+        let mut writer = StateWriter::new(MachineShape::new());
+        writer.raw_chunk("mem bank", "test", 1, bytes).unwrap();
+        std::fs::write(files.0.join(name), writer.to_vec().unwrap()).unwrap();
+    };
+    save("a", &payload);
+    let out = files.run(&["snapshot", "extract", "a", "mem bank"]);
+    assert!(out.status.success());
+    assert_eq!(out.stdout, payload);
+    let out = files.run(&["snapshot", "extract", "a", "missing"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    for i in [0, 4095, 4096, 10045, 12288] {
+        payload[i] ^= 1;
+        save("b", &payload);
+        let out = files.run(&["snapshot", "diff", "a", "b"]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(
+            String::from_utf8(out.stdout)
+                .unwrap()
+                .trim_end()
+                .ends_with(&format!("at {i:#x}"))
+        );
+        payload[i] ^= 1;
     }
 }

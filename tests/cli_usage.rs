@@ -501,6 +501,25 @@ fn a_refused_property_names_its_object_and_its_line() {
     assert!(stderr.contains("size = 0xffffffffffffffff"), "{stderr}");
 }
 
+#[test]
+fn the_version_can_report_the_actual_family_crates() {
+    let (code, out, err) = run(&["--version", "--families"]);
+    assert_eq!(code, Some(0), "{err}");
+    let mut rows = std::collections::BTreeMap::new();
+    for line in out.lines() {
+        let (key, value) = line.split_once(' ').expect("a name and version");
+        assert!(rows.insert(key, value).is_none(), "duplicate {key}");
+    }
+    assert_eq!(rows["rsemu"], rsemu::VERSION);
+    assert_eq!(rows["rsemu-core"], rsemu_core::VERSION);
+    assert_eq!(rows["rsemu-host"], rsemu_host::VERSION);
+    for (key, version) in rsemu::compose().unwrap().family_versions() {
+        assert_eq!(rows[key], version.unwrap(), "{key}");
+    }
+    let (code, _, _) = run(&["--version", "--families", "extra"]);
+    assert_eq!(code, Some(2));
+}
+
 /// `--version` lists the build by kind, and lists all of it.
 ///
 /// It named twenty-eight features of more than two hundred from a list kept by
@@ -537,6 +556,7 @@ fn listings_accept_an_early_pipe_close() {
         &["machines"][..],
         &["devices"],
         &["--version"],
+        &["--version", "--families"],
         &["--help"],
         &["run", "--help"],
     ] {

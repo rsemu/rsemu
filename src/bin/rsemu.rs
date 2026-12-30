@@ -44,6 +44,9 @@ COMMANDS:
     describe <class>    Show a device class: properties, defaults, buses
     snapshot info <file>  Show the saved machine shape and chunk sizes
     snapshot diff <a> <b> Compare native snapshots by device and payload offset
+    snapshot hash <file>  Print the regression hash of a native snapshot
+    snapshot extract <file> <path>
+                          Write one stored chunk payload to stdout
     convert <machine>   Convert a machine file between its text and JSON forms
 
 RUN OPTIONS:
@@ -309,6 +312,8 @@ RUN OPTIONS:
 OPTIONS:
     -h, --help          Print this help
     -V, --version       Print version and build configuration
+    --version --families
+                        List framework and registered family versions
 ";
 
 /// The media slots that have a flag of their own: `--cart <file>` is
@@ -342,7 +347,14 @@ fn main() -> ExitCode {
 
     match first {
         "-h" | "--help" | "help" => help(),
-        "-V" | "--version" | "version" => listing(|out| writeln!(out, "{}", rsemu::build_info())),
+        "-V" | "--version" | "version" => match &args[1..] {
+            [] => listing(|out| writeln!(out, "{}", rsemu::build_info())),
+            [option] if option == "--families" => family_versions(),
+            _ => {
+                eprintln!("usage: rsemu --version [--families]");
+                ExitCode::from(2)
+            }
+        },
         // The listing commands take what they say they take and nothing more.
         // `rsemu machines nes`, `rsemu devices --json` and `rsemu describe ram
         // rom` each used to run as though the rest had not been typed, which
@@ -436,6 +448,38 @@ fn shipped() -> rsemu_core::Result<&'static Catalog> {
     }
     let composed = rsemu::compose()?;
     Ok(CATALOG.get_or_init(|| composed))
+}
+
+/// A feature list cannot identify the crates Cargo actually selected.
+/// Use the catalog so nested registrations are included as well.
+fn family_versions() -> ExitCode {
+    let catalog = match shipped() {
+        Ok(c) => c,
+        Err(e) => return fail(&e),
+    };
+    listing(|out| {
+        writeln!(out, "rsemu {}", rsemu::VERSION)?;
+        writeln!(out, "rsemu-core {}", rsemu_core::VERSION)?;
+        writeln!(out, "rsemu-host {}", rsemu_host::VERSION)?;
+        #[cfg(feature = "jit")]
+        writeln!(out, "rsemu-jit {}", rsemu_jit::VERSION)?;
+        #[cfg(feature = "ir")]
+        writeln!(out, "rsemu-ir {}", rsemu_ir::VERSION)?;
+        #[cfg(feature = "ffi")]
+        writeln!(out, "rsemu-ffi {}", rsemu_ffi::VERSION)?;
+        #[cfg(feature = "float")]
+        writeln!(out, "rsemu-float {}", rsemu_float::VERSION)?;
+        #[cfg(feature = "usermode")]
+        writeln!(out, "rsemu-usermode {}", rsemu_usermode::VERSION)?;
+        #[cfg(feature = "fw-pcbios")]
+        writeln!(out, "rsemu-fw-pcbios {}", rsemu_fw_pcbios::VERSION)?;
+        #[cfg(all(feature = "accel-kvm", target_os = "linux", target_arch = "x86_64"))]
+        writeln!(out, "rsemu-accel {}", rsemu_accel::VERSION)?;
+        for (family, version) in catalog.family_versions() {
+            writeln!(out, "{family} {}", version.unwrap_or("unknown"))?;
+        }
+        Ok(())
+    })
 }
 
 /// `rsemu machines` — the shipped catalog, filtered to what this build has.
