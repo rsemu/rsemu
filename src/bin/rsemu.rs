@@ -717,56 +717,6 @@ fn run(args: &[String]) -> ExitCode {
         images.push((String::from("firmware"), image));
     }
 
-    // And for the NOR flash banks a `riscv-virt` has: nothing bound means a
-    // board with blank parts on it, which is what a factory ships and what a
-    // UEFI build will format for itself. Naming the slots explicitly on every
-    // run to say "empty" would be ceremony, and an unbound slot is an error by
-    // design (`machine::realize`). The same goes for a PC's two IDE bays: no
-    // bytes bound is an empty bay, which is what most PCs of the period had in
-    // at least one of them.
-    // `floppy` and `vgabios` are the same claim about a PC: an empty drive and
-    // an empty option-ROM socket are both ordinary configurations, and a board
-    // that refused to assemble without a diskette would be describing no
-    // machine anyone ever owned.
-    // `nvme0` is on the list for the same reason `hd0` is: an NVMe controller
-    // with no bytes bound is a drive whose capacity comes from the board's
-    // `disk` parameter and whose contents are zeroes, which is a blank disk
-    // and an ordinary machine. Without it `rsemu run q35-linux` refused to
-    // start over an empty bay it had been given no way to name — `--drive
-    // nvme0=…` was the only spelling that worked, and it needs a file.
-    // `df0` is an Amiga's internal drive, and the `floppy` argument again: an
-    // A500 with nothing in DF0 is the one at the insert-disk screen, and
-    // `amiga.floppy` reads no bytes as no disk. `--drive df0=disk.adf` still
-    // finds the slot, because the drive looks its medium up by the slot's name.
-    // `ext` is the A500's extended-ROM window, which exists for AROS's second
-    // ROM half and which a real A500 does not have: no bytes is no ROM there,
-    // and the board is exactly the one without the window. On `amiga-cd32` the
-    // same slot is the *other half of the machine's own ROM* and a run without
-    // it gets a machine that halts early, which is a real configuration —
-    // a CD32 with one part missing — and not something to refuse to assemble.
-    // `cd0` is the CD32's tray, and the `df0` argument once more: no bytes is
-    // no disc, which is the console showing its boot animation, and it is what
-    // a CD32 does when you switch it on with nothing in it. `cdrom` is the
-    // PC's CD-ROM drive: no bytes is an open tray, and the guest is told
-    // `MEDIUM NOT PRESENT` rather than finding no drive.
-    // `scsi0` is an A4000T's SCSI cable at address 0, and the `hd0` argument
-    // on a different port: no bytes is an address nobody answers at, which is
-    // that machine with its SCSI drive taken out — it still has its IDE one.
-    // `flash` and `kwi` are alphard-navi's two ways in: its NOR dump, or a map
-    // card's LOADING.KWI booted directly. Either one alone is a working
-    // machine, so neither may be required — an empty `flash` is an erased
-    // chip, and an empty `kwi` leaves the board booting its flash.
-    //
-    // Only a list here; the binding is further down, once the description has
-    // been read, because a slot is given its empty image only on a machine
-    // that *names* it. Binding all seventeen to every machine made the error
-    // for a forgotten `--cart` end in a list of seventeen "bound slots" the
-    // user had never heard of.
-    const EMPTY_WHEN_UNBOUND: &[&str] = &[
-        "flash0", "flash1", "initrd", "disk", "hd0", "hd1", "scsi0", "floppy", "floppy2",
-        "vgabios", "nvme0", "df0", "ext", "cd0", "cdrom", "flash", "kwi",
-    ];
-
     // A path wins over a catalog name, so a user editing a copy of a shipped
     // file gets their copy.
     //
@@ -843,7 +793,7 @@ fn run(args: &[String]) -> ExitCode {
             images.push((drive.slot.clone(), Vec::new()));
         }
     }
-    for slot in EMPTY_WHEN_UNBOUND {
+    for slot in rsemu::machine::EMPTY_WHEN_UNBOUND {
         if names(slot) && !images.iter().any(|(bound, _)| bound == slot) {
             images.push((String::from(*slot), Vec::new()));
         }

@@ -144,8 +144,11 @@ const fromFile = computed(() => image.value === FROM_FILE);
 const chosenImage = computed(() => (fromFile.value ? null : (builtins.value[image.value] ?? null)));
 const canBoot = computed(() => {
   if (phase.value !== "ready" || entry.value === null) return false;
-  if (!fromFile.value) return chosenImage.value !== null;
-  return !needsMedia.value || rom.value !== null;
+  if (!fromFile.value && !chosenImage.value) return false;
+  return entry.value.slots.every((s) =>
+    s.optional || (s.name === bootSlot.value && (chosenImage.value || rom.value)) ||
+    staged.value.some((file) => file.slot === s.name),
+  );
 });
 
 // Every (machine, image) pair in this build that runs with no file at all —
@@ -157,7 +160,7 @@ const quickStarts = computed(() =>
 
 /** Whether this machine can be booted with nothing uploaded at all. */
 function selfSufficient(m) {
-  return m.builtins.length > 0 || !m.media;
+  return m.slots.every((s) => s.optional || m.builtins.some((b) => b.slot === s.name));
 }
 
 // The catalog in two groups, which is the only division a visitor cares about
@@ -213,6 +216,9 @@ const bootHint = computed(() => {
     return `${b.name} is compiled into this page — nothing to upload. It goes in the “${b.slot}” slot: ${b.summary}.${also}`;
   }
   if (!m.media) return `${m.name} takes no image at all.`;
+  if (!rom.value && m.slots[0]?.optional) {
+    return `Leave “${m.media}” empty or choose an image for it.${also}`;
+  }
   return rom.value
     ? `${rom.value.name} · ${bytes(rom.value.size)} ready for the “${m.media}” slot.${also}`
     : `${m.name} loads a file into its “${m.media}” slot. Choose one, or drop it on the page.${also}`;
@@ -396,8 +402,9 @@ async function bootWith(m, b) {
   keeper.detach();
   battery.value = null;
   try {
-    session.boot(m, romBytes, b);
+    session.boot(m, bound, b);
   } catch (e) {
+    clearSession();
     say(String(e?.message ?? e), true);
     return;
   }
@@ -491,6 +498,11 @@ function onVolume(event) {
 async function eject() {
   const token = ++identifying;
   if (!(await canLeave(token)) || token !== identifying) return;
+  clearSession();
+  say("Machine shut down.");
+}
+
+function clearSession() {
   keeper.detach();
   battery.value = null;
   session.shutdown();
@@ -502,7 +514,6 @@ async function eject() {
   hasPad.value = false;
   cartId.value = null;
   slotRecords.value = {};
-  say("Machine shut down.");
 }
 
 // -- media ------------------------------------------------------------------
@@ -943,7 +954,7 @@ function onHotkey(action) {
               <div class="row">
                 <select v-model.number="bay" aria-label="Media slot">
                   <option v-for="(s, i) in spareSlots" :key="s.name" :value="i">
-                    {{ s.name }}
+                    {{ s.name }} ({{ s.optional ? "optional" : "required" }})
                   </option>
                 </select>
                 <label class="file">

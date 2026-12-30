@@ -262,6 +262,21 @@ impl State {
         }
     }
 
+    /// Drop all outputs together with their machine, including a previous
+    /// frame or held buttons. Staged media and the ABI buffers survive.
+    fn shutdown(&mut self) {
+        self.machine = None;
+        self.scanout = None;
+        self.frame = rsemu_core::host::display::Surface::empty();
+        self.console = None;
+        self.keyboard = None;
+        self.audio = None;
+        self.pad = None;
+        self.buttons = [0; 2];
+        self.hosts = None;
+        self.shown = u64::MAX;
+    }
+
     /// Take `scanout` as this machine's display, and shape the frame buffer for
     /// it.
     ///
@@ -452,6 +467,17 @@ pub extern "C" fn rsemu_machine_media_name(index: u32, slot: u32) -> usize {
     })
 }
 
+/// Whether the frontends supply an empty image for this slot when
+/// nothing is bound to it. Returns zero for an unknown machine or slot.
+#[unsafe(no_mangle)]
+pub extern "C" fn rsemu_machine_media_optional(index: u32, slot: u32) -> u32 {
+    u32::from(
+        catalog_entry(index)
+            .and_then(|e| e.media.get(slot as usize))
+            .is_some_and(|name| crate::machine::EMPTY_WHEN_UNBOUND.contains(name)),
+    )
+}
+
 /// Stage the first `len` bytes of the input buffer into machine `index`'s media
 /// slot `slot`, for the next boot. Returns `1`, or `0` with [`rsemu_error`].
 ///
@@ -479,7 +505,10 @@ pub extern "C" fn rsemu_stage_media(index: u32, slot: u32, len: usize) -> u32 {
         else {
             return fail(state, "no media slot with that index on that machine");
         };
-        let bytes = state.input.get(..len).unwrap_or(&[]).to_vec();
+        let Some(bytes) = state.input.get(..len) else {
+            return fail(state, "staged image exceeds the input buffer");
+        };
+        let bytes = bytes.to_vec();
         // Staging the same slot twice replaces it: a page that lets someone
         // change their mind about which floppy is in the drive should not have
         // to say so in a second call.
@@ -685,39 +714,6 @@ fn builtin_image(index: u32, builtin: u32) -> Option<Builtin> {
 /// text and is therefore never this module's console.
 const KEYBOARD_PORT: &str = "keyboard";
 
-/// Media slots whose unbound state is "empty", not "missing".
-///
-/// A PC's second IDE bay, its diskette drive and its video option-ROM socket
-/// are all ordinarily empty; a `riscv-virt`'s NOR banks are blank on a board
-/// straight from the factory. `machine::realize` refuses an unbound slot, so
-/// "empty" has to be said explicitly — with no bytes. The same list, and the
-/// same argument, as `src/bin/rsemu.rs`'s.
-///
-/// `nvme0` is here for the reason `hd0` is: a controller with no bytes bound is
-/// a drive whose capacity comes from the board's `disk` parameter and whose
-/// contents are zeroes, which is a blank disk rather than a missing one. It
-/// arrived on the CLI's list when `q35-linux` grew a namespace and was missed
-/// here, so the two lists had quietly parted; `q35-uefi` grew one too, and a
-/// `demo,machine-q35-uefi` module would have refused to assemble the board over
-/// a bay it had been given no way to name.
-///
-/// `df0` is an Amiga's internal drive: empty is the insert-disk screen. `ext`
-/// is the A500 board's extended-ROM window, which only AROS fills: no bytes is
-/// no ROM, and the board is then exactly the machine without the window.
-/// `cdrom` is a PC's CD-ROM drive, where empty is an open tray: the drive is
-/// still on the cable and still answers, with `MEDIUM NOT PRESENT`. `cd0` is a
-/// CD32's tray, which is the same thing under the name that board gives it —
-/// and which had parted from the CLI's list the same way `nvme0` once did, so
-/// a `demo,machine-amiga-cd32` module refused to assemble the very board whose
-/// whole point is that it boots with nothing in the tray.
-/// `scsi0` is an A4000T's SCSI cable at address 0: empty is an address nobody
-/// answers at, which is that board with its SCSI drive taken out and its IDE
-/// one still in.
-const EMPTY_BAYS: &[&str] = &[
-    "flash0", "flash1", "initrd", "disk", "hd0", "hd1", "scsi0", "floppy", "vgabios", "nvme0",
-    "df0", "ext", "cd0", "cdrom",
-];
-
 /// Where the media image a boot binds comes from.
 ///
 /// Not part of the ABI — the two exported entry points below each name one, so
@@ -767,33 +763,22 @@ pub extern "C" fn rsemu_boot_builtin(index: u32, builtin: u32) -> u32 {
 /// The whole of a boot, whichever way the image was chosen.
 fn boot_with(index: u32, media: Media) -> u32 {
     with_state(|state| {
+        state.shutdown();
         let Some(entry) = catalog_entry(index) else {
             return fail(state, "no machine with that index in this build");
         };
 
-        // Drop the old machine and its host objects before building the new
-        // one: the new build gets a table of its own, so nothing the last
-        // machine opened can be mistaken for this one's.
-        state.machine = None;
-        state.scanout = None;
-        state.console = None;
-        state.keyboard = None;
-        state.shown = u64::MAX;
-        state.audio = None;
-        state.hosts = None;
-
-        // The image has to outlive the build whichever way it was chosen: the
-        // uploaded one is copied out of the input buffer, the generated one is
-        // assembled here, and a static one already lives forever. One `Cow`
-        // covers all three, and it is bound **before** `options` so that it
-        // outlives the map that borrows it.
-        let binding: Option<(&'static str, alloc::borrow::Cow<'static, [u8]>)> = match media {
+        // The builder borrows its media only for the duration of the
+        // build. Borrow uploads in place, even for a multi-megabyte ROM.
+        let binding: Option<(&'static str, alloc::borrow::Cow<'_, [u8]>)> = match media {
             Media::Uploaded(len) => {
                 let Some(slot) = entry.media.first() else {
                     return fail(state, "this machine takes no media");
                 };
-                let bytes = state.input.get(..len).unwrap_or(&[]).to_vec();
-                Some((*slot, alloc::borrow::Cow::Owned(bytes)))
+                let Some(bytes) = state.input.get(..len) else {
+                    return fail(state, "image exceeds the input buffer");
+                };
+                Some((*slot, alloc::borrow::Cow::Borrowed(bytes)))
             }
             Media::Builtin(which) => {
                 let Some(image) = builtins(entry).get(which as usize).copied() else {
@@ -810,15 +795,13 @@ fn boot_with(index: u32, media: Media) -> u32 {
                 .map(|i| (i.slot(), i.bytes(entry))),
         };
 
-        // The second bay and every one after it, taken out of the module state
-        // so that a rejection below can still write an error message into it.
         // A staged slot this machine does not declare is a page bug rather than
         // something to bind silently, and one that collides with the image this
         // boot already chose is ambiguous — either would end as a diskette
         // quietly not in the drive, which is the failure this call exists to
         // remove.
-        let staged = state.staged.clone();
-        for (slot, _) in &staged {
+        let staged = &state.staged;
+        for (slot, _) in staged {
             if !entry.media.contains(slot) {
                 return fail(state, "a staged media slot is not on this machine");
             }
@@ -836,7 +819,7 @@ fn boot_with(index: u32, media: Media) -> u32 {
         if let Some((slot, bytes)) = &binding {
             options.realize.media.insert(*slot, bytes.as_ref());
         }
-        for (slot, bytes) in &staged {
+        for (slot, bytes) in staged {
             options.realize.media.insert(*slot, bytes.as_slice());
         }
         // An unbound slot is an error by design (`machine::realize`), so the
@@ -846,7 +829,7 @@ fn boot_with(index: u32, media: Media) -> u32 {
         // assemble without a floppy would be describing no machine anyone
         // owned. Only slots this machine actually declares, and never the one
         // the image above went into.
-        for slot in EMPTY_BAYS {
+        for slot in crate::machine::EMPTY_WHEN_UNBOUND {
             if entry.media.contains(slot)
                 && binding.as_ref().is_none_or(|(s, _)| s != slot)
                 && !staged.iter().any(|(s, _)| s == slot)
@@ -963,16 +946,7 @@ fn boot_with(index: u32, media: Media) -> u32 {
 /// Drop the running machine, releasing everything it holds.
 #[unsafe(no_mangle)]
 pub extern "C" fn rsemu_shutdown() {
-    with_state(|state| {
-        state.machine = None;
-        state.scanout = None;
-        state.console = None;
-        state.keyboard = None;
-        state.audio = None;
-        state.hosts = None;
-        state.pad = None;
-        state.shown = u64::MAX;
-    });
+    with_state(State::shutdown);
 }
 
 /// Whether a machine is loaded.
@@ -1444,11 +1418,13 @@ pub extern "C" fn rsemu_save() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn rsemu_load(len: usize) -> u32 {
     with_state(|state| {
-        let bytes: Vec<u8> = state.input.get(..len).unwrap_or(&[]).to_vec();
+        let Some(bytes) = state.input.get(..len) else {
+            return fail(state, "snapshot exceeds the input buffer");
+        };
         let Some(machine) = state.machine.as_mut() else {
             return fail(state, "no machine is loaded");
         };
-        match machine.load(&bytes) {
+        match machine.load(bytes) {
             Ok(()) => {
                 state.shown = u64::MAX;
                 // Same argument as `rsemu_reset`: the queue holds audio from
@@ -2334,6 +2310,7 @@ mod tests {
     /// --features wasm` is a real sweep configuration that compiles the ABI
     /// with an empty catalog.
     #[cfg(any(
+        feature = "machine-alphard-navi",
         feature = "machine-beneater",
         feature = "machine-gameboy",
         feature = "machine-pc-at",
@@ -2391,6 +2368,25 @@ mod tests {
             assert_eq!(rsemu_machine_builtin_name(machine, count), 0);
         }
         assert_eq!(rsemu_machine_builtin_count(rsemu_machine_count()), 0);
+    }
+
+    #[cfg(feature = "machine-alphard-navi")]
+    #[test]
+    fn alphard_accepts_flash_without_a_staged_kwi() {
+        let _one = ONE_MACHINE.lock();
+        rsemu_clear_media();
+        let index = machine_index("alphard-navi");
+        assert_eq!(rsemu_machine_media_optional(index, 0), 1);
+        assert_eq!(rsemu_machine_media_optional(index, 1), 1);
+        assert_eq!(rsemu_machine_media_optional(index, u32::MAX), 0);
+        let len = 8 * 1024 * 1024;
+        rsemu_input_reserve(len);
+        with_state(|s| s.input.fill(0xff));
+        assert_eq!(rsemu_boot(index, len), 1, "{}", {
+            rsemu_error();
+            out()
+        });
+        rsemu_shutdown();
     }
 
     /// Every media slot a machine declares, for the assertion above.
@@ -3008,6 +3004,18 @@ mod tests {
             assert_eq!(pad.buttons(), 0);
         }
 
+        // A failed replacement must drop the *whole* old session.
+        rsemu_set_buttons(0, 1);
+        assert_eq!(rsemu_boot(index, 1), 0);
+        assert_eq!(rsemu_is_running(), 0);
+        assert_eq!(rsemu_has_pad(), 0);
+        assert_eq!(rsemu_has_video(), 0);
+        assert_eq!(rsemu_has_audio(), 0);
+        assert_eq!(rsemu_frame_len(), 0);
+        assert_eq!(with_state(|s| s.buttons), [0; 2]);
+        assert_eq!(rsemu_machine_media_optional(index, 0), 0);
+        assert_eq!(rsemu_boot(index, usize::MAX), 0);
+        assert_eq!(rsemu_stage_media(index, 0, usize::MAX), 0);
         rsemu_shutdown();
     }
 

@@ -951,6 +951,8 @@ if (pcat && pcbios) {
   const need = ["bios", "vgabios", "floppy"];
   const names = pcat.slots.map((s) => s.name);
   const floppy = pcat.slots.find((s) => s.name === "floppy");
+  check(floppy?.optional && !pcat.slots.find((s) => s.name === "bios")?.optional,
+    "media: an empty floppy drive is allowed, the PC still needs its BIOS");
   check(
     need.every((n) => names.includes(n)),
     `pc-at declares ${names.length} media slots (${names.join(", ")}), ` +

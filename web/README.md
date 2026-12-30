@@ -308,6 +308,10 @@ now built**, and neither was a board:
   the module *carries*, "both" was the only interesting case.
   `rsemu_stage_media(machine, slot, len)` fills the other slots before a boot,
   and `rsemu_machine_media_count`/`_name` are how a page learns their names.
+  `rsemu_machine_media_optional(machine, slot)` identifies bays where the
+  CLI and browser supply an empty image by default. This includes a second
+  floppy drive and both Alphard inputs, so a flash dump can be used on its
+  own or a KWI file staged with the flash left blank.
   Rule 2 is intact: a slot is an *index*, resolved to its name inside the
   module, so no string crosses in. A staged slot the booting machine has not
   got, or one the boot binds itself, is **refused** rather than ignored — a

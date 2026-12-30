@@ -127,7 +127,11 @@ export class Rsemu {
   slots(index) {
     const out = [];
     for (let s = 0; s < this.e.rsemu_machine_media_count(index); s++) {
-      out.push({ index: s, name: this.text(this.e.rsemu_machine_media_name(index, s)) });
+      out.push({
+        index: s,
+        name: this.text(this.e.rsemu_machine_media_name(index, s)),
+        optional: Boolean(this.e.rsemu_machine_media_optional(index, s)),
+      });
     }
     return out;
   }
@@ -528,7 +532,7 @@ export class Rsemu {
   }
 
   /**
-   * Replace battery RAM `index` with `bytes`, which must be exactly its size.
+   * Replace battery RAM `index` with a full save or just the RAM before its clock trailer.
    *
    * Sound after a boot and before the first frame, or as a deliberate swap of
    * the save followed by a reset — see `rsemu-core/src/nvram.rs`.
