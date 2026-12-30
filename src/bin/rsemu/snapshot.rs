@@ -22,7 +22,9 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
         [verb, path] if verb == "info" => (path, None),
         [verb, path, other] if verb == "diff" => (path, Some(other)),
         _ => {
-            return Err("usage: rsemu snapshot info <file> | snapshot diff <before> <after>".into());
+            return Err(
+                "usage: rsemu snapshot info <file> | snapshot diff <before> <after>".into(),
+            );
         }
     };
     let read = |path: &str| std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"));
