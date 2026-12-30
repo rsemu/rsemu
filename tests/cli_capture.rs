@@ -478,3 +478,96 @@ fn the_port_a_capture_does_not_name_is_the_one_that_is_discarded() {
     let _ = std::fs::remove_file(&log);
     let _ = std::fs::remove_file(&rom);
 }
+
+/// No earlier destination should be truncated, even if a later one fails.
+#[test]
+fn a_refused_run_leaves_existing_outputs_intact() {
+    let dir = scratch("output-checks");
+    std::fs::create_dir(&dir).unwrap();
+    let log = dir.join("previous.log");
+    std::fs::write(&log, b"previous run").unwrap();
+    let capture = format!("console={}", log.display());
+    let check = |flag: &str, spec: &str, reason: &str| {
+        let (ok, stdout, stderr, _) = run(&[
+            "run",
+            "apple1",
+            "--for",
+            "1ms",
+            "--capture",
+            &capture,
+            flag,
+            spec,
+        ]);
+        assert!(!ok && !stdout.contains("ran to"), "{flag} {spec}: {stdout}");
+        assert!(stderr.contains(reason), "{flag} {spec}: {stderr}");
+        assert_eq!(std::fs::read(&log).unwrap(), b"previous run");
+    };
+    check("--capture", "nosuch", "no character port");
+    check("--record-input", log.to_str().unwrap(), "same file");
+    #[cfg(feature = "trace")]
+    {
+        check("--trace", &format!("sched={}", log.display()), "same file");
+        check(
+            "--trace",
+            &format!("sched={}", dir.display()),
+            "cannot be written",
+        );
+    }
+    #[cfg(unix)]
+    {
+        let alias = dir.join("alias");
+        std::fs::hard_link(&log, &alias).unwrap();
+        check("--record-input", alias.to_str().unwrap(), "same file");
+        std::fs::remove_file(&alias).unwrap();
+        std::os::unix::fs::symlink(&log, &alias).unwrap();
+        check("--record-input", alias.to_str().unwrap(), "same file");
+        std::fs::remove_file(&alias).unwrap();
+    }
+    std::fs::remove_file(log).unwrap();
+    std::fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn a_conflict_between_new_files_leaves_no_empty_probe() {
+    let dir = scratch("new-files");
+    std::fs::create_dir(&dir).unwrap();
+    let log = dir.join("session.log");
+    let alias = dir.join(".").join("session.log");
+    let (ok, _, err, _) = run(&[
+        "run",
+        "apple1",
+        "--for",
+        "1ms",
+        "--capture",
+        &format!("console={}", log.display()),
+        "--record-input",
+        alias.to_str().unwrap(),
+    ]);
+    assert!(!ok && err.contains("same file"), "{err}");
+    assert!(!log.exists());
+    std::fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+#[cfg(all(feature = "cpu-x86", feature = "dev-uart-ns16550"))]
+fn two_captures_cannot_share_a_file() {
+    let rom = two_uarts_image("conflict.rom");
+    let log = scratch("conflict.log");
+    std::fs::write(&log, b"last run").unwrap();
+    let (ok, _, err, _) = run(&[
+        "run",
+        TWO_UARTS,
+        "--media",
+        &format!("firmware={}", rom.display()),
+        "--for",
+        "1ms",
+        "--capture",
+        &format!("com1={}", log.display()),
+        "--capture",
+        &format!("com2={}", log.display()),
+    ]);
+    std::fs::remove_file(rom).unwrap();
+    assert!(!ok && err.contains("same file"), "{err}");
+    assert_eq!(std::fs::read(&log).unwrap(), b"last run");
+    std::fs::remove_file(log).unwrap();
+}

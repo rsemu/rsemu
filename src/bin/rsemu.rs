@@ -159,7 +159,9 @@ RUN OPTIONS:
                         when no file is given, while the machine runs UNPACED --
                         as fast as the host can rather than at wall-clock speed,
                         which is what an attached console runs at. Repeat it to
-                        capture several ports at once; how long to run is --for,
+                        capture several ports at once. Give each capture its
+                        own file, separate from traces, screenshots and input
+                        or audio recordings. How long to run is --for,
                         as it is for every other loop. Without --console it
                         implies no terminal, so
                         `--capture debug=boot.log --for 1400s` takes a
@@ -1051,7 +1053,7 @@ fn run(args: &[String]) -> ExitCode {
     #[allow(unused_mut)]
     let mut scanout = take_scanout(&options.realize.hosts, &machine);
     let mut audio = open_recording(&parsed, &options.realize.hosts, &machine);
-    if let Err(e) = check_outputs(&parsed, scanout.is_some(), audio.is_some()) {
+    if let Err(e) = check_outputs(&parsed, &traces, scanout.is_some(), audio.is_some()) {
         eprintln!("rsemu: {e}");
         return finish(&machine, ExitCode::from(2));
     }
@@ -1347,7 +1349,12 @@ fn write_input_log(args: &RunArgs, recorder: Option<&Arc<Recorder>>) -> bool {
 /// ran happily and wrote nothing. That is the same answer `--headless` has
 /// always given it (`tests/cli_screenshot.rs`), arriving before the run instead
 /// of after it.
-fn check_outputs(args: &RunArgs, display: bool, audio: bool) -> Result<(), String> {
+fn check_outputs(
+    args: &RunArgs,
+    traces: &Traces,
+    display: bool,
+    audio: bool,
+) -> Result<(), String> {
     let _ = display;
     if let Some(path) = &args.screenshot {
         #[cfg(not(feature = "display-png"))]
@@ -1370,52 +1377,83 @@ fn check_outputs(args: &RunArgs, display: bool, audio: bool) -> Result<(), Strin
             "--record-audio {path}: this machine has no audio device this build can hear"
         ));
     }
-    // And whether the file itself can be written. All three of these are
-    // written when the run *ends*, so a directory that does not exist used to
-    // be discovered then: `--for 1400s --record-input /typo/session.trace`
-    // simulated the whole span and reported "No such file or directory" with
-    // nothing to show for it.
-    for (flag, path) in [
+    // Check the coalesced trace tables. Several channels can share one
+    // table, but two independent writers would overwrite each other.
+    let mut checked = Vec::new();
+    let paths = [
         ("--screenshot", &args.screenshot),
         ("--record-audio", &args.record_audio),
         ("--record-input", &args.record_input),
-    ] {
-        if let Some(path) = path {
-            check_writable(flag, path)?;
+    ];
+    for (flag, path) in paths
+        .into_iter()
+        .chain(traces.outputs.iter().map(|(path, _)| ("--trace", path)))
+        .chain(args.capture.iter().map(|(_, path)| ("--capture", path)))
+    {
+        let Some(path) = path else { continue };
+        let Some(file) = OutputProbe::open(path)
+            .map_err(|e| format!("{flag} {path}: cannot be written: {e}"))?
+        else {
+            continue;
+        };
+        for (other_flag, other_path, other) in &checked {
+            if file.same_file(other) {
+                return Err(format!(
+                    "{flag} {path} and {other_flag} {other_path} write to the same file"
+                ));
+            }
         }
+        checked.push((flag, path, file));
     }
     Ok(())
 }
 
-/// Whether an output file can be created, asked before the run rather than
-/// after it.
-///
-/// The probe opens `path` for writing without truncating it, and removes the
-/// file again if the probe is what created it — so a run that is refused, or
-/// fails for a reason of its own, leaves no empty file behind and never
-/// shortens one that was already there. Anything that exists and is not a
-/// regular file is left alone: opening a FIFO for writing waits for a reader,
-/// and `/dev/stdout` needs no asking.
-fn check_writable(flag: &str, path: &str) -> Result<(), String> {
-    let existed = match std::fs::metadata(path) {
-        Ok(meta) if !meta.is_file() && !meta.is_dir() => return Ok(()),
-        Ok(_) => true,
-        Err(_) => false,
-    };
-    match std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-    {
-        Ok(file) => {
-            drop(file);
-            if !existed {
-                let _ = std::fs::remove_file(path);
+/// Leave new probe files in place until *all* destinations have been
+/// checked. This lets the filesystem resolve aliases even for new names.
+struct OutputProbe<'a> {
+    created: Option<&'a str>,
+    #[cfg(unix)]
+    identity: (u64, u64),
+    #[cfg(not(unix))]
+    identity: std::path::PathBuf,
+}
+
+impl<'a> OutputProbe<'a> {
+    fn open(path: &'a str) -> std::io::Result<Option<Self>> {
+        // Opening a FIFO here would wait for a reader. Device files like
+        // /dev/null can also legitimately serve several independent writers.
+        let (file, created) = match std::fs::metadata(path) {
+            Ok(meta) if !meta.is_file() && !meta.is_dir() => return Ok(None),
+            Ok(_) => (std::fs::OpenOptions::new().write(true).open(path)?, None),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                // Never remove a pre-existing dangling symlink or a file
+                // created by someone else since the metadata lookup.
+                (std::fs::File::create_new(path)?, Some(path))
             }
-            Ok(())
+            Err(e) => return Err(e),
+        };
+        #[cfg(unix)]
+        let identity = {
+            use std::os::unix::fs::MetadataExt;
+            let meta = file.metadata()?;
+            (meta.dev(), meta.ino())
+        };
+        #[cfg(not(unix))]
+        let identity = std::fs::canonicalize(path)?;
+        drop(file);
+        Ok(Some(Self { created, identity }))
+    }
+
+    fn same_file(&self, other: &Self) -> bool {
+        self.identity == other.identity
+    }
+}
+
+impl Drop for OutputProbe<'_> {
+    fn drop(&mut self) {
+        if let Some(path) = self.created {
+            let _ = std::fs::remove_file(path);
         }
-        Err(e) => Err(format!("{flag} {path}: cannot be written: {e}")),
     }
 }
 
@@ -2458,7 +2496,7 @@ impl Drains {
     /// unwritable path must not be discovered after a person has watched a
     /// firmware boot for ten minutes.
     fn open(args: &RunArgs, hosts: &HostObjects, attached: Option<&str>) -> Result<Drains, String> {
-        let mut captures = Vec::new();
+        let mut resolved = Vec::new();
         for (name, path) in &args.capture {
             let Some(port) = ports::get(hosts, name).ok().flatten() else {
                 return Err(format!(
@@ -2466,10 +2504,34 @@ impl Drains {
                     list(&ports::names(hosts))
                 ));
             };
-            let sink: Box<dyn std::io::Write> = match path {
-                Some(path) => {
-                    let file = std::fs::File::create(path)
-                        .map_err(|e| format!("--capture {name}={path}: {e}"))?;
+            resolved.push((name, path, port));
+        }
+
+        // Open without truncating first. A failure to open a later file
+        // must not erase the previous run's log in an earlier one.
+        let mut opened = Vec::new();
+        for (name, path, port) in resolved {
+            let file = match path {
+                Some(path) => Some(
+                    std::fs::OpenOptions::new()
+                        .write(true)
+                        .create(true)
+                        .truncate(false)
+                        .open(path)
+                        .map_err(|e| format!("--capture {name}={path}: {e}"))?,
+                ),
+                None => None,
+            };
+            opened.push((name, path, port, file));
+        }
+        let mut captures = Vec::new();
+        for (name, path, port, file) in opened {
+            let sink: Box<dyn std::io::Write> = match file {
+                Some(file) => {
+                    let error = |e| format!("--capture {name}: {e}");
+                    if file.metadata().map_err(error)?.is_file() {
+                        file.set_len(0).map_err(error)?;
+                    }
                     Box::new(std::io::BufWriter::new(file))
                 }
                 None => Box::new(std::io::stdout()),
