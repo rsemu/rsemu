@@ -712,3 +712,76 @@ fn a_macintosh_records_its_startup_chime() {
     let _ = std::fs::remove_file(&wav_path);
     let _ = std::fs::remove_file(&rom);
 }
+
+/// A whole slice and a partial final slice must both reach the WAV. Compare
+/// the payload too, so padding a missing tail with silence cannot pass.
+#[cfg(all(feature = "machine-gameboy", any(feature = "monitor", feature = "vnc")))]
+#[test]
+fn interactive_recordings_match_headless_for_short_runs() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let cart = scratch("short.gb");
+    let wav_path = scratch("short.wav");
+    std::fs::write(
+        &cart,
+        rsemu_dev_gb::cart::synthetic_image(2, 0x00, 0x00, &GB_TONE),
+    )
+    .unwrap();
+    for ms in [1, 20, 125] {
+        let record = |mode: &[&str]| {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_rsemu"));
+            command
+                .arg(mode[0])
+                .arg("gameboy")
+                .args(&mode[1..])
+                .args(["--no-nvram", "--cart"])
+                .arg(&cart)
+                .arg("--record-audio")
+                .arg(&wav_path);
+            let monitor = mode[0] == "monitor";
+            if !monitor {
+                command.args(["--for", &format!("{ms}ms")]);
+            }
+            let mut child = command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            if monitor {
+                writeln!(child.stdin.take().unwrap(), "run {ms}ms\nquit").unwrap();
+            }
+            let output = child.wait_with_output().unwrap();
+            assert!(
+                output.status.success(),
+                "{mode:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let text = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                text.contains(&format!("{} ns", ms * 1_000_000)),
+                "{mode:?}: {text}"
+            );
+            let bytes = std::fs::read(&wav_path).unwrap();
+            std::fs::remove_file(&wav_path).unwrap();
+            bytes
+        };
+        let expected = record(&["run", "--headless"]);
+        assert!(parse_wav(&expected).frames > 0);
+        let compare = |mode: &[&str]| {
+            let actual = record(mode);
+            assert_eq!(
+                parse_wav(&actual).frames,
+                parse_wav(&expected).frames,
+                "{mode:?} at {ms}ms"
+            );
+            assert!(actual == expected, "{mode:?} differs at {ms}ms");
+        };
+        #[cfg(feature = "monitor")]
+        compare(&["monitor"]);
+        #[cfg(feature = "vnc")]
+        compare(&["run", "--vnc", "127.0.0.1:0"]);
+    }
+    std::fs::remove_file(cart).unwrap();
+}

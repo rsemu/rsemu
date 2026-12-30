@@ -48,7 +48,7 @@ exclude = [
 
 [dependencies]
 # Emulation framework, machine language and host interfaces.
-rsemu-core = { version = "0.2.13", default-features = false }
+rsemu-core = { version = "0.2.14", default-features = false }
 
 # Soft floating point (IEEE 754 binary32/64, x87 extended).
 rsemu-float = { version = "0.2.5", default-features = false, optional = true }
@@ -174,7 +174,7 @@ rsemu-dev-apple = { version = "0.2.2", default-features = false }
 
 # Host frontends (GDB stub, monitor, VNC, native window, trace, PNG capture,
 # media loaders).
-rsemu-host = { version = "0.2.9", default-features = false }
+rsemu-host = { version = "0.2.10", default-features = false }
 
 # NES/Famicom hardware (PPU, APU, cartridges) and boards.
 rsemu-dev-nes = { version = "0.2.2", default-features = false, optional = true }

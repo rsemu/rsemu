@@ -149,7 +149,9 @@ RUN OPTIONS:
                         boots a stock kernel in about three seconds where the
                         interpreter takes sixteen minutes
     --for <duration>    How much virtual time to run, as `1s`, `500ms`, `2m`
-                        (default 1s, or forever with a console attached)
+                        Bounds interactive runs too, including window and VNC.
+                        Defaults to 1s headless. Interactive sessions continue
+                        until stopped unless a duration is given.
     --console <name>    Attach this terminal to a named character port. A
                         machine that opens exactly one is picked up on its own,
                         so `rsemu run apple1` is interactive already
@@ -645,6 +647,14 @@ struct RunArgs {
     no_nvram: bool,
 }
 
+impl RunArgs {
+    /// Interactive sessions run until stopped unless the user supplied --for.
+    fn deadline(&self, machine: &Machine) -> Option<GlobalTime> {
+        self.span_given
+            .then(|| machine.now().saturating_add(self.span))
+    }
+}
+
 fn run(args: &[String]) -> ExitCode {
     // Before anything is opened, so that every path from here to `finish` is
     // one a Ctrl-C ends *through* rather than *around*. `Unavailable` is not an
@@ -1077,7 +1087,7 @@ fn run(args: &[String]) -> ExitCode {
             &machine,
             &parsed,
             scanout.as_deref(),
-            audio.as_ref(),
+            audio.as_mut(),
             &mut drains,
             traced,
             status,
@@ -1101,7 +1111,7 @@ fn run(args: &[String]) -> ExitCode {
             &machine,
             &parsed,
             scanout.as_deref(),
-            audio.as_ref(),
+            audio.as_mut(),
             &mut drains,
             traced,
             status,
@@ -1119,6 +1129,7 @@ fn run(args: &[String]) -> ExitCode {
             &parsed,
             &options.realize.hosts,
             scanout.take(),
+            audio.as_mut(),
             &mut drains,
         );
         let status = if traces.finish(&machine, &options.realize.hosts, parsed.quiet) {
@@ -1158,7 +1169,7 @@ fn run(args: &[String]) -> ExitCode {
             &machine,
             &parsed,
             scanout.as_deref(),
-            audio.as_ref(),
+            audio.as_mut(),
             &mut drains,
             traced,
             status,
@@ -1172,7 +1183,7 @@ fn run(args: &[String]) -> ExitCode {
             &machine,
             &parsed,
             scanout.as_deref(),
-            audio.as_ref(),
+            audio.as_mut(),
             &mut drains,
             traced,
             ExitCode::FAILURE,
@@ -1183,7 +1194,7 @@ fn run(args: &[String]) -> ExitCode {
         &machine,
         &parsed,
         scanout.as_deref(),
-        audio.as_ref(),
+        audio.as_mut(),
         &mut drains,
         traced,
         ExitCode::SUCCESS,
@@ -1199,7 +1210,7 @@ fn deliver(
     machine: &Machine,
     args: &RunArgs,
     scanout: Option<&dyn rsemu_core::host::display::Scanout>,
-    audio: Option<&rsemu_core::host::audio::AudioStream>,
+    mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
     traced: Traced<'_>,
     status: ExitCode,
@@ -1208,7 +1219,12 @@ fn deliver(
     // slice's worth of output is still sitting in a port when the loop breaks.
     let captured = drains.finish(args.quiet);
     let drew = write_screenshot(args, scanout);
-    let played = write_recording(args, audio);
+    // The monitor and debugger poll before each advance. Their final
+    // slice, including a lone single step, has no following poll.
+    if let Some(stream) = audio.as_mut() {
+        stream.pull();
+    }
+    let played = write_recording(args, audio.as_deref());
     let logged = write_input_log(args, machine.recorder());
     let traced_ok = traced.traces.finish(machine, traced.hosts, args.quiet);
     let status = if drew && played && logged && captured && traced_ok {
@@ -1907,10 +1923,6 @@ fn run_headless(
         // in the time it takes to simulate and capturing it in real time.
         drains.pump();
     }
-    // Whatever the last slice left in the ring.
-    if let Some(stream) = audio.as_mut() {
-        stream.pull();
-    }
     Ok(())
 }
 
@@ -2063,9 +2075,7 @@ fn monitor_session(
     // unit turns this into the freeze lines that stop a watchdog resetting the
     // machine while somebody is reading it.
     target.set_debug_halted(true);
-    let deadline = args
-        .span_given
-        .then(|| target.machine().now().saturating_add(args.span));
+    let deadline = args.deadline(target.machine());
     // The pointer, for scripted input: the board's sinks behind a feed on a
     // channel of this session's own, registered on the recorder before the
     // first run so `pointer` is recorded like a VNC client's events.
@@ -2886,9 +2896,7 @@ fn interact(
         }
     }
 
-    let deadline = args
-        .span_given
-        .then(|| machine.now().saturating_add(args.span));
+    let deadline = args.deadline(machine);
     let started = Instant::now();
     let mut elapsed = GlobalTime::ZERO;
     let mut idle = 0u32;
@@ -3025,6 +3033,7 @@ fn window_session(
     args: &RunArgs,
     hosts: &HostObjects,
     scanout: Option<Box<dyn rsemu_core::host::display::Scanout>>,
+    mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
 ) -> ExitCode {
     use rsemu_host::window::WindowSession;
@@ -3053,12 +3062,13 @@ fn window_session(
         eprintln!("  window open -- close it or Ctrl-C to stop\n");
     }
     let term = Terminal::open();
-    let deadline = args
-        .span_given
-        .then(|| machine.now().saturating_add(args.span));
-    let status = session.run(machine, |m| {
+    let deadline = args.deadline(machine).unwrap_or(GlobalTime::MAX);
+    let status = session.run_until(machine, deadline, |m| {
+        if let Some(stream) = audio.as_mut() {
+            stream.pull();
+        }
         drains.pump();
-        !term.interrupted() && !interrupted(m) && !deadline.is_some_and(|d| m.now() >= d)
+        !term.interrupted() && !interrupted(m)
     });
     drop(term);
     if let Err(e) = status {
@@ -3071,7 +3081,8 @@ fn window_session(
         summarise(machine);
     }
     let drew = write_screenshot(args, Some(session.scanout()));
-    if drew && logged && captured {
+    let played = write_recording(args, audio.as_deref());
+    if drew && played && logged && captured {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -3146,14 +3157,12 @@ fn vnc_session(
     }
 
     let term = Terminal::open();
-    let deadline = args
-        .span_given
-        .then(|| machine.now().saturating_add(args.span));
-    let status = session.run(machine, |m| {
+    let deadline = args.deadline(machine).unwrap_or(GlobalTime::MAX);
+    let status = session.run_until(machine, deadline, |m| {
         // A VNC session's keyboard is a port too, and a board that also has a
         // serial console has one nobody here is reading (`Drains`).
         drains.pump();
-        !term.interrupted() && !interrupted(m) && !deadline.is_some_and(|d| m.now() >= d)
+        !term.interrupted() && !interrupted(m)
     });
     drop(term);
 
