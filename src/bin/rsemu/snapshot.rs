@@ -33,11 +33,8 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
     let before = read(path)?;
     let a = StateReader::new(&before).map_err(|e| format!("{path}: {e}"))?;
     if verb == "hash" {
-        // Same FNV-1a as Machine::state_hash. Hash the bytes on disk,
-        // including the header, before any version migrations.
-        let hash = before.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &byte| {
-            (h ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-        });
+        let hash =
+            rsemu_core::machine::Machine::snapshot_hash(&a).map_err(|e| format!("{path}: {e}"))?;
         return Ok(super::listing(|out| writeln!(out, "{hash:#018x}")));
     }
     let Some(other) = extra else {

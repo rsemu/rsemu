@@ -64,6 +64,11 @@ select one explicitly. A snapshot that refers to a disk image expects the
 original file at the same path. Rewinding the machine cannot undo writes
 to that image.
 
+To continue an input replay, supply the same `--replay-input` log on
+both runs. The checkpoint includes unread bytes on named character
+ports, even part of a line of typed input. Older checkpoints lack those
+bytes. Capture output to a different file for each interval.
+
 ## Inspecting save states
 
 ```sh
@@ -77,8 +82,9 @@ These commands read the native container without booting the machine.
 `info` lists the memory map and each chunk's path, class, state version and
 payload size. `extract` writes one raw payload to stdout, including any
 device-specific length prefixes. `hash` reports the FNV-1a value used by
-the deterministic run summary. It hashes the file as stored and serves
-as a regression check.
+the deterministic run summary. Both hashes exclude the `/chardev`
+host input queues. A replay may already have queued several events
+for the same guest instant when a live recording has seen only one.
 `diff` reports changes to the machine layout and to individual chunks,
 including the first differing byte offset within a changed payload.
 It exits with 0 for identical files, 1 for differences and 2 for an invalid

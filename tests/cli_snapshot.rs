@@ -67,6 +67,31 @@ fn compare_native_states_without_loading_a_device() {
 }
 
 #[test]
+fn diff_includes_pending_host_input_while_the_guest_hash_omits_it() {
+    use rsemu_core::state::Sink;
+    let files = Files::new("host-input");
+    let mut state = StateWriter::new(MachineShape::new());
+    state.raw_chunk("ram", "memory", 1, b"hello").unwrap();
+    std::fs::write(files.0.join("before"), state.to_vec().unwrap()).unwrap();
+    {
+        let mut queue = state.chunk("/chardev", "machine.chardev", 1).unwrap();
+        queue.write_u64(2).unwrap();
+        queue.write_str("console").unwrap();
+        queue.write_bytes(b"abc").unwrap();
+    }
+    std::fs::write(files.0.join("after"), state.to_vec().unwrap()).unwrap();
+    let hash = |name| {
+        let out = files.run(&["snapshot", "hash", name]);
+        assert!(out.status.success());
+        out.stdout
+    };
+    assert_eq!(hash("before"), hash("after"));
+    let out = files.run(&["snapshot", "diff", "before", "after"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8(out.stdout).unwrap().contains("/chardev"));
+}
+
+#[test]
 fn a_bad_container_is_distinct_from_a_different_snapshot() {
     let files = Files::new("errors");
     let empty = StateWriter::new(MachineShape::new()).to_vec().unwrap();

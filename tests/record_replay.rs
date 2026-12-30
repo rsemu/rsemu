@@ -685,6 +685,33 @@ const FROZEN_OUTPUT: &[u8] =
       E0 E0 E0 E0\r>FF\r17FF: 17 17 17 17 ";
 
 #[test]
+fn replay_resumes_mid_line_on_a_fresh_machine() {
+    let start = || {
+        let log = rsemu_core::record::InputLog::decode(FROZEN_SESSION).unwrap();
+        let (mut machine, hosts) = apple1_onto(&Arc::new(Recorder::replaying(log)));
+        machine.reset(ResetKind::Cold);
+        (machine, ports::open(&hosts, CONSOLE).unwrap())
+    };
+    let (mut first, port) = start();
+    // The recorder delivered the whole command at 800 ms. The paced
+    // terminal has only let the guest consume a prefix of it.
+    first
+        .run_until(GlobalTime::from_nanos(801_000_000))
+        .unwrap();
+    assert!(port.pending_input() > 0);
+    let saved = first.save().unwrap();
+    let mut printed = port.drain();
+
+    let (mut resumed, fresh) = start();
+    resumed.load(&saved).unwrap();
+    assert_eq!(fresh.pending_input(), port.pending_input());
+    resumed.run_until(GlobalTime::from_raw(FROZEN_END)).unwrap();
+    fresh.drain_into(&mut printed);
+    assert_eq!(printed, FROZEN_OUTPUT);
+    assert_eq!(resumed.state_hash().unwrap(), FROZEN_HASH);
+}
+
+#[test]
 fn a_recording_out_of_a_bug_report_replays_to_a_pinned_state() {
     let log = rsemu_core::record::InputLog::decode(FROZEN_SESSION)
         .expect("the frozen recording still parses");
