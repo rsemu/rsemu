@@ -160,6 +160,10 @@ RUN OPTIONS:
                         Bounds interactive runs too, including window and VNC.
                         Defaults to 1s headless. Interactive sessions continue
                         until stopped unless a duration is given.
+    --until <time>      Stop at an absolute virtual time, e.g. 2s. Useful
+                        with --load-state to match an uninterrupted run.
+                        A time already reached advances by zero. Choose one
+                        of --for and --until.
     --console <name>    Attach this terminal to a named character port. A
                         machine that opens exactly one is picked up on its own,
                         so `rsemu run apple1` is interactive already
@@ -221,6 +225,15 @@ RUN OPTIONS:
                         explain. Changes nothing the guest does or when
                         (`core::spin`), and costs the interpreter one field
                         test per load when it is off
+    --no-state-hash     Skip the final state hash. Avoids an extra snapshot
+                        when saving a checkpoint or timing a large machine.
+    --load-state <file> Resume a native snapshot before the first instruction.
+                        Supply the same machine and media. --for adds time to
+                        the saved instant. Battery files are disabled unless
+                        explicitly selected with --nvram.
+    --save-state <file> Write a native snapshot after a successful run.
+                        An existing save is replaced only after writing the
+                        new one. May be the same file as --load-state.
     --screenshot <file> Write the machine's display to a PNG when the run ends,
                         however the run was driven -- headless, with a console
                         attached, under a debugger, or serving VNC. Needs a
@@ -577,6 +590,13 @@ fn describe(class: Option<&str>) -> ExitCode {
 // run
 // ---------------------------------------------------------------------------
 
+/// Resolve relative times only once the starting state is known.
+#[derive(Clone, Copy)]
+enum RunLimit {
+    For(GlobalTime),
+    Until(GlobalTime),
+}
+
 /// Everything `rsemu run` was told.
 struct RunArgs {
     machine: String,
@@ -589,14 +609,8 @@ struct RunArgs {
     /// A built-in monitor image for the `rom` slot, if the user named one.
     monitor: Option<String>,
     params: Vec<(String, String)>,
-    span: GlobalTime,
-    /// Whether `--for` was given. Without it an interactive machine runs until
-    /// the user stops it, and a headless one runs for a second.
-    ///
-    /// It is also what tells [`interact`] the run has an end of its own, so
-    /// that the end-of-input guess for a piped session does not shorten a span
-    /// the user asked for in so many words (`tests/cli_span.rs`).
-    span_given: bool,
+    /// An explicit limit also disables the interactive EOF heuristic.
+    limit: Option<RunLimit>,
     /// The character port to attach this terminal to, if the user named one.
     console: Option<String>,
     /// Whether the user asked for no terminal at all.
@@ -638,6 +652,7 @@ struct RunArgs {
     /// The rate `--record-audio` writes at.
     audio_rate: u32,
     quiet: bool,
+    state_hash: bool,
     /// How guest execution is spread over host threads (§4.2), and how many
     /// pool workers to ask for.
     ///
@@ -688,6 +703,8 @@ struct RunArgs {
     record_input: Option<String>,
     /// Where to read one from, if `--replay-input` was given.
     replay_input: Option<String>,
+    load_state: Option<String>,
+    save_state: Option<String>,
     /// `--nvram <file>`: the battery save, named outright.
     nvram: Option<String>,
     /// `--save-dir <dir>`: where the default battery save goes instead of
@@ -698,10 +715,12 @@ struct RunArgs {
 }
 
 impl RunArgs {
-    /// Interactive sessions run until stopped unless the user supplied --for.
+    /// An interactive session has no implicit deadline.
     fn deadline(&self, machine: &Machine) -> Option<GlobalTime> {
-        self.span_given
-            .then(|| machine.now().saturating_add(self.span))
+        self.limit.map(|limit| match limit {
+            RunLimit::For(span) => machine.now().saturating_add(span),
+            RunLimit::Until(time) => time,
+        })
     }
 }
 
@@ -1036,10 +1055,13 @@ fn run(args: &[String]) -> ExitCode {
     // it performs, before the first instruction, which is the one moment
     // `core::nvram` calls sound. A file that does not fit is a refusal here
     // rather than a run that ends by overwriting it.
-    if let Err(e) = open_battery(&machine, &parsed) {
-        eprintln!("rsemu: {e}");
-        return ExitCode::from(2);
-    }
+    let batteries = match open_battery(&machine, &parsed) {
+        Ok(paths) => paths,
+        Err(e) => {
+            eprintln!("rsemu: {e}");
+            return ExitCode::from(2);
+        }
+    };
 
     if !parsed.quiet {
         describe_machine(&machine);
@@ -1063,7 +1085,13 @@ fn run(args: &[String]) -> ExitCode {
     #[allow(unused_mut)]
     let mut scanout = take_scanout(&options.realize.hosts, &machine);
     let mut audio = open_recording(&parsed, &options.realize.hosts, &machine);
-    if let Err(e) = check_outputs(&parsed, &traces, scanout.is_some(), audio.is_some()) {
+    if let Err(e) = check_outputs(
+        &parsed,
+        &traces,
+        &batteries,
+        scanout.is_some(),
+        audio.is_some(),
+    ) {
         eprintln!("rsemu: {e}");
         return finish(&machine, ExitCode::from(2));
     }
@@ -1095,6 +1123,19 @@ fn run(args: &[String]) -> ExitCode {
             }
         }
     };
+
+    // A newly built machine is disposable. A late device error exits
+    // without flushing the partial state or opening capture files. There
+    // is no live session to back up, unlike a monitor load.
+    if let Some(path) = &parsed.load_state {
+        let result = std::fs::read(path)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| machine.load(&bytes).map_err(|e| e.to_string()));
+        if let Err(e) = result {
+            eprintln!("rsemu: --load-state {path}: {e}");
+            return ExitCode::from(2);
+        }
+    }
 
     // And what happens to every other one. Also before the loops: a `--capture`
     // naming a port this machine never opened, or a path that cannot be
@@ -1182,7 +1223,8 @@ fn run(args: &[String]) -> ExitCode {
             audio.as_mut(),
             &mut drains,
         );
-        let status = if traces.finish(&machine, &options.realize.hosts, parsed.quiet) {
+        let saved = write_state(&parsed, &machine, status);
+        let status = if traces.finish(&machine, &options.realize.hosts, parsed.quiet) && saved {
             status
         } else {
             ExitCode::FAILURE
@@ -1203,7 +1245,8 @@ fn run(args: &[String]) -> ExitCode {
         // This branch delivers its own outputs, but a trace is not one of the
         // session's — it describes the run, and the run happened here like any
         // other.
-        let status = if traces.finish(&machine, &options.realize.hosts, parsed.quiet) {
+        let saved = write_state(&parsed, &machine, status);
+        let status = if traces.finish(&machine, &options.realize.hosts, parsed.quiet) && saved {
             status
         } else {
             ExitCode::FAILURE
@@ -1226,9 +1269,14 @@ fn run(args: &[String]) -> ExitCode {
         );
     }
 
-    if let Err(e) = run_headless(&mut machine, parsed.span, audio.as_mut(), &mut drains) {
+    let end = parsed.deadline(&machine).unwrap_or_else(|| {
+        machine
+            .now()
+            .saturating_add(GlobalTime::from_nanos(1_000_000_000))
+    });
+    if let Err(e) = run_headless(&mut machine, end, audio.as_mut(), &mut drains) {
         eprintln!("rsemu: {e}");
-        summarise(&machine);
+        summarise(&machine, &parsed);
         return deliver(
             &machine,
             &parsed,
@@ -1239,7 +1287,7 @@ fn run(args: &[String]) -> ExitCode {
             ExitCode::FAILURE,
         );
     }
-    summarise(&machine);
+    summarise(&machine, &parsed);
     deliver(
         &machine,
         &parsed,
@@ -1277,12 +1325,35 @@ fn deliver(
     let played = write_recording(args, audio.as_deref());
     let logged = write_input_log(args, machine.recorder());
     let traced_ok = traced.traces.finish(machine, traced.hosts, args.quiet);
-    let status = if drew && played && logged && captured && traced_ok {
+    let saved = write_state(args, machine, status);
+    let status = if drew && played && logged && captured && traced_ok && saved {
         status
     } else {
         ExitCode::FAILURE
     };
     finish(machine, status)
+}
+
+/// Leave a previous checkpoint intact when execution itself failed.
+fn write_state(args: &RunArgs, machine: &Machine, status: ExitCode) -> bool {
+    let Some(path) = &args.save_state else {
+        return true;
+    };
+    if status != ExitCode::SUCCESS {
+        return true;
+    }
+    match rsemu_host::snapshot::save(machine, path) {
+        Ok(len) => {
+            if !args.quiet {
+                eprintln!("  saved {len} bytes to {path}");
+            }
+            true
+        }
+        Err(e) => {
+            eprintln!("rsemu: --save-state {path}: {e}");
+            false
+        }
+    }
 }
 
 /// Open the record/replay seam the flags asked for, if either did.
@@ -1368,6 +1439,7 @@ fn write_input_log(args: &RunArgs, recorder: Option<&Arc<Recorder>>) -> bool {
 fn check_outputs(
     args: &RunArgs,
     traces: &Traces,
+    batteries: &[std::path::PathBuf],
     display: bool,
     audio: bool,
 ) -> Result<(), String> {
@@ -1395,8 +1467,32 @@ fn check_outputs(
     }
     // Check the coalesced trace tables. Several channels can share one
     // table, but two independent writers would overwrite each other.
+    // Resolve the machine argument before any output probe creates
+    // a temporary file with the same name as a catalog entry.
+    let mut inputs = Vec::new();
+    if Path::new(&args.machine).is_file() {
+        inputs.push(args.machine.as_str());
+    }
+    for (_, spec) in &args.media {
+        // The two host media schemes name their source before the
+        // first comma. In ordinary file names a comma is literal.
+        if let Some(rest) = spec
+            .strip_prefix("adf:")
+            .or_else(|| spec.strip_prefix("kickstart:"))
+        {
+            let mut parts = rest.split(',');
+            inputs.extend(parts.next());
+            inputs.extend(parts.filter_map(|item| item.strip_prefix("key=")));
+        } else {
+            inputs.push(spec.as_str());
+        }
+    }
+    inputs.extend(args.replay_input.as_deref());
+    #[cfg(feature = "dev-blk")]
+    inputs.extend(args.drives.iter().map(|d| d.path.as_str()));
     let mut checked = Vec::new();
     let paths = [
+        ("--save-state", &args.save_state),
         ("--screenshot", &args.screenshot),
         ("--record-audio", &args.record_audio),
         ("--record-input", &args.record_input),
@@ -1410,8 +1506,32 @@ fn check_outputs(
         let Some(file) = OutputProbe::open(path)
             .map_err(|e| format!("{flag} {path}: cannot be written: {e}"))?
         else {
+            if flag == "--save-state" {
+                return Err(format!("--save-state {path}: expected a regular file"));
+            }
             continue;
         };
+        for battery in batteries {
+            if file.matches(battery) {
+                return Err(format!(
+                    "{flag} {path} would overwrite battery save {}",
+                    battery.display()
+                ));
+            }
+        }
+        if flag != "--save-state"
+            && let Some(input) = &args.load_state
+            && file.matches(Path::new(input))
+        {
+            return Err(format!(
+                "{flag} {path} would overwrite --load-state {input}"
+            ));
+        }
+        for input in &inputs {
+            if file.matches(Path::new(input)) {
+                return Err(format!("{flag} {path} would overwrite input {input}"));
+            }
+        }
         for (other_flag, other_path, other) in &checked {
             if file.same_file(other) {
                 return Err(format!(
@@ -1458,6 +1578,19 @@ impl<'a> OutputProbe<'a> {
         let identity = std::fs::canonicalize(path)?;
         drop(file);
         Ok(Some(Self { created, identity }))
+    }
+
+    fn matches(&self, path: &Path) -> bool {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            path.metadata()
+                .is_ok_and(|m| self.identity == (m.dev(), m.ino()))
+        }
+        #[cfg(not(unix))]
+        {
+            path.canonicalize().is_ok_and(|p| self.identity == p)
+        }
     }
 
     fn same_file(&self, other: &Self) -> bool {
@@ -1538,20 +1671,20 @@ fn battery() -> GlobalGuard<'static, Option<rsemu_host::nvram::Keeper>> {
 
 /// Read the machine's battery saves in, if it has any and the flags keep them.
 ///
-/// `--record-input` and `--replay-input` keep none unless `--nvram` names one:
-/// a save is media the log does not carry, so a recording that started from
-/// whatever file happened to be beside the image would replay against
-/// whatever it had been overwritten with. A replay never writes back.
-fn open_battery(machine: &Machine, args: &RunArgs) -> Result<(), String> {
+/// Recording, replay and loading a checkpoint disable implicit saves.
+/// An input log does not carry the starting battery contents, and a
+/// snapshot may predate a newer battery save. Only an explicit `--nvram`
+/// opts in for these runs. A replay never writes back.
+fn open_battery(machine: &Machine, args: &RunArgs) -> Result<Vec<std::path::PathBuf>, String> {
     use rsemu_host::nvram::{Keeper, Place};
     if args.no_nvram || machine.battery_rams().is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let recorded = args.record_input.is_some() || args.replay_input.is_some();
     let place = if let Some(file) = &args.nvram {
         Place::File(file.into())
-    } else if recorded {
-        return Ok(());
+    } else if recorded || args.load_state.is_some() {
+        return Ok(Vec::new());
     } else if let Some((_, image)) = ["cart", "rom"]
         .iter()
         .find_map(|slot| args.media.iter().find(|(s, _)| s == slot))
@@ -1565,7 +1698,7 @@ fn open_battery(machine: &Machine, args: &RunArgs) -> Result<(), String> {
             "rsemu: warning: this cartridge has a battery, but no image file to name its save \
              after; it starts blank and is not kept. Name one with --nvram <file>"
         );
-        return Ok(());
+        return Ok(Vec::new());
     };
     let (keeper, opened) = Keeper::open(machine, &place, args.replay_input.is_none())?;
     if !args.quiet {
@@ -1585,7 +1718,7 @@ fn open_battery(machine: &Machine, args: &RunArgs) -> Result<(), String> {
         }
     }
     *battery() = Some(keeper);
-    Ok(())
+    Ok(opened.into_iter().map(|o| o.path).collect())
 }
 
 /// End a run: push what the guest wrote out to the host, and report.
@@ -1754,18 +1887,16 @@ fn install_capture(
     // device from the same properties and keeps an `Arc`, so whether a
     // frontend is listening cannot change what was built.
     rsemu_core::host::input::install_hooks(shipped()?.hooks().input(), options)?;
-    // The sound chips, through the catalog's audio hooks, told whether
-    // anybody is listening. A chip whose ring the host sizes (the NES's) is
-    // sized for the whole run when recording — headroom, since a recording is
-    // drained every `DRAIN_SLICE`, so the NES can never be the one that
-    // overflows — and left as the description wrote it otherwise. A chip that
-    // can only switch its `record` flag on does so only when recording: a
+    // Every recording loop drains regularly. Request a streaming buffer
+    // even on bounded runs. Otherwise an NES reserves up to 32 MiB,
+    // including time already elapsed when resuming to a deadline.
+    // Enable a chip's `record` flag only when actually recording. A
     // ring nobody drains is work for nothing (a Macintosh's `mac.sound` names
     // a scheduler event per sample while it records). Nothing guest-visible
     // either way — `dev::gb::audio`'s tests hash a recorded Game Boy against
     // an unrecorded one, and `dev::amiga::paula`'s a recorded Paula.
     let request = match args.record_audio {
-        Some(_) => rsemu_core::host::audio::AudioRequest::for_run(args.span),
+        Some(_) => rsemu_core::host::audio::AudioRequest::listening(),
         None => rsemu_core::host::audio::AudioRequest::idle(),
     };
     rsemu_core::host::audio::install_hooks(shipped()?.hooks().audio(), options, &request)?;
@@ -1939,7 +2070,7 @@ fn open_recording(
     Some(stream)
 }
 
-/// Run the machine for `span`, draining `audio` as it goes if anything is
+/// Run the machine until `end`, draining `audio` as it goes if anything is
 /// listening, and stopping early if the host asks.
 ///
 /// **Sliced whether or not anything is recording**, which it did not used to
@@ -1951,11 +2082,10 @@ fn open_recording(
 /// an unsliced run — so cutting it costs the run nothing and buys it an exit.
 fn run_headless(
     machine: &mut Machine,
-    span: GlobalTime,
+    end: GlobalTime,
     mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
 ) -> rsemu_core::Result<()> {
-    let end = machine.now().saturating_add(span);
     while machine.now() < end {
         if interrupted(machine) {
             break;
@@ -2156,7 +2286,12 @@ fn monitor_session(
         eprint!("{}", monitor.banner(&target));
         if let Some(end) = deadline {
             eprintln!(
-                "  --for bounds this session at {} ns",
+                "  {} bounds this session at {} ns",
+                if matches!(args.limit, Some(RunLimit::Until(_))) {
+                    "--until"
+                } else {
+                    "--for"
+                },
                 end.as_nanos_nearest()
             );
         }
@@ -2216,7 +2351,7 @@ fn monitor_session(
 
     if !args.quiet {
         println!();
-        summarise(target.machine());
+        summarise(target.machine(), args);
     }
     status
 }
@@ -2354,7 +2489,7 @@ fn debug_session(
     }
     if !args.quiet {
         println!();
-        summarise(machine);
+        summarise(machine, args);
     }
     status
 }
@@ -3023,7 +3158,7 @@ fn interact(
     drop(term);
     if !args.quiet {
         println!();
-        summarise(machine);
+        summarise(machine, args);
     }
     status
 }
@@ -3128,7 +3263,7 @@ fn window_session(
     let logged = write_input_log(args, machine.recorder());
     let captured = drains.finish(args.quiet);
     if !args.quiet {
-        summarise(machine);
+        summarise(machine, args);
     }
     let drew = write_screenshot(args, Some(session.scanout()));
     let played = write_recording(args, audio.as_deref());
@@ -3223,7 +3358,7 @@ fn vnc_session(
     let logged = write_input_log(args, machine.recorder());
     let captured = drains.finish(args.quiet);
     if !args.quiet {
-        summarise(machine);
+        summarise(machine, args);
     }
     // The same two writers every other loop ends with. The session still holds
     // the screen it was handed, so the picture comes from there rather than
@@ -3335,15 +3470,12 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
         monitor: None,
         mon: false,
         params: Vec::new(),
-        // One second of virtual time: long enough to prove a machine runs,
-        // short enough that a broken one does not hang a terminal. There is no
-        // "until the user quits" yet — that needs the host window (phase 3).
-        span: GlobalTime::from_nanos(1_000_000_000),
-        span_given: false,
+        limit: None,
         console: None,
         headless: false,
         capture: Vec::new(),
         quiet: false,
+        state_hash: true,
         // Deterministic unless asked otherwise: reproducibility is the default
         // a person gets, and giving it up has to be a thing they typed.
         threading: (ThreadingMode::Deterministic, None),
@@ -3359,6 +3491,8 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
         scale: 1,
         record_input: None,
         replay_input: None,
+        load_state: None,
+        save_state: None,
         nvram: None,
         save_dir: None,
         no_nvram: false,
@@ -3410,14 +3544,23 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
                     .ok_or_else(|| format!("-p wants <name>=<value>, got `{spec}`"))?;
                 out.params.push((key.to_string(), val.to_string()));
             }
-            "--for" => {
+            "--for" | "--until" => {
                 let text = value(arg)?;
                 let d = rsemu_core::props::parse_duration(&text)
-                    .map_err(|e| format!("--for {text}: {e}"))?;
-                // The timeline is in 2^-64-second units and durations are in
-                // picoseconds; nanoseconds is the unit both agree on.
-                out.span = GlobalTime::from_nanos(d.as_picos() / 1_000);
-                out.span_given = true;
+                    .map_err(|e| format!("{arg} {text}: {e}"))?;
+                let time = GlobalTime::from_nanos(d.as_picos() / 1_000);
+                let absolute = arg == "--until";
+                if out
+                    .limit
+                    .is_some_and(|limit| matches!(limit, RunLimit::Until(_)) != absolute)
+                {
+                    return Err(String::from("choose either --for or --until"));
+                }
+                out.limit = Some(if absolute {
+                    RunLimit::Until(time)
+                } else {
+                    RunLimit::For(time)
+                });
             }
             "--monitor" => out.monitor = Some(value(arg)?),
             "--mon" => out.mon = true,
@@ -3445,6 +3588,9 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             }
             #[cfg(not(feature = "gdb"))]
             "--gdb" => return Err(String::from("--gdb needs a build with the `gdb` feature")),
+            "--no-state-hash" => out.state_hash = false,
+            "--load-state" => out.load_state = Some(value(arg)?),
+            "--save-state" => out.save_state = Some(value(arg)?),
             "--record-input" => out.record_input = Some(value(arg)?),
             "--replay-input" => out.replay_input = Some(value(arg)?),
             "--nvram" => out.nvram = Some(value(arg)?),
@@ -3797,7 +3943,7 @@ fn describe_media(machine: &Machine) {
 fn describe_media(_machine: &Machine) {}
 
 /// Where the machine got to.
-fn summarise(machine: &Machine) {
+fn summarise(machine: &Machine, args: &RunArgs) {
     println!(
         "ran to {} ns of virtual time",
         machine.now().as_nanos_nearest()
@@ -3826,6 +3972,9 @@ fn summarise(machine: &Machine) {
         if let Ok(ticks) = machine.clocks().ticks(domain) {
             println!("  {:<8} {ticks} ticks", device.path());
         }
+    }
+    if !args.state_hash {
+        return;
     }
     if !machine.threading_mode().is_deterministic() {
         // Not an error, and not a number either: §4.2 says a parallel run is

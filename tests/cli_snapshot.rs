@@ -88,6 +88,128 @@ fn a_bad_container_is_distinct_from_a_different_snapshot() {
     }
 }
 
+#[cfg(feature = "machine-apple1")]
+#[test]
+fn a_resumed_run_adds_to_the_saved_time_and_can_replace_its_own_checkpoint() {
+    let files = Files::new("resume");
+    let run = |extra: &[&str]| {
+        let mut args = vec!["run", "apple1", "--headless"];
+        args.extend(extra);
+        let out = files.run(&args);
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    run(&["--for", "250ms", "--save-state", "my save"]);
+    run(&[
+        "--for",
+        "250ms",
+        "--load-state",
+        "my save",
+        "--save-state",
+        "my save",
+    ]);
+    run(&["--for", "500ms", "--save-state", "reference"]);
+    let out = files.run(&["snapshot", "diff", "my save", "reference"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}
+
+#[cfg(feature = "machine-apple1")]
+#[test]
+fn refused_resumes_and_output_collisions_preserve_the_existing_files() {
+    let files = Files::new("refuse");
+    let old = files.0.join("old");
+    std::fs::write(&old, b"original").unwrap();
+    for args in [
+        ["--load-state", "old", "--save-state", "old"],
+        ["--save-state", "old", "--record-input", "./old"],
+        ["--load-state", "old", "--record-input", "./old"],
+        ["--load-state", "missing", "--save-state", "old"],
+    ] {
+        let mut all = vec!["run", "apple1", "--headless", "--for", "1ms"];
+        all.extend(args);
+        let out = files.run(&all);
+        assert_eq!(out.status.code(), Some(2), "{all:?}");
+        assert_eq!(std::fs::read(&old).unwrap(), b"original");
+    }
+}
+
+#[cfg(feature = "machine-gameboy")]
+#[test]
+fn an_absolute_deadline_resumes_on_the_same_scheduler_boundary() {
+    let files = Files::new("until");
+    std::fs::write(
+        files.0.join("idle.gb"),
+        rsemu_dev_gb::cart::synthetic_image(2, 0, 0, &[0x18, 0xfe]),
+    )
+    .unwrap();
+    let run = |extra: &[&str]| {
+        let mut args = vec![
+            "run",
+            "gameboy",
+            "--headless",
+            "--cart",
+            "idle.gb",
+            "--no-nvram",
+        ];
+        args.extend(extra);
+        let out = files.run(&args);
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    // Two separately rounded 1ms spans fall one clock unit short of
+    // 2ms. The scheduler can defer a whole round at that boundary.
+    run(&["--for", "1ms", "--save-state", "partial"]);
+    run(&[
+        "--until",
+        "2ms",
+        "--load-state",
+        "partial",
+        "--save-state",
+        "partial",
+    ]);
+    run(&["--for", "2ms", "--save-state", "whole"]);
+    assert!(
+        files
+            .run(&["snapshot", "diff", "partial", "whole"])
+            .status
+            .success()
+    );
+    run(&[
+        "--until",
+        "1ms",
+        "--load-state",
+        "partial",
+        "--save-state",
+        "partial",
+    ]);
+    assert!(
+        files
+            .run(&["snapshot", "diff", "partial", "whole"])
+            .status
+            .success()
+    );
+}
+
+#[test]
+fn relative_and_absolute_bounds_are_mutually_exclusive() {
+    let files = Files::new("bounds");
+    for (a, b) in [("--for", "--until"), ("--until", "--for")] {
+        let out = files.run(&["run", "board", a, "2ms", b, "1ms"]);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(String::from_utf8_lossy(&out.stderr).contains("choose either --for or --until"));
+    }
+}
+
 #[test]
 fn extract_preserves_binary_bytes_and_diff_finds_late_changes() {
     let files = Files::new("extract");
@@ -119,4 +241,41 @@ fn extract_preserves_binary_bytes_and_diff_finds_late_changes() {
         );
         payload[i] ^= 1;
     }
+}
+
+#[cfg(feature = "machine-apple1")]
+#[test]
+fn offline_hash_matches_run_summary_and_hashing_is_optional() {
+    let files = Files::new("hash");
+    let mut args = vec![
+        "run",
+        "apple1",
+        "--headless",
+        "--for",
+        "1ms",
+        "--save-state",
+        "first",
+    ];
+    let run = files.run(&args);
+    assert!(run.status.success());
+    let hashed = files.run(&["snapshot", "hash", "first"]);
+    assert!(hashed.status.success());
+    let hash = String::from_utf8(hashed.stdout).unwrap();
+    assert!(
+        String::from_utf8(run.stdout)
+            .unwrap()
+            .contains(&format!("state hash {hash}"))
+    );
+    args.pop();
+    args.extend(["second", "--no-state-hash"]);
+    let run = files.run(&args);
+    assert!(run.status.success());
+    let summary = String::from_utf8(run.stdout).unwrap();
+    assert!(!summary.contains("state hash") && summary.contains("ran to"));
+    assert!(
+        files
+            .run(&["snapshot", "diff", "first", "second"])
+            .status
+            .success()
+    );
 }

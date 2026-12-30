@@ -1091,6 +1091,12 @@ Every read it makes sets `MemAttrs::debug`, so fifteen commands' worth of
 inspection leave that hash where they found it — the other half of the same
 test. [`rsemu-core/docs/system/monitor.md`](https://github.com/rsemu/rsemu-core/blob/master/docs/system/monitor.md).
 
+For a repeatable checkpoint, type `run 1ms`, `save first.snap`, then
+`until 2ms`. Type `load first.snap` to try the next interval again.
+A successful load restarts rewind history at the loaded instant.
+The [command-line equivalent](../README.md#saving-and-resuming-a-run)
+works in batch jobs. Use `snapshot diff` to locate a device that differs.
+
 There is also a **browser build** at <https://rsemu.github.io/rsemu/>.
 
 That page is not a screenshot. Seven machines are in it — nine catalog entries,

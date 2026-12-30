@@ -40,13 +40,37 @@ actually uses. The family list comes from the catalog, including nested
 registrations. These package versions are independent of each device's
 snapshot format version.
 
+## Saving and resuming a run
+
+```sh
+rsemu run apple1 --headless --for 1ms --save-state first.state
+rsemu run apple1 --headless --load-state first.state --until 2ms --save-state resumed.state
+rsemu run apple1 --headless --for 2ms --save-state whole.state
+rsemu snapshot diff whole.state resumed.state
+```
+
+Use the same board, parameters and media on both runs. `--for` adds a
+duration to the restored clock. `--until` sets an absolute virtual time.
+An earlier deadline leaves the machine where it is. Each duration rounds
+down to the internal clock resolution, so use absolute times when matching
+an uninterrupted run exactly. The monitor accepts `until 2ms` too.
+
+`--load-state` and `--save-state` can name the same file. Saving needs
+space for a temporary file in the same directory. To skip the extra
+snapshot taken for the final summary hash, use `--no-state-hash`.
+
+Resuming leaves automatic battery saves alone. Pass `--nvram <file>` to
+select one explicitly. A snapshot that refers to a disk image expects the
+original file at the same path. Rewinding the machine cannot undo writes
+to that image.
+
 ## Inspecting save states
 
 ```sh
-rsemu snapshot info before.state
-rsemu snapshot hash before.state
-rsemu snapshot diff before.state after.state
-rsemu snapshot extract before.state /clock > clock.bin
+rsemu snapshot info first.state
+rsemu snapshot hash first.state
+rsemu snapshot diff first.state resumed.state
+rsemu snapshot extract first.state /clock > clock.bin
 ```
 
 These commands read the native container without booting the machine.

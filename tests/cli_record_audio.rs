@@ -12,8 +12,8 @@
 //!    of audio, within the rounding a rational device rate and an integer host
 //!    rate imply. This is not free for a console: a `gb.apu`'s output ring holds
 //!    8 192 frames — a quarter of a second — and `RING_FRAMES` is a `const` with
-//!    no property behind it, so the whole-run ring the NES uses is not available
-//!    and the run has to be drained as it goes.
+//!    no property behind it, so recordings can easily outlast the device buffer
+//!    and the host must drain it regularly.
 //!
 //! 2. **Draining as it goes does not change the machine.** The same run,
 //!    recorded and not recorded, reaches the same state hash. That is the

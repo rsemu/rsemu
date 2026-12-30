@@ -190,3 +190,36 @@ fn an_interrupted_run_still_writes_its_save() {
     assert_eq!(save[0], 1);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn resuming_a_snapshot_leaves_the_later_battery_save_alone() {
+    let dir = scratch("resume");
+    let cart = cartridge(&dir);
+    let save = dir.join("bump.sav");
+    let checkpoint = dir.join("first.snap");
+    let path = checkpoint.to_str().unwrap();
+    let (code, stderr) = run_cart(&cart, &["--save-state", path]);
+    assert_eq!(code, Some(0), "{stderr}");
+    let (code, stderr) = run_cart(&cart, &[]);
+    assert_eq!(code, Some(0), "{stderr}");
+    let later = std::fs::read(&save).unwrap();
+    assert_eq!(later[0], 2);
+    let (code, stderr) = run_cart(&cart, &["--load-state", path]);
+    assert_eq!(code, Some(0), "{stderr}");
+    assert_eq!(std::fs::read(&save).unwrap(), later);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn output_files_cannot_overwrite_the_cartridge() {
+    let dir = scratch("cart-alias");
+    let cart = cartridge(&dir);
+    let before = std::fs::read(&cart).unwrap();
+    for option in ["--record-audio", "--record-input", "--save-state"] {
+        let (code, stderr) = run_cart(&cart, &[option, cart.to_str().unwrap(), "--no-nvram"]);
+        assert_eq!(code, Some(2), "{stderr}");
+        assert!(stderr.contains("would overwrite input"), "{stderr}");
+        assert_eq!(std::fs::read(&cart).unwrap(), before);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
