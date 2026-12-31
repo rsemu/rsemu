@@ -366,10 +366,8 @@ pub extern "C" fn rsemu_input_reserve(len: usize) -> *mut u8 {
 /// Address of the output buffer: whatever the last call that returned a length
 /// left there.
 ///
-/// Valid until the next call that writes output, which is any of
-/// [`rsemu_machine_name`], [`rsemu_machine_media`], [`rsemu_console_read`],
-/// [`rsemu_save`], [`rsemu_nvram_name`], [`rsemu_nvram_read`] and
-/// [`rsemu_error`].
+/// Valid until the next call that writes output, including catalog text
+/// and machine definitions, console reads, snapshots, NVRAM and errors.
 #[unsafe(no_mangle)]
 pub extern "C" fn rsemu_output_ptr() -> *const u8 {
     with_state(|state| state.output.as_ptr())
@@ -419,6 +417,39 @@ pub extern "C" fn rsemu_machine_summary(index: u32) -> usize {
         state.output.clear();
         if let Some(entry) = catalog_entry(index) {
             state.output.extend_from_slice(entry.summary.as_bytes());
+        }
+        state.output.len()
+    })
+}
+
+/// Copy the catalog's original UTF-8 `.machine` file to the output buffer.
+/// Returns its byte length or zero with [`rsemu_error`]. No boot is required,
+/// and neither staged media nor the live machine contributes to this file.
+#[unsafe(no_mangle)]
+pub extern "C" fn rsemu_machine_source(index: u32) -> usize {
+    machine_definition(index, false)
+}
+
+/// Like [`rsemu_machine_source`], in the lossless JSON format used by
+/// `rsemu convert --json`. Projection runs only when requested.
+#[unsafe(no_mangle)]
+pub extern "C" fn rsemu_machine_json(index: u32) -> usize {
+    machine_definition(index, true)
+}
+
+fn machine_definition(index: u32, json: bool) -> usize {
+    with_state(|state| {
+        state.output.clear();
+        let Some(entry) = catalog_entry(index) else {
+            return fail(state, "no machine with that index in this build") as usize;
+        };
+        if json {
+            match crate::machine::projection::to_json(entry.name, entry.source) {
+                Ok(text) => state.output = text.into_bytes(),
+                Err(error) => return fail(state, error) as usize,
+            }
+        } else {
+            state.output.extend_from_slice(entry.source.as_bytes());
         }
         state.output.len()
     })
@@ -2299,6 +2330,28 @@ mod tests {
         }
         // One past the end is an empty answer, not a panic.
         assert_eq!(rsemu_machine_name(count), 0);
+    }
+
+    #[test]
+    fn catalog_downloads_round_trip_without_booting() {
+        let _one = ONE_MACHINE.lock();
+        let count = rsemu_machine_count();
+        for index in 0..count {
+            let entry = catalog_entry(index).unwrap();
+            assert_eq!(rsemu_machine_source(index), entry.source.len());
+            assert_eq!(out(), entry.source);
+            let len = rsemu_machine_json(index);
+            let json = out();
+            assert_eq!(len, json.len());
+            let source = crate::machine::projection::from_json(entry.name, &json).unwrap();
+            assert_eq!(source, entry.source);
+        }
+        for export in [rsemu_machine_source, rsemu_machine_json] {
+            assert_eq!(export(count), 0);
+            assert!(out().is_empty());
+            assert!(rsemu_error() > 0);
+            assert!(out().contains("index"));
+        }
     }
 
     /// Whatever the output buffer holds, as a string.

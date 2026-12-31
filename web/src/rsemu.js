@@ -117,6 +117,20 @@ export class Rsemu {
     return out;
   }
 
+  /** Original catalog source, independent of the current boot and any staged media. */
+  machineSource(index) {
+    const len = this.e.rsemu_machine_source(index);
+    if (!len) throw new Error(this.error());
+    return this.text(len);
+  }
+
+  /** Lossless, editable JSON in the CLI's machine format. Generated on demand. */
+  machineJson(index) {
+    const len = this.e.rsemu_machine_json(index);
+    if (!len) throw new Error(this.error());
+    return this.text(len);
+  }
+
   /**
    * Every media slot machine `index` declares, in the module's order.
    *

@@ -590,6 +590,32 @@ function onDrop(event) {
   else takeFile(file);
 }
 
+function download(file, name) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadDefinition(format) {
+  const machine = entry.value;
+  if (!machine) return;
+  try {
+    const json = format === "json";
+    const text = json
+      ? session.emu.machineJson(machine.index)
+      : session.emu.machineSource(machine.index);
+    const type = json ? "application/json" : "text/plain;charset=utf-8";
+    const name = `${machine.name}.${format}`;
+    download(new Blob([text], { type }), name);
+    say(`Downloaded ${name}. It contains the board definition only.`);
+  } catch (e) {
+    say(String(e?.message ?? e), true);
+  }
+}
+
 // -- save states ------------------------------------------------------------
 
 function saveState(raw = false) {
@@ -603,13 +629,8 @@ function saveState(raw = false) {
     say(String(e?.message ?? e), true);
     return;
   }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
   const name = running.value?.machine.name ?? "rsemu";
-  a.download = `${name}-${new Date().toISOString().replace(/[:.]/g, "-")}.rsemustate`;
-  a.click();
-  URL.revokeObjectURL(url);
+  download(file, `${name}-${new Date().toISOString().replace(/[:.]/g, "-")}.rsemustate`);
   say(`Saved ${bytes(file.size)} at state hash ${stats.value.hash}. Nothing was uploaded.`);
 }
 
@@ -936,6 +957,12 @@ function onHotkey(action) {
                   </optgroup>
                 </template>
               </select>
+            </div>
+
+            <div v-if="entry" class="row" role="group" :aria-label="`Download ${entry.name} definition`">
+              <span class="hint">Download definition</span>
+              <button class="btn" type="button" @click="downloadDefinition('machine')">.machine</button>
+              <button class="btn" type="button" @click="downloadDefinition('json')">JSON</button>
             </div>
 
             <fieldset v-if="builtins.length || needsMedia" class="images">

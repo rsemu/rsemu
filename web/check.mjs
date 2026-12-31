@@ -403,6 +403,30 @@ check(emu.echo(0xdeadbeef) === 0xdeadbeef, "echo round-trips");
 
 const machines = emu.machines();
 console.log(`  machines: ${machines.map((m) => m.name).join(", ") || "(none)"}`);
+for (const read of [() => emu.machineSource(machines.length), () => emu.machineJson(machines.length)]) {
+  let refused = false;
+  try {
+    read();
+  } catch (e) {
+    refused = /index/.test(e.message);
+  }
+  check(refused, "an out-of-range definition request reports the bad index");
+}
+
+// Use the browser's own JSON parser. Joining all the leaves must reproduce
+// the source byte for byte, including comments, before any machine boots.
+function sourceText(value) {
+  if (typeof value === "string") return value;
+  return Object.values(value).map(sourceText).join("");
+}
+for (const m of machines) {
+  const source = emu.machineSource(m.index);
+  const body = JSON.parse(emu.machineJson(m.index))["rsemu.machine.v1"];
+  check(
+    source.length > 0 && Array.isArray(body) && sourceText(body) === source,
+    `${m.name} definition and JSON agree without media`,
+  );
+}
 if (machines.length === 0) {
   // The `--features wasm` build is the boundary and nothing else, and it is
   // the one CI compiles every commit. Everything above still applies to it;
@@ -450,6 +474,9 @@ if (nes) {
   check(emu.audioSetRate(44100) && emu.audioRate === 44100, "the page can set the output rate");
   emu.audioConsume(emu.audioFrames());
   const before = emu.stateHash();
+  emu.machineSource(nes.index);
+  emu.machineJson(nes.index);
+  check(before === emu.stateHash(), "exporting definitions leaves the running machine alone");
   emu.runFrames(30);
   const heard = emu.audioFrames();
   check(heard > 20000, `half a second produced ${heard} frames of audio at 44.1 kHz`);

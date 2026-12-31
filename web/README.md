@@ -36,6 +36,22 @@ is at <https://github.com/rsemu/rsemu>.
 | `check.mjs` | the same module and the same built site, verified headlessly |
 | `scripts/licenses.mjs` | asserts every bundled npm package is permissive |
 
+## Download a board definition
+
+Choose a board in **Catalog** and select **.machine** for its original source
+or **JSON** for an editable copy that preserves comments and formatting.
+Both downloads work before boot and always follow the picker, even while
+another machine runs. They contain no uploaded media or live machine state.
+The JavaScript methods `machineSource(index)` and `machineJson(index)` return
+the same text on demand.
+
+To check an edited definition with the native CLI and see its wiring, run
+
+```sh
+rsemu convert apple1.json --machine > edited.machine
+rsemu validate edited.machine --wires
+```
+
 ## Build and serve
 
 ```sh
