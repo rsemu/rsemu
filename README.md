@@ -92,6 +92,42 @@ command or input. This compares the stored bytes. Only loading a snapshot
 checks device-specific payloads and applies migrations. For browser saves,
 use **Export raw** to obtain a native file.
 
+## Inspecting input recordings
+
+```sh
+printf 'key 0x61 down\nrun 1ms\nsave-input first.rpl\nkey 0x61 up\nrun 1ms\nquit\n' |
+  rsemu monitor apple1 --record-input full.rpl
+rsemu input info full.rpl
+rsemu input list full.rpl --channel input:mon --limit 10 --decode
+rsemu input extract full.rpl 0 > first-event.bin
+rsemu input slice full.rpl --until 1ms > before.rpl
+rsemu input diff first.rpl before.rpl
+```
+
+These commands validate the entire log, including events beyond a filter.
+`info` reports per-channel counts and payload sizes. `list` shows the original
+zero-based event indices. Add `--decode` to display key and pointer values
+on input channels. `extract` writes one raw payload. A recording can
+contain typed text and network traffic. Keep it and any extracted bytes private.
+
+`slice` writes a replay file to stdout with the original machine shape, event
+order and timestamps. Redirect it to a **different file**. Both `list` and
+`slice` accept `--channel kind:name`, an inclusive `--from`, an exclusive
+`--until` and a `--limit` on matching events. Removing input can change guest
+execution. Repeat the same initial conditions and use the same frontend
+to replay its channels, for example `rsemu monitor apple1 --replay-input full.rpl`.
+
+Times accept durations down to picoseconds or an exact `@count` from
+`input list` or the monitor's `time raw`. A count is in 2⁻⁶⁴ seconds.
+These values also work with `run --until` and the monitor's `until`.
+The nanoseconds shown alongside each event are rounded for display.
+
+`diff` compares the machine shapes and reports the first differing event,
+including a differing payload offset. It exits with 0 for matching logs,
+1 for a difference and 2 for an invalid command or input. Regular file
+saves with `--record-input` or `save-input` replace the old recording through
+a temporary file in the destination directory.
+
 ## What it runs
 
 Each board's `.machine` file lives in the `machines/` directory of the

@@ -304,3 +304,28 @@ fn offline_hash_matches_run_summary_and_hashing_is_optional() {
             .success()
     );
 }
+
+#[cfg(feature = "machine-apple1")]
+#[test]
+fn a_picosecond_and_the_corresponding_raw_deadline_reach_the_same_state() {
+    let files = Files::new("clock");
+    for (flag, value, file) in [
+        ("--for", "1ps", "ps"),
+        ("--until", "@18446744", "ticks"),
+        ("--until", "@0", "initial"),
+    ] {
+        let out = files.run(&[
+            "run",
+            "apple1",
+            "--headless",
+            flag,
+            value,
+            "--save-state",
+            file,
+        ]);
+        assert!(out.status.success(), "{out:?}");
+    }
+    let read = |file: &str| std::fs::read(files.0.join(file)).unwrap();
+    assert_eq!(read("ps"), read("ticks"));
+    assert_ne!(read("ps"), read("initial"));
+}

@@ -26,6 +26,8 @@ use rsemu_core::sched::ThreadingMode;
 use rsemu_core::sync::{Global, GlobalGuard, LockRank};
 use rsemu_host::terminal::Terminal;
 
+#[path = "rsemu/input.rs"]
+mod input;
 #[path = "rsemu/snapshot.rs"]
 mod snapshot;
 
@@ -47,6 +49,14 @@ COMMANDS:
     snapshot hash <file>  Print the regression hash of a native snapshot
     snapshot extract <file> <path>
                           Write one stored chunk payload to stdout
+    input info <file>     Summarize input events by channel and guest time
+    input list <file> [filters]
+                          List indices, delivery times, channels and sizes
+    input diff <a> <b>    Compare machine shapes and find the first differing event
+    input extract <file> <index>
+                          Write one event payload to stdout (indices start at 0)
+    input slice <file> [filters]
+                          Write a filtered recording to stdout. See input --help
     convert <machine>   Convert a machine file between its text and JSON forms
 
 RUN OPTIONS:
@@ -163,7 +173,8 @@ RUN OPTIONS:
     --until <time>      Stop at an absolute virtual time, e.g. 2s. Useful
                         with --load-state to match an uninterrupted run.
                         A time already reached advances by zero. Choose one
-                        of --for and --until.
+                        of --for and --until. Both take units down to ps
+                        or an exact @count from input list or time raw.
     --console <name>    Attach this terminal to a named character port. A
                         machine that opens exactly one is picked up on its own,
                         so `rsemu run apple1` is interactive already
@@ -256,7 +267,8 @@ RUN OPTIONS:
                         a network port -- is recorded, and a board with an
                         input nothing can record refuses to build rather than
                         producing a log with a stream missing. Needs
-                        deterministic threading, because nothing else replays
+                        deterministic threading. Saving to regular files
+                        needs room for a temporary file in the same directory.
     --replay-input <f>  Drive the machine from <f> instead of from the keyboard
                         or the network, at the instants it records. Live input
                         is discarded, so the run is the recorded one, bit for
@@ -384,6 +396,7 @@ fn main() -> ExitCode {
             Some(code) => code,
             None => describe(args.get(1).map(String::as_str)),
         },
+        "input" => input::command(&args[1..]),
         "snapshot" => snapshot::command(&args[1..]),
         "run" => run(&args[1..]),
         #[cfg(feature = "gdb")]
@@ -1403,14 +1416,7 @@ fn write_input_log(args: &RunArgs, recorder: Option<&Arc<Recorder>>) -> bool {
         eprintln!("rsemu: --record-input {path}: no recorder was attached to this machine");
         return false;
     };
-    let bytes = match recorder.log().encode() {
-        Ok(bytes) => bytes,
-        Err(e) => {
-            eprintln!("rsemu: --record-input {path}: {e}");
-            return false;
-        }
-    };
-    if let Err(e) = std::fs::write(path, bytes) {
+    if let Err(e) = rsemu_host::recording::save(recorder, path) {
         eprintln!("rsemu: --record-input {path}: {e}");
         return false;
     }
@@ -3546,9 +3552,8 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             }
             "--for" | "--until" => {
                 let text = value(arg)?;
-                let d = rsemu_core::props::parse_duration(&text)
-                    .map_err(|e| format!("{arg} {text}: {e}"))?;
-                let time = GlobalTime::from_nanos(d.as_picos() / 1_000);
+                let time =
+                    rsemu_host::time::parse(&text).map_err(|e| format!("{arg} {text}: {e}"))?;
                 let absolute = arg == "--until";
                 if out
                     .limit

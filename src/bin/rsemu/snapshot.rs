@@ -133,7 +133,7 @@ fn diff(out: &mut dyn Write, a: &StateReader<'_>, b: &StateReader<'_>) -> io::Re
 
 /// Large RAM chunks often differ in just a few bytes. Compare whole
 /// blocks at slice speed and walk only the first unequal block bytewise.
-fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
+pub(super) fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
     const BLOCK: usize = 4096;
     let common = a.len().min(b.len());
     for (i, (x, y)) in a[..common]
