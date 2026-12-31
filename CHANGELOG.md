@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.52](https://github.com/rsemu/rsemu/compare/v0.0.51...v0.0.52) - 2026-12-31
+
+### Added
+
+- *(cli)* find board mappings by address and address space
+- *(web)* export catalog boards as machine source and lossless JSON
+- *(cli)* inspect both ends of a selected device or pin connection
+- *(cli)* merge input recordings in stable guest time order
+- *(cli)* draw resolved clocks, mappings and wires in Graphviz
+- *(cli)* validate and inspect expanded machines without booting
+- *(cli)* page through matching input events and slice validated recording ranges
+- *(machine)* round-trip editable machine descriptions through JSON
+- *(cli)* inspect, compare and slice input recordings at exact guest times
+
+### Fixed
+
+- require the released CPU and ESP32 checkpoint fixes
+- *(ci)* classify machine JSON projection with the frontend catalog
+
+### Other
+
+- *(pc)* rendezvous at guest stores in the parallel SMP test
+- *(cli)* allow early argument rejection before reading the board
+- record ARM and x86 measurements, replay costs and current conformance counts
+
 ## [0.0.51](https://github.com/rsemu/rsemu/compare/v0.0.50...v0.0.51) - 2026-12-30
 
 ### Added
