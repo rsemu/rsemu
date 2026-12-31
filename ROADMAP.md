@@ -21,10 +21,10 @@ This roadmap defines the architecture, the phase order, and the acceptance gate
 for each phase. It is written to be executed top-to-bottom; every phase ships
 something a person can actually run (§2).
 
-## Current status (2026-12-14)
+## Current status (2026-12-31)
 
-The split is complete. The CLI and browser frontend compose **44 independently
-published libraries**. The all-feature CLI lists **82 machines**, including
+The split is complete. The CLI and browser frontend compose **46 independently
+published libraries**. The all-feature CLI lists **100 machines**, including
 synthetic boards. See [crate ownership](#3-crate-shape), [conformance and SMP
 results](docs/status.md) and [performance measurements](docs/testing/performance-2026-12.md).
 

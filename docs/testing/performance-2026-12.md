@@ -1,8 +1,116 @@
 # Emulator performance in December 2026
 
-All runs used Rust 1.100.0 on a shared Linux x86-64 host with an AMD Ryzen
-Threadripper 9970X. Timings vary with load. The [reference benchmarks](../bench-host.md)
+Runs used a shared Linux x86-64 host with an AMD Ryzen Threadripper 9970X.
+The December 31 measurements used Rust 1.101.0 and the earlier runs used
+Rust 1.100.0. Timings vary with load. The [reference benchmarks](../bench-host.md)
 use their own workloads. These measurements leave the QEMU comparison open.
+
+## ARM, x86 and input recording, December 31
+
+### ARM user space
+
+[Issue #333](https://github.com/rsemu/rsemu/issues/333) concerns ARM Linux
+programs built for Thumb-2. The A-profile translator can now keep a preload
+or a nonblocking hint inside a block. It also uses independent 1 KiB entries
+for native data accesses. This matters when adjacent pages have different
+mappings or permissions. A core on permanently shared memory still uses
+the slower path that observes the shared exclusive monitor.
+
+The first two rows isolate the memory change from ARM 0.4.28 and JIT 0.2.7
+to ARM 0.4.29 and JIT 0.2.8. The last row isolates hint handling using the
+same new benchmark on both builds, before and after
+[the hint change](https://github.com/rsemu/rsemu-cpu-arm/commit/c163e02).
+Each cell is the median of 12 process runs in alternating order, in millions
+of guest instructions per second. Guest fingerprints and cycle counts matched.
+
+| arm32_dispatch kernel | Earlier | Updated |
+|---|---:|---:|
+| mmu-v5 | 174.24 | 245.10 |
+| mmu-v7 | 170.38 | 220.41 |
+| t2-hints | 26.39 | 382.26 |
+
+The last kernel puts a preload and an alignment NOP in every iteration.
+It measures the cost of repeatedly leaving translated code. Other kernels
+did not get that speedup. Across five controls, Callgrind counts in the
+CPU budget loop changed by less than 0.002% with hint handling. Timings
+varied more. In a longer 20-pair control the median for `t2-mem` fell
+from 238.23 to 208.59 million guest instructions per second.
+
+To run these kernels from the updated ARM repository, use
+
+```sh
+for name in mmu-v5 mmu-v7; do
+    cargo bench --all-features --bench arm32_dispatch -- \
+        --engine jit-host --only "$name" --stats --insns 3500000 --reps 9
+done
+cargo bench --all-features --bench arm32_dispatch -- \
+    --engine jit-host --only t2-hints --stats --insns 3200000 --reps 3
+```
+
+For a guest-level check, two release builds of nixvm 0.1.2 ran the same
+Alpine armv7 BusyBox programs offline with `NIXVM_CPUS=1` and `--jit`.
+The earlier build used ARM 0.4.28, JIT 0.2.7 and core 0.2.17. The updated
+build used [ARM ca54393](https://github.com/rsemu/rsemu-cpu-arm/commit/ca54393),
+JIT 0.2.8 and core 0.2.19. These are median CPU seconds over 14 alternating
+pairs. Each program read the same 9,280,000 bytes, compressed for the
+gzip test. Each result was checked against the input on the host.
+
+| BusyBox program | Earlier | Updated |
+|---|---:|---:|
+| sha256sum | 2.240 | 1.412 |
+| gzip -dc | 1.661 | 1.374 |
+| wc -l | 2.699 | 1.814 |
+
+A separate Debian armhf check used `apt-get -s --no-install-recommends
+install build-essential autoconf` against a local reduced package index.
+All 12 pairs produced the same 49-package plan. Median CPU time changed
+from 23.17 to 22.36 seconds. This simulation excludes downloads, unpacking
+and installation. The Alpine results cannot predict end-to-end install time.
+
+### x86 interpreter
+
+For [issue #336](https://github.com/rsemu/rsemu/issues/336), the following
+table compares x86 0.4.13 with
+[x86 49108f4](https://github.com/rsemu/rsemu-cpu-x86/commit/49108f4).
+These are inclusive Callgrind host instructions in `X86::run_budget` per
+guest instruction. Smaller counts mean less host work in this loop.
+Neither wall time nor another emulator is measured here.
+
+| World and kernel | Earlier | Updated |
+|---|---:|---:|
+| long64/load-heavy | 755.07 | 714.08 |
+| long64/call-ret | 780.86 | 745.87 |
+| long64/alu-loop | 587.89 | 534.33 |
+| paged32/memcpy | 650.04 | 600.61 |
+| prot32/branchy | 551.17 | 498.85 |
+
+Build with `cargo bench --all-features --bench x86_dispatch --no-run`
+in the x86 repository. Set `bench` to the printed executable path and run
+one row per process. The warm-up and the single timed run each execute
+one million guest instructions, so divide the inclusive count by two million.
+
+```sh
+valgrind --tool=callgrind --callgrind-out-file=load.cg \
+    "$bench" --interp --path budget --only long64/load-heavy --insns 1000000 --reps 1
+callgrind_annotate --inclusive=yes load.cg
+```
+
+### Input recordings
+
+Core 0.2.18 introduced borrowed input events. `rsemu input slice` can
+validate the recording and copy ranges of the original bytes without
+building a second owned log. For a 700,000-event file of 42,700,291 bytes,
+12 paired runs gave the following process medians. The output files
+matched byte for byte, including events with identical timestamps.
+
+| Events retained | Earlier CPU ms | Updated CPU ms | Earlier peak KiB | Updated peak KiB |
+|---|---:|---:|---:|---:|
+| All | 195.17 | 54.44 | 221,296 | 48,210 |
+| Every other event | 92.64 | 48.27 | 134,776 | 53,890 |
+| None | 34.03 | 34.99 | 47,824 | 48,272 |
+
+The input file stays in memory. Alternating channels require an additional
+range per retained event. Even an empty selection checks the whole file.
 
 ## Wired SPI and Cortex-M interrupt checks, December 21
 

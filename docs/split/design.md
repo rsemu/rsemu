@@ -1,6 +1,6 @@
 # Splitting `rsemu` into per-family crates: design
 
-**Current status (2026-12-13).** All 44 family crates are published and
+**Current status (2026-12-31).** All 46 family crates are published and
 maintained independently. Version 0.0.33 was the last monolith. The
 frontend imports the family crates directly. The legacy re-exports
 ended with the 0.0.36 transition release. See [§16.5](#165-frontend-migration)
