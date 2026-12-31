@@ -1,0 +1,108 @@
+//! Static inspection should work with only the core device classes.
+
+#![cfg(feature = "cli")]
+
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
+
+fn validate(args: &[&str], text: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_rsemu"))
+        .arg("validate")
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(text.as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap()
+}
+
+const BOARD: &str = r#"machine "sample" {
+    param bytes = 256
+    osc master = 315000000/22 Hz
+    space bus { width = 16 }
+    object rom "rom" { size = bytes, image = "bios" }
+    object extra "rom" { size = bytes, image = "extra?" }
+    object ram "ram" { size = bytes }
+    map bus 0 size bytes = split(rom, ram)
+    map bus 0x8000 size 0x100 = mirror(alias(extra, 0x10))
+    object a "wire.not" {}
+    object b "wire.not" {}
+    wire vcc -> a.in
+    wire a.out -> b.in
+}"#;
+
+#[test]
+fn a_resolved_board_needs_no_media_for_static_checks() {
+    let out = validate(&["-", "--all", "-p", "bytes=4K"], BOARD);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    for part in [
+        "passed static checks",
+        "media \"bios\"  --bios <file>",
+        "optional media \"extra\"  --media extra=<file>",
+        "osc master = 157500000/11 Hz",
+        "object rom \"rom\"",
+        "map bus 0x0 size 0x1000 = split(rom, ram)",
+        "map bus 0x8000 size 0x100 = mirror(alias(extra, 0x10))",
+        "wire a.out -> b.in",
+        "wire vcc -> a.in",
+    ] {
+        assert!(text.contains(part), "missing {part:?} from {text}");
+    }
+    let out = validate(&["-", "--map"], BOARD);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("map bus 0x0 size 0x100 = split(rom, ram)"));
+    assert!(!text.contains("object rom") && !text.contains("wire a.out"));
+}
+
+#[test]
+fn invalid_descriptions_point_to_the_source_before_any_listing() {
+    for bad in [
+        BOARD.replace("wire.not", "missing.class"),
+        BOARD.replace("0x8000", "0xff80"),
+        BOARD.replace("b.in", "b.bad"),
+        BOARD.replace("wire a.out", "wire nope.out"),
+    ] {
+        let out = validate(&["-", "--all"], &bad);
+        assert_eq!(out.status.code(), Some(1), "{out:?}");
+        assert!(out.stdout.is_empty());
+        let error = String::from_utf8(out.stderr).unwrap();
+        assert!(error.contains("<stdin>:") && error.contains('^'), "{error}");
+    }
+}
+
+#[test]
+fn validation_distinguishes_bad_arguments_from_board_errors() {
+    for args in [
+        &[][..],
+        &["-", "-p"],
+        &["-", "-p", "no-value"],
+        &["-", "--run"],
+    ] {
+        let out = validate(args, "");
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+        assert!(!out.stderr.is_empty());
+    }
+    assert!(validate(&["--help"], "").status.success());
+}
+
+#[cfg(feature = "machine-apple1")]
+#[test]
+fn a_board_name_and_run_parameter_select_the_expanded_map() {
+    let out = validate(&["apple1", "--param", "ram=8K", "--map"], "");
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("map cpubus 0x0 size 0x2000 = wram")
+    );
+}

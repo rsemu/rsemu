@@ -48,7 +48,7 @@ exclude = [
 
 [dependencies]
 # Emulation framework, machine language and host interfaces.
-rsemu-core = { version = "0.2.18", default-features = false }
+rsemu-core = { version = "0.2.19", default-features = false }
 
 # Soft floating point (IEEE 754 binary32/64, x87 extended).
 rsemu-float = { version = "0.2.5", default-features = false, optional = true }
@@ -93,7 +93,7 @@ rsemu-cpu-m68k = { version = "0.2.2", default-features = false, optional = true 
 rsemu-cpu-riscv = { version = "0.2.5", default-features = false, optional = true }
 
 # x86 (16/32/64-bit) CPU core.
-rsemu-cpu-x86 = { version = "0.4.14", default-features = false, optional = true }
+rsemu-cpu-x86 = { version = "0.4.15", default-features = false, optional = true }
 
 # ARM CPU cores (A64, A-profile AArch32, v6-M/v7-M/v8-M).
 rsemu-cpu-arm = { version = "0.4.29", default-features = false, optional = true }
@@ -130,7 +130,7 @@ rsemu-dev-stm32 = { version = "0.3.9", default-features = false, optional = true
 rsemu-dev-rp2 = { version = "0.2.5", default-features = false, optional = true }
 
 # ESP32 and ESP32-S3 peripherals and boards.
-rsemu-dev-esp32 = { version = "0.2.13", default-features = false, optional = true }
+rsemu-dev-esp32 = { version = "0.2.15", default-features = false, optional = true }
 
 # Kendryte K210 peripherals and boards.
 rsemu-dev-k210 = { version = "0.2.4", default-features = false, optional = true }

@@ -32,6 +32,8 @@ mod convert;
 mod input;
 #[path = "rsemu/snapshot.rs"]
 mod snapshot;
+#[path = "rsemu/validate.rs"]
+mod validate;
 
 const USAGE: &str = "\
 rsemu — a multiplatform emulator built bottom-up on a generic framework
@@ -59,6 +61,9 @@ COMMANDS:
                           Write one event payload to stdout (indices start at 0)
     input slice <file> [filters]
                           Write a filtered recording to stdout. See input --help
+    validate <machine|-> [-p name=value] [--all]
+                          Check a board without loading media or running it.
+                          See validate --help for individual listings.
     convert <machine|-> [--json | --machine]
                           Convert machine source to JSON or back, retaining comments.
                           Use - for stdin. Output goes to stdout.
@@ -365,6 +370,15 @@ fn media_flag(slot: &str) -> String {
     }
 }
 
+fn parameter(spec: &str) -> Result<(&str, &str), String> {
+    spec.split_once('=')
+        .ok_or_else(|| format!("-p wants <name>=<value>, got `{spec}`"))
+}
+
+fn read_stdin() -> Result<String, String> {
+    std::io::read_to_string(std::io::stdin().lock()).map_err(|e| format!("cannot read stdin: {e}"))
+}
+
 fn main() -> ExitCode {
     // Hand-rolled argument parsing: the dependency policy has no room for a
     // CLI crate, and the surface is small enough that it does not need one.
@@ -417,6 +431,7 @@ fn main() -> ExitCode {
         // says which feature to rebuild with rather than "unknown command" —
         // the same rule `--trace` and `host::media`'s missing schemes follow.
         "monitor" => monitor_command(&args[1..]),
+        "validate" => validate::command(&args[1..]),
         "convert" => convert::command(&args[1..]),
         other => {
             eprintln!("rsemu: unknown command `{other}`\n");
@@ -855,18 +870,12 @@ fn run(args: &[String]) -> ExitCode {
     // rather than discovered inside `realize`. A description that does not
     // resolve fails here with the report the build would have given: the same
     // text, the same `file:line:col`, the same caret.
-    let (named, optional) = match rsemu_core::machine::resolve_file_with(
-        &name,
-        &source,
-        &mut &options.includes,
-        &options.resolve,
-    ) {
-        Ok(resolved) => (
-            rsemu_core::machine::media_slots(&resolved, registry),
-            rsemu_core::machine::optional_media_slots(&resolved, registry),
-        ),
+    let plan = match rsemu_core::machine::MachinePlan::resolve(&name, &source, &options) {
+        Ok(plan) => plan,
         Err(e) => return fail(&e),
     };
+    let named = rsemu_core::machine::media_slots(plan.resolved(), registry);
+    let optional = rsemu_core::machine::optional_media_slots(plan.resolved(), registry);
     // A slot the file marks optional (`image = "sysmem?"`) may be bound and
     // need not be: it counts as named, and never as missing.
     let names = |slot: &str| named.iter().chain(&optional).any(|n| n == slot);
@@ -1003,7 +1012,10 @@ fn run(args: &[String]) -> ExitCode {
         options.realize.recorder = Some(Arc::clone(recorder));
     }
 
-    let mut machine = match rsemu_core::machine::build(&name, &source, registry, &options) {
+    let built = plan.build(registry, &options);
+    // Release the source map and expanded description before the guest runs.
+    drop(plan);
+    let mut machine = match built {
         Ok(m) => m,
         // Front-end failures already carry `file:line:col` and a caret; realize
         // failures name the instance. Either way `{e}` is the whole report.
@@ -3543,9 +3555,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             }
             "-p" | "--param" => {
                 let spec = value(arg)?;
-                let (key, val) = spec
-                    .split_once('=')
-                    .ok_or_else(|| format!("-p wants <name>=<value>, got `{spec}`"))?;
+                let (key, val) = parameter(&spec)?;
                 out.params.push((key.to_string(), val.to_string()));
             }
             "--for" | "--until" => {

@@ -159,6 +159,27 @@ Rust tools can call `rsemu::machine::projection::{to_json, from_json}`
 with a diagnostic filename and the input text. Both work with `no_std`
 and `alloc`.
 
+## Checking a machine without booting it
+
+```sh
+rsemu validate apple1 -p ram=8K --map
+rsemu validate esp32 --devices --wires
+rsemu convert board.json --machine | rsemu validate - --all
+```
+
+`validate` resolves the machine using the same parameters and built-in
+includes as `run`. It checks the expanded description against the available
+classes and their schemas, then lists the media slots. The run command
+can supply defaults for some slots. Validation opens no media, creates no
+devices and executes no guest code. A device constructor can still reject
+a setting or an image at startup.
+
+Use `--clocks` for exact oscillator frequencies, `--devices` for object
+names and classes, `--map` for address spaces and mappings, and `--wires`
+for pin connections and supply rails. `--all` combines these listings.
+Mapping addresses and sizes are hexadecimal. The command returns 0 on
+success, 1 for a failed check and 2 for invalid arguments or unreadable input.
+
 ## What it runs
 
 Each board's `.machine` file lives in the `machines/` directory of the

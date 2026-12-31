@@ -20,8 +20,7 @@ pub(super) fn command(args: &[String]) -> ExitCode {
         }
     };
     let input = if path == "-" {
-        std::io::read_to_string(std::io::stdin().lock())
-            .map_err(|e| format!("cannot read stdin: {e}"))
+        super::read_stdin()
     } else if mode.is_some_and(|m| m == "--machine") {
         std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))
     } else {
