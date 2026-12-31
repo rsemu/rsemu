@@ -113,9 +113,13 @@ contain typed text and network traffic. Keep it and any extracted bytes private.
 `slice` writes a replay file to stdout with the original machine shape, event
 order and timestamps. Redirect it to a **different file**. Both `list` and
 `slice` accept `--channel kind:name`, an inclusive `--from`, an exclusive
-`--until` and a `--limit` on matching events. Removing input can change guest
-execution. Repeat the same initial conditions and use the same frontend
-to replay its channels, for example `rsemu monitor apple1 --replay-input full.rpl`.
+`--until`, `--skip` and `--limit`. Skip and limit count matching events in
+that order, so you can select one of several events at the same time.
+For example, `rsemu input slice full.rpl --skip 1 --limit 1 > second.rpl`
+selects the second event. A slice copies contiguous ranges directly from the
+validated recording. Removing input can change guest execution. Repeat the
+same initial conditions and use the same frontend to replay its channels,
+for example `rsemu monitor apple1 --replay-input full.rpl`.
 
 Times accept durations down to picoseconds or an exact `@count` from
 `input list` or the monitor's `time raw`. A count is in 2⁻⁶⁴ seconds.

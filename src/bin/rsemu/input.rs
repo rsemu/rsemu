@@ -5,13 +5,15 @@ use std::io::{self, Write};
 use std::process::ExitCode;
 
 use rsemu_core::clock::GlobalTime;
-use rsemu_core::record::{InputEventRef, InputLog, InputLogReader, LOG_FORMAT_VERSION};
+use rsemu_core::record::{InputEventRef, InputLogReader, LOG_FORMAT_VERSION};
 
 const USAGE: &str = "usage: rsemu input info <file> | diff <a> <b> | extract <file> <index> |
     list <file> [filters] [--decode] | slice <file> [filters]
-filters: [--channel <kind:name>] [--from <time>] [--until <time>] [--limit <count>]
+filters: [--channel <kind:name>] [--from <time>] [--until <time>]
+         [--skip <count>] [--limit <count>]
 Times are durations from zero (e.g. 2ms) or @ followed by an exact raw count.
 The start is inclusive, the end exclusive. Event indices start at zero.
+Skip and limit apply to matching events, in that order.
 Use list --decode to include key and pointer values on input channels.
 extract writes one raw payload and slice writes a replay file to stdout.";
 
@@ -74,37 +76,27 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
             Ok(super::listing(|out| out.write_all(payload)))
         }
         [verb, path, rest @ ..] if verb == "list" || verb == "slice" => {
-            let filter = Filter::parse(rest)?;
+            let mut filter = Filter::parse(rest)?;
             if verb == "slice" && filter.decode {
                 return Err("--decode only applies to input list".into());
             }
             let bytes = read(path)?;
-            let mut events = reader(path, &bytes)?;
+            let events = reader(path, &bytes)?;
             if verb == "slice" {
-                let mut log = InputLog::for_shape(events.shape().clone());
-                while let Some(event) = next(path, &mut events)? {
-                    if log.len() < filter.limit && filter.matches(event) {
-                        log.push(event.into_owned()).map_err(|e| e.to_string())?;
-                    }
-                }
-                let encoded = log.encode().map_err(|e| e.to_string())?;
-                return Ok(super::listing(|out| out.write_all(&encoded)));
+                return slice(path, &bytes, events, filter);
             }
-
             // Validate the complete recording before emitting any output,
             // even for --limit 0 or a caller that closes the pipe early.
             let mut check = events.clone();
             while next(path, &mut check)?.is_some() {}
             Ok(super::listing(|out| {
-                let mut remaining = filter.limit;
                 for (index, event) in events.enumerate() {
-                    if remaining == 0 {
+                    if filter.limit == 0 {
                         break;
                     }
                     let event = event.map_err(io::Error::other)?;
-                    if filter.matches(event) {
+                    if filter.select(event) {
                         describe(out, index, event, filter.decode)?;
-                        remaining -= 1;
                     }
                 }
                 Ok(())
@@ -112,6 +104,44 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
         }
         _ => Err(USAGE.into()),
     }
+}
+
+/// Version 1 has an independent header, self-contained tagged events
+/// with absolute timestamps and an end marker. Copy runs of retained
+/// bytes directly from the validated file. No payload or channel copy,
+/// even for a slice that keeps the entire recording.
+fn slice(
+    path: &str,
+    bytes: &[u8],
+    mut events: InputLogReader<'_>,
+    mut filter: Filter<'_>,
+) -> Result<ExitCode, String> {
+    const { assert!(LOG_FORMAT_VERSION == 1) };
+    // Keep one borrowed span per contiguous run. A single interval
+    // uses at most three, including the header and end marker.
+    let mut spans = Vec::new();
+    let mut start = 0;
+    loop {
+        let at = InputLogReader::position(&events);
+        let Some(event) = next(path, &mut events)? else {
+            spans.push(&bytes[start..]);
+            break;
+        };
+        if !filter.select(event) {
+            if at > start {
+                spans.push(&bytes[start..at]);
+            }
+            start = InputLogReader::position(&events);
+        }
+    }
+    // Only start writing once the reader has validated the entire file.
+    Ok(super::listing(|out| {
+        let mut writer = io::BufWriter::new(out);
+        for span in spans {
+            writer.write_all(span)?;
+        }
+        writer.flush()
+    }))
 }
 
 fn plural(count: usize) -> &'static str {
@@ -278,6 +308,7 @@ struct Filter<'a> {
     channel: Option<(&'a str, &'a str)>,
     from: GlobalTime,
     until: Option<GlobalTime>,
+    skip: usize,
     limit: usize,
     decode: bool,
 }
@@ -285,6 +316,7 @@ struct Filter<'a> {
 impl<'a> Filter<'a> {
     fn parse(mut args: &'a [String]) -> Result<Self, String> {
         let (mut channel, mut from, mut until, mut limit) = (None, None, None, None);
+        let mut skip = None;
         let mut decode = false;
         while let [flag, tail @ ..] = args {
             if flag == "--decode" && !decode {
@@ -301,6 +333,13 @@ impl<'a> Filter<'a> {
                 }
                 "--from" if from.is_none() => from = Some(rsemu_host::time::parse(value)?),
                 "--until" if until.is_none() => until = Some(rsemu_host::time::parse(value)?),
+                "--skip" if skip.is_none() => {
+                    skip = Some(
+                        value
+                            .parse::<usize>()
+                            .map_err(|_| "--skip expects a non-negative count")?,
+                    )
+                }
                 "--limit" if limit.is_none() => {
                     limit = Some(
                         value
@@ -320,16 +359,27 @@ impl<'a> Filter<'a> {
             channel,
             from,
             until,
+            skip: skip.unwrap_or(0),
             limit: limit.unwrap_or(usize::MAX),
             decode,
         })
     }
 
-    fn matches(&self, event: InputEventRef<'_>) -> bool {
-        event.at >= self.from
-            && self.until.is_none_or(|end| event.at < end)
-            && self
+    fn select(&mut self, event: InputEventRef<'_>) -> bool {
+        if self.limit == 0
+            || event.at < self.from
+            || self.until.is_some_and(|end| event.at >= end)
+            || self
                 .channel
-                .is_none_or(|pair| pair == (event.kind, event.name))
+                .is_some_and(|pair| pair != (event.kind, event.name))
+        {
+            return false;
+        }
+        if self.skip != 0 {
+            self.skip -= 1;
+            return false;
+        }
+        self.limit -= 1;
+        true
     }
 }

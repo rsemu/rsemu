@@ -211,3 +211,42 @@ fn key_and_pointer_values_are_opt_in_and_specific_to_input_channels() {
     assert!(text.contains("unknown input event"));
     session.run(&["slice", "first log", "--decode"], 2);
 }
+
+#[test]
+fn skip_counts_matches_and_a_slice_can_join_separate_ranges() {
+    let log = sample();
+    let session = Session::new("skip", &log);
+    for verb in ["list", "slice"] {
+        let bytes = session.run(
+            &[
+                verb,
+                "first log",
+                "--limit",
+                "1",
+                "--channel",
+                "pad:1",
+                "--skip",
+                "1",
+            ],
+            0,
+        );
+        if verb == "list" {
+            assert!(bytes.starts_with(b"#2 @"));
+            assert_eq!(bytes.iter().filter(|&&b| b == b'\n').count(), 1);
+        } else {
+            let slice = InputLog::decode(&bytes).unwrap();
+            assert_eq!(slice.shape(), log.shape());
+            assert_eq!(slice.events(), &log.events()[2..3]);
+        }
+        session.run(&[verb, "first log", "--skip", "-1"], 2);
+        session.run(&[verb, "first log", "--skip", "1", "--skip", "2"], 2);
+    }
+    let bytes = session.run(&["slice", "first log", "--channel", "pad:1"], 0);
+    let mut kept = InputLog::for_shape(log.shape().clone());
+    for i in [0, 2, 3] {
+        kept.push(log.events()[i].clone()).unwrap();
+    }
+    assert_eq!(bytes, kept.encode().unwrap());
+    let late = session.run(&["slice", "first log", "--skip", "100"], 0);
+    assert!(InputLog::decode(&late).unwrap().is_empty());
+}
