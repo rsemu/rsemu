@@ -368,16 +368,55 @@ fn the_rp2350a_riscv_hands_off_between_its_harts_on_two_threads() {
 // The PC: two x86 processors
 // ---------------------------------------------------------------------------
 
-/// `pc-at-smp` on rsemu's own BIOS, which leaves the application processor
-/// waiting for a start-up IPI: it waits on a thread of its own, beside the
-/// bootstrap processor's.
+/// The BIOS leaves the application processor waiting for a start-up IPI.
+/// That wait can finish a budget before the other worker even starts.
+/// Give both CPUs a store after INIT and Start-Up and meet at the stores.
 #[cfg(all(feature = "machine-pc-at-smp", feature = "fw-pcbios"))]
 #[test]
 fn pc_at_smp_runs_its_two_processors_on_two_threads() {
+    use rsemu_core::exec::observe::{
+        AccessKinds, AccessObserver, AccessWatch, MemAccess, Verdict, WatchSet,
+    };
+    use rsemu_core::space::MemAttrs;
+    use rsemu_core::value::Width;
+    use rsemu_cpu_x86::{Variant, X86};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
+
+    #[derive(Debug, Default)]
+    struct Stores {
+        arrived: AtomicUsize,
+        overlapped: AtomicUsize,
+    }
+
+    impl AccessObserver for Stores {
+        fn access(&self, _: &MemAccess) -> Verdict {
+            // Each stub stores once. Bound the wait so a serial scheduler
+            // fails the assertion on the test thread instead of hanging.
+            self.arrived.fetch_add(1, Ordering::AcqRel);
+            let deadline = Instant::now() + Duration::from_secs(5);
+            while self.arrived.load(Ordering::Acquire) < 2 && Instant::now() < deadline {
+                std::thread::yield_now();
+            }
+            if self.arrived.load(Ordering::Acquire) == 2 {
+                self.overlapped.fetch_add(1, Ordering::Relaxed);
+            }
+            Verdict::Continue
+        }
+    }
+
+    let cores = Arc::new(rsemu_core::Captured::new());
     let source = catalog::machine("pc-at-smp")
         .expect("this build ships the board")
         .source;
     let (mut m, _) = parallel("pc-at-smp", 2, |o| {
+        let captured = Arc::clone(&cores);
+        o.bindings.replace("cpu.x86", move |props| {
+            let cpu = Arc::new(X86::from_props_defaulting(props, Variant::I80486)?);
+            captured.push(&cpu);
+            Ok(cpu)
+        });
         // As `rsemu-dev-pc/tests/pc_at_smp.rs` builds it: rsemu's own BIOS, assembled
         // for this board, and every drive empty.
         let bios = rsemu_fw_pcbios::pcbios::image_for_machine("pc-at-smp.machine", source)
@@ -393,6 +432,46 @@ fn pc_at_smp_runs_its_two_processors_on_two_threads() {
     });
     m.run_for(GlobalTime::from_nanos(20_000_000))
         .expect("it runs");
+    let cores = cores.all();
+    assert_eq!(cores.len(), 2);
+    assert!(cores[1].is_waiting_for_startup());
+    for cpu in &cores {
+        cpu.request_init();
+    }
+    m.run_for(GlobalTime::from_nanos(1_000_000)).unwrap();
+    let stores = Arc::new(Stores::default());
+    for (i, cpu) in cores.iter().enumerate() {
+        assert!(
+            cpu.is_waiting_for_startup(),
+            "CPU {i}, INIT pending {}",
+            cpu.init_requested()
+        );
+        // Intel SDM Vol. 3A §8.4.3. Start each CPU on its own page with
+        // MOV byte [0x500 + i], 0x5a followed by HLT.
+        let page = 8 + i as u8;
+        let mem = m.space("mem").unwrap();
+        for (offset, byte) in [0xc6, 0x06, i as u8, 5, 0x5a, 0xf4].into_iter().enumerate() {
+            let at = (u64::from(page) << 12) + offset as u64;
+            mem.write(at, Width::U8, u64::from(byte), MemAttrs::DEBUG)
+                .unwrap();
+        }
+        let mut set = WatchSet::new();
+        let marker = 0x500 + i as u64;
+        set.watch(AccessKinds::STORE, marker..marker + 1);
+        let watch = AccessWatch::new(set, stores.clone());
+        let device = m.device_index(&format!("cpu{i}")).unwrap();
+        assert!(m.attach_access_watch(device, Some(watch)));
+        cpu.start_up(page);
+    }
+    m.run_for(GlobalTime::from_nanos(1_000_000)).unwrap();
+    assert_eq!(stores.overlapped.load(Ordering::Relaxed), 2);
+    assert_eq!(
+        m.space("mem")
+            .unwrap()
+            .read(0x500, Width::U16, MemAttrs::DEBUG)
+            .unwrap(),
+        0x5a5a
+    );
     assert!(two_at_once(&m), "the two processors were in flight at once");
 }
 
