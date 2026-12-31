@@ -6,22 +6,49 @@ mod graph;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use rsemu_core::machine::resolver::{ClockParent, MapTarget, ObjectId, Pin, Tie, Wire};
+use rsemu_core::machine::resolver::{ClockParent, MapTarget, Mapping, ObjectId, Pin, Tie, Wire};
 use rsemu_core::machine::{MachinePlan, Resolved, media_slots, optional_media_slots};
 
 const USAGE: &str = "usage: rsemu validate <machine|-> [-p name=value]...
-    [--clocks] [--devices] [--map] [--wires] [--wires-for device[.port]] [--all] [--dot]
+    [--clocks] [--devices] [--map] [--map-at [space:]address]
+    [--wires] [--wires-for device[.port]] [--all] [--dot]
 Read machine syntax from a board, file or stdin (-). Check the expanded
 description and list media slots. --all prints all four listings.
+--map-at finds every window containing a decimal or 0x-prefixed address.
 --wires-for lists connections to or from one device or pin, including rails.
 --dot prints a Graphviz graph. Use the listing flags to restrict the graph.
 No media or devices are opened. Device constructors can impose further checks.";
+
+struct Location {
+    space: Option<String>,
+    address: u64,
+}
+
+impl Location {
+    fn parse(s: &str) -> Result<Self, String> {
+        let (space, number) = match s.rsplit_once(':') {
+            None => (None, s),
+            Some(("", _)) => return Err("missing address space before ':'".into()),
+            Some((name, number)) => (Some(name.to_owned()), number),
+        };
+        let address = match number
+            .strip_prefix("0x")
+            .or_else(|| number.strip_prefix("0X"))
+        {
+            Some(hex) => u64::from_str_radix(hex, 16),
+            None => number.parse(),
+        }
+        .map_err(|_| format!("invalid address {number:?}"))?;
+        Ok(Self { space, address })
+    }
+}
 
 #[derive(Default)]
 struct Show {
     clocks: bool,
     devices: bool,
     map: bool,
+    map_at: Option<Location>,
     wires: bool,
     wires_for: Option<String>,
 }
@@ -31,9 +58,33 @@ impl Show {
         clocks: true,
         devices: true,
         map: true,
+        map_at: None,
         wires: true,
         wires_for: None,
     };
+
+    fn mappings<'a>(&'a self, board: &'a Resolved) -> impl Iterator<Item = &'a Mapping> {
+        board.maps.iter().filter(|m| {
+            let Some(loc) = &self.map_at else {
+                return true;
+            };
+            loc.space
+                .as_ref()
+                .is_none_or(|name| *name == board.spaces[m.space.0 as usize].name)
+                && loc
+                    .address
+                    .checked_sub(m.base)
+                    .is_some_and(|offset| offset < m.size)
+        })
+    }
+
+    fn range(&self, m: &Mapping) -> String {
+        let mut text = format!("{:#x} size {:#x}", m.base, m.size);
+        if let Some(loc) = &self.map_at {
+            text.push_str(&format!(" (offset {:#x})", loc.address - m.base));
+        }
+        text
+    }
 
     fn matches(&self, board: &Resolved, pin: &Pin) -> bool {
         let Some(name) = &self.wires_for else {
@@ -90,6 +141,13 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
             "--clocks" => show.clocks = true,
             "--devices" => show.devices = true,
             "--map" => show.map = true,
+            "--map-at" => {
+                if show.map_at.is_some() {
+                    return Err("use --map-at once".into());
+                }
+                show.map_at = Some(Location::parse(rest.next().ok_or(USAGE)?)?);
+                show.map = true;
+            }
             "--wires" => show.wires = true,
             "--wires-for" => {
                 if show.wires_for.is_some() {
@@ -100,6 +158,7 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
             }
             "--all" => {
                 show = Show {
+                    map_at: show.map_at,
                     wires_for: show.wires_for,
                     ..Show::ALL
                 }
@@ -120,6 +179,22 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
         return Ok(super::fail(&e));
     }
     let board = plan.resolved();
+    if let Some(loc) = &show.map_at {
+        if let Some(space) = &loc.space
+            && !board.spaces.iter().any(|s| s.name == *space)
+        {
+            return Err(format!(
+                "unknown address space {space:?} in {:?}",
+                board.name
+            ));
+        }
+        if show.mappings(board).next().is_none() {
+            return Err(format!(
+                "no mapping at {:#x} in {:?}",
+                loc.address, board.name
+            ));
+        }
+    }
     if let Some(name) = &show.wires_for
         && show.connections(board).next().is_none()
         && show.ties(board).next().is_none()
@@ -221,13 +296,9 @@ fn details(out: &mut dyn Write, board: &Resolved, show: &Show) -> io::Result<()>
         }
     }
     if show.map {
-        for mapping in &board.maps {
+        for mapping in show.mappings(board) {
             let space = &board.spaces[mapping.space.0 as usize].name;
-            write!(
-                out,
-                "map {space} {:#x} size {:#x} = ",
-                mapping.base, mapping.size
-            )?;
+            write!(out, "map {space} {} = ", show.range(mapping))?;
             target(out, board, &mapping.target)?;
             writeln!(out)?;
         }

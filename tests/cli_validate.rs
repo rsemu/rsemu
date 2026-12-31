@@ -64,6 +64,57 @@ fn a_resolved_board_needs_no_media_for_static_checks() {
 }
 
 #[test]
+fn map_at_distinguishes_spaces_and_keeps_the_window_offset() {
+    let board = BOARD.replace(
+        "space bus",
+        "space io { width = 16 }\n    map io 0xf0 size 0x10 = ram\n    space bus",
+    );
+    let out = validate(&["-", "--map-at", "255", "--all"], &board);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("map bus 0x0 size 0x100 (offset 0xff) = split(rom, ram)"));
+    assert!(text.contains("map io 0xf0 size 0x10 (offset 0xf) = ram"));
+    assert!(!text.contains("0x8000"));
+    assert!(text.contains("wire a.out"));
+    let out = validate(&["-", "--map-at", "bus:0xFF", "--dot"], &board);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("(offset 0xff) read") && text.contains("(offset 0xff) write"));
+    assert!(!text.contains("label=\"io\"") && !text.contains("extra"));
+
+    let out = validate(&["-", "--map-at", "0x8000"], BOARD);
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("map bus 0x8000 size 0x100 (offset 0x0) = mirror(alias(extra, 0x10))")
+    );
+}
+
+#[test]
+fn map_at_rejects_gaps_and_invalid_queries_before_output() {
+    for address in [
+        "0x100",
+        "bus:0x7fff",
+        "0x8100",
+        "0xffffffffffffffff",
+        "nonexistent:0",
+        ":0",
+        "bus:",
+        "0x",
+        "-1",
+        "18446744073709551616",
+    ] {
+        let out = validate(&["-", "--map-at", address, "--dot"], BOARD);
+        assert_eq!(out.status.code(), Some(2), "{address}: {out:?}");
+        assert!(out.stdout.is_empty());
+        assert!(!out.stderr.is_empty());
+    }
+    let out = validate(&["-", "--map-at", "0", "--map-at", "1"], BOARD);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
 fn invalid_descriptions_point_to_the_source_before_any_listing() {
     for bad in [
         BOARD.replace("wire.not", "missing.class"),

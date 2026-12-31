@@ -51,18 +51,25 @@ pub(super) fn write(out: &mut dyn Write, board: &Resolved, show: &Show) -> io::R
         }
     }
     if show.map {
+        let mut visible = vec![show.map_at.is_none(); board.spaces.len()];
+        for m in show.mappings(board) {
+            visible[m.space.0 as usize] = true;
+        }
         for (i, space) in board.spaces.iter().enumerate() {
-            writeln!(out, "  s{i} [shape=folder, label={}];", label(&space.name))?;
+            if visible[i] {
+                writeln!(out, "  s{i} [shape=folder, label={}];", label(&space.name))?;
+            }
         }
         for (i, dev) in board.objects.iter().enumerate() {
-            if let Some(space) = dev.space {
+            if let Some(space) = dev.space
+                && visible[space.0 as usize]
+            {
                 seen[i] = true;
                 writeln!(out, "  d{i} -> s{} [label=\"space\"];", space.0)?;
             }
         }
-        for m in &board.maps {
-            let range = format!("{:#x} size {:#x}", m.base, m.size);
-            mapping(out, &mut seen, m.space.0, &m.target, &range)?;
+        for m in show.mappings(board) {
+            mapping(out, &mut seen, m.space.0, &m.target, &show.range(m))?;
         }
     }
     if show.wires {

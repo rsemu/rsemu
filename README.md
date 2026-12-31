@@ -172,6 +172,7 @@ and `alloc`.
 
 ```sh
 rsemu validate apple1 -p ram=8K --map
+rsemu validate esp32 --map-at mem:0x4006ff40
 rsemu validate esp32 --devices --wires
 rsemu convert board.json --machine | rsemu validate - --all
 ```
@@ -188,6 +189,14 @@ names and classes, `--map` for address spaces and mappings, and `--wires`
 for pin connections and supply rails. `--all` combines these listings.
 Mapping addresses and sizes are hexadecimal. The command returns 0 on
 success, 1 for a failed check and 2 for invalid arguments or unreadable input.
+
+To look up a guest address, use `--map-at [space:]address`. Decimal and
+`0x` hexadecimal addresses work. Without a space name the lookup reports
+every matching window in every space. The ESP32 example above finds
+`boot.trampoline` at offset `0x40` into its window. Offsets are relative
+to the window base, before aliases and mirroring. This lookup shows static
+declarations, so overlapping mappings can all appear. An unknown space
+or an unmapped address returns 2. Combine with `--dot` to graph the result.
 
 On a large board, use `--wires-for` with a device name or one connected
 port. For example, `rsemu validate esp32 --wires-for cpu1.reset` lists the
