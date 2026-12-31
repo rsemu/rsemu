@@ -43,6 +43,9 @@ F = {
     # builds through the full catalog closes a cycle (§2.5).
     'machine/catalog.rs': 'umbrella', 'machine/catalog/': 'umbrella',
     'machine/migrate.rs': 'umbrella', 'machine/migrate/': 'umbrella',
+    # The frontend owns the JSON projection and its catalog round trips.
+    # The syntax tree, parser and source spans stay in rsemu-core.
+    'machine/projection.rs': 'umbrella', 'machine/projection/': 'umbrella',
     # §1.2 row 44. The ABI reads its catalog through two link-time hooks
     # (`ffi/provider.rs`, A11); rsemu's own definitions of them, over the full
     # composition, are the umbrella's.
