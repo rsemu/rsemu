@@ -6,13 +6,14 @@ mod graph;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use rsemu_core::machine::resolver::{ClockParent, MapTarget, ObjectId, Pin};
+use rsemu_core::machine::resolver::{ClockParent, MapTarget, ObjectId, Pin, Tie, Wire};
 use rsemu_core::machine::{MachinePlan, Resolved, media_slots, optional_media_slots};
 
 const USAGE: &str = "usage: rsemu validate <machine|-> [-p name=value]...
-    [--clocks] [--devices] [--map] [--wires] [--all] [--dot]
+    [--clocks] [--devices] [--map] [--wires] [--wires-for device[.port]] [--all] [--dot]
 Read machine syntax from a board, file or stdin (-). Check the expanded
 description and list media slots. --all prints all four listings.
+--wires-for lists connections to or from one device or pin, including rails.
 --dot prints a Graphviz graph. Use the listing flags to restrict the graph.
 No media or devices are opened. Device constructors can impose further checks.";
 
@@ -22,6 +23,7 @@ struct Show {
     devices: bool,
     map: bool,
     wires: bool,
+    wires_for: Option<String>,
 }
 
 impl Show {
@@ -30,7 +32,29 @@ impl Show {
         devices: true,
         map: true,
         wires: true,
+        wires_for: None,
     };
+
+    fn matches(&self, board: &Resolved, pin: &Pin) -> bool {
+        let Some(name) = &self.wires_for else {
+            return true;
+        };
+        let device = object(board, pin.object);
+        name == device
+            || name.strip_prefix(device).and_then(|s| s.strip_prefix('.'))
+                == Some(pin.port.as_str())
+    }
+
+    fn connections<'a>(&'a self, board: &'a Resolved) -> impl Iterator<Item = &'a Wire> {
+        board
+            .wires
+            .iter()
+            .filter(|w| self.matches(board, &w.from) || self.matches(board, &w.to))
+    }
+
+    fn ties<'a>(&'a self, board: &'a Resolved) -> impl Iterator<Item = &'a Tie> {
+        board.ties.iter().filter(|t| self.matches(board, &t.to))
+    }
 }
 
 pub(super) fn command(args: &[String]) -> ExitCode {
@@ -67,7 +91,19 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
             "--devices" => show.devices = true,
             "--map" => show.map = true,
             "--wires" => show.wires = true,
-            "--all" => show = Show::ALL,
+            "--wires-for" => {
+                if show.wires_for.is_some() {
+                    return Err("use --wires-for once".into());
+                }
+                show.wires_for = Some(rest.next().ok_or(USAGE)?.clone());
+                show.wires = true;
+            }
+            "--all" => {
+                show = Show {
+                    wires_for: show.wires_for,
+                    ..Show::ALL
+                }
+            }
             _ => return Err(format!("unknown validate option {flag:?}\n{USAGE}")),
         }
     }
@@ -84,6 +120,15 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
         return Ok(super::fail(&e));
     }
     let board = plan.resolved();
+    if let Some(name) = &show.wires_for
+        && show.connections(board).next().is_none()
+        && show.ties(board).next().is_none()
+    {
+        return Err(format!(
+            "no wires connected to {name:?} in {:?}",
+            board.name
+        ));
+    }
     if dot {
         if !show.clocks && !show.map && !show.wires && !show.devices {
             show = Show::ALL;
@@ -189,10 +234,10 @@ fn details(out: &mut dyn Write, board: &Resolved, show: &Show) -> io::Result<()>
     }
     if show.wires {
         let pin = |p: &Pin| format!("{}.{}", object(board, p.object), p.port);
-        for w in &board.wires {
+        for w in show.connections(board) {
             writeln!(out, "wire {} -> {}", pin(&w.from), pin(&w.to))?;
         }
-        for tie in &board.ties {
+        for tie in show.ties(board) {
             writeln!(out, "wire {} -> {}", tie.rail.name(), pin(&tie.to))?;
         }
     }

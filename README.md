@@ -189,6 +189,12 @@ for pin connections and supply rails. `--all` combines these listings.
 Mapping addresses and sizes are hexadecimal. The command returns 0 on
 success, 1 for a failed check and 2 for invalid arguments or unreadable input.
 
+On a large board, use `--wires-for` with a device name or one connected
+port. For example, `rsemu validate esp32 --wires-for cpu1.reset` lists the
+DPORT, RTC and timer group 1 reset drivers. `--wires-for cpu1` also shows the hold and
+interrupt lines. This filter applies to both text and graph output.
+The summary counts still cover the whole board.
+
 To draw the connections, send `--dot` output to Graphviz. For example,
 to inspect the ESP32 reset and interrupt wires, run
 

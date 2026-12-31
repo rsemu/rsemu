@@ -168,3 +168,29 @@ fn clocks_list_the_sources_used_by_devices() {
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(text.contains(" = master * 1 / 14"), "{text}");
 }
+
+#[test]
+fn wires_for_includes_either_end_and_filters_rails_and_graphs_too() {
+    let out = validate(&["-", "--wires-for", "a", "--all"], BOARD);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("wire vcc -> a.in") && text.contains("wire a.out -> b.in"));
+    let out = validate(&["-", "--wires-for", "a.in", "--all"], BOARD);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("wire vcc -> a.in") && !text.contains("a.out"));
+    for endpoint in ["a.out", "b", "b.in"] {
+        let out = validate(&["-", "--dot", "--wires-for", endpoint], BOARD);
+        assert!(out.status.success(), "{out:?}");
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains("d3 -> d4") && !text.contains("vcc"));
+    }
+    for args in [
+        &["-", "--wires-for", "a.ou"][..],
+        &["-", "--wires-for", "unknown", "--dot"],
+        &["-", "--wires-for", "a", "--wires-for", "b"],
+    ] {
+        let out = validate(args, BOARD);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+    }
+}

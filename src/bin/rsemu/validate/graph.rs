@@ -66,14 +66,14 @@ pub(super) fn write(out: &mut dyn Write, board: &Resolved, show: &Show) -> io::R
         }
     }
     if show.wires {
-        for wire in &board.wires {
+        for wire in show.connections(board) {
             let (src, dst) = (wire.from.object.0, wire.to.object.0);
             seen[src as usize] = true;
             seen[dst as usize] = true;
             let ports = label(&format!("{} -> {}", wire.from.port, wire.to.port));
             writeln!(out, "  d{src} -> d{dst} [label={ports}];")?;
         }
-        for (i, tie) in board.ties.iter().enumerate() {
+        for (i, tie) in show.ties(board).enumerate() {
             let dst = tie.to.object.0;
             seen[dst as usize] = true;
             writeln!(
