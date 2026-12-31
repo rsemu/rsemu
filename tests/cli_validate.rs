@@ -106,3 +106,65 @@ fn a_board_name_and_run_parameter_select_the_expanded_map() {
             .contains("map cpubus 0x0 size 0x2000 = wram")
     );
 }
+
+#[test]
+fn dot_names_both_sides_of_a_split_and_filters_by_connection_kind() {
+    let out = validate(&["-", "--dot", "-p", "bytes=4K"], BOARD);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.starts_with("digraph machine {\n"));
+    assert!(text.ends_with("}\n"));
+    for fragment in [
+        "s0 -> d0",
+        "0x0 size 0x1000 read",
+        "s0 -> d2",
+        "0x0 size 0x1000 write",
+        "s0 -> d1",
+        "0x8000 size 0x100 mirror alias +0x10",
+        "157500000/11 Hz",
+        "d3 -> d4",
+        "out -> in",
+        "t0 -> d3",
+        "vcc",
+    ] {
+        assert!(text.contains(fragment), "missing {fragment} from {text}");
+    }
+    assert!(!text.contains("bios"));
+    let wires = validate(&["-", "--dot", "--wires"], BOARD);
+    assert!(wires.status.success(), "{wires:?}");
+    let text = String::from_utf8(wires.stdout).unwrap();
+    assert!(text.contains("d3 -> d4") && text.contains("wire.not"));
+    assert!(!text.contains("rom") && !text.contains("master") && !text.contains("bus"));
+    let bad = validate(&["-", "--dot"], &BOARD.replace("b.in", "x.in"));
+    assert_eq!(bad.status.code(), Some(1));
+    assert!(bad.stdout.is_empty());
+}
+
+#[cfg(feature = "machine-apple1")]
+#[test]
+fn dot_shows_the_clock_divider_and_the_processor_bus() {
+    let out = validate(&["apple1", "--dot", "--map", "--clocks"], "");
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    for part in ["clock 1/14", "cpubus", " -> s0 ", " -> d"] {
+        assert!(text.contains(part), "{part} missing from {text}");
+    }
+}
+
+#[test]
+fn dot_keeps_quotes_and_backslashes_inside_the_board_label() {
+    let source = BOARD.replace("sample", r#"a\"b\\N"#);
+    let out = validate(&["-", "--dot"], &source);
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains(r#"label="a\"b\\N""#), "{text}");
+}
+
+#[cfg(feature = "machine-apple1")]
+#[test]
+fn clocks_list_the_sources_used_by_devices() {
+    let out = validate(&["apple1", "--clocks"], "");
+    assert!(out.status.success(), "{out:?}");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains(" = master * 1 / 14"), "{text}");
+}

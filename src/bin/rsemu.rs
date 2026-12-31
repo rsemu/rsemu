@@ -61,7 +61,7 @@ COMMANDS:
                           Write one event payload to stdout (indices start at 0)
     input slice <file> [filters]
                           Write a filtered recording to stdout. See input --help
-    validate <machine|-> [-p name=value] [--all]
+    validate <machine|-> [-p name=value] [--all] [--dot]
                           Check a board without loading media or running it.
                           See validate --help for individual listings.
     convert <machine|-> [--json | --machine]

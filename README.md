@@ -174,11 +174,25 @@ can supply defaults for some slots. Validation opens no media, creates no
 devices and executes no guest code. A device constructor can still reject
 a setting or an image at startup.
 
-Use `--clocks` for exact oscillator frequencies, `--devices` for object
+Use `--clocks` for oscillator frequencies and clock ratios, `--devices` for object
 names and classes, `--map` for address spaces and mappings, and `--wires`
 for pin connections and supply rails. `--all` combines these listings.
 Mapping addresses and sizes are hexadecimal. The command returns 0 on
 success, 1 for a failed check and 2 for invalid arguments or unreadable input.
+
+To draw the connections, send `--dot` output to Graphviz. For example,
+to inspect the ESP32 reset and interrupt wires, run
+
+```sh
+rsemu validate esp32 --wires --dot | dot -Tsvg > esp32-wires.svg
+```
+
+With no listing flags, `--dot` includes every device, clock, memory mapping
+and wire. Combine `--clocks`, `--map` and `--wires` to draw just those
+connections and their endpoints. Add `--devices` to keep unconnected
+devices. Edges show clock ratios, address ranges, read and write paths
+for split mappings, or port names. The graph shows the declared topology
+before devices run. Graphviz is needed only to render it.
 
 ## What it runs
 

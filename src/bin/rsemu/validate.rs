@@ -1,15 +1,19 @@
 //! Static checks and inspection of a board after parameter expansion.
 
+#[path = "validate/graph.rs"]
+mod graph;
+
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use rsemu_core::machine::resolver::{MapTarget, ObjectId, Pin};
+use rsemu_core::machine::resolver::{ClockParent, MapTarget, ObjectId, Pin};
 use rsemu_core::machine::{MachinePlan, Resolved, media_slots, optional_media_slots};
 
 const USAGE: &str = "usage: rsemu validate <machine|-> [-p name=value]...
-    [--clocks] [--devices] [--map] [--wires] [--all]
+    [--clocks] [--devices] [--map] [--wires] [--all] [--dot]
 Read machine syntax from a board, file or stdin (-). Check the expanded
 description and list media slots. --all prints all four listings.
+--dot prints a Graphviz graph. Use the listing flags to restrict the graph.
 No media or devices are opened. Device constructors can impose further checks.";
 
 #[derive(Default)]
@@ -18,6 +22,15 @@ struct Show {
     devices: bool,
     map: bool,
     wires: bool,
+}
+
+impl Show {
+    const ALL: Self = Self {
+        clocks: true,
+        devices: true,
+        map: true,
+        wires: true,
+    };
 }
 
 pub(super) fn command(args: &[String]) -> ExitCode {
@@ -40,6 +53,7 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
     let catalog = super::shipped().map_err(|e| e.to_string())?;
     let registry = catalog.registry();
     let mut options = catalog.build_options();
+    let mut dot = false;
     let mut show = Show::default();
     let mut rest = rest.iter();
     while let Some(flag) = rest.next() {
@@ -48,18 +62,12 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
                 let (key, value) = super::parameter(rest.next().ok_or(USAGE)?)?;
                 options = options.with_param(key, value);
             }
+            "--dot" => dot = true,
             "--clocks" => show.clocks = true,
             "--devices" => show.devices = true,
             "--map" => show.map = true,
             "--wires" => show.wires = true,
-            "--all" => {
-                show = Show {
-                    clocks: true,
-                    devices: true,
-                    map: true,
-                    wires: true,
-                }
-            }
+            "--all" => show = Show::ALL,
             _ => return Err(format!("unknown validate option {flag:?}\n{USAGE}")),
         }
     }
@@ -76,6 +84,12 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
         return Ok(super::fail(&e));
     }
     let board = plan.resolved();
+    if dot {
+        if !show.clocks && !show.map && !show.wires && !show.devices {
+            show = Show::ALL;
+        }
+        return Ok(super::listing(|out| graph::write(out, board, &show)));
+    }
     Ok(super::listing(|out| {
         writeln!(
             out,
@@ -141,6 +155,19 @@ fn details(out: &mut dyn Write, board: &Resolved, show: &Show) -> io::Result<()>
     if show.clocks {
         for osc in &board.oscillators {
             writeln!(out, "osc {} = {} Hz", osc.name, osc.hz)?;
+        }
+        for dev in &board.objects {
+            if let Some(clock) = &dev.clock {
+                let source = match clock.parent {
+                    ClockParent::Osc(id) => &board.oscillators[id.0 as usize].name,
+                    ClockParent::Object(id) => object(board, id),
+                };
+                writeln!(
+                    out,
+                    "clock {} = {} * {} / {}",
+                    dev.name, source, clock.mul, clock.div
+                )?;
+            }
         }
     }
     if show.devices {
