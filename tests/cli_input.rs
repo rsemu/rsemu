@@ -250,3 +250,63 @@ fn skip_counts_matches_and_a_slice_can_join_separate_ranges() {
     let late = session.run(&["slice", "first log", "--skip", "100"], 0);
     assert!(InputLog::decode(&late).unwrap().is_empty());
 }
+
+#[test]
+fn merge_is_stable_at_equal_times_and_preserves_duplicate_events() {
+    let log = sample();
+    let session = Session::new("merge", &log);
+    let mut right = InputLog::for_shape(log.shape().clone());
+    let mut first = log.events()[0].clone();
+    first.at = GlobalTime::ZERO;
+    right.push(first.clone()).unwrap();
+    for i in [1, 3] {
+        right.push(log.events()[i].clone()).unwrap();
+    }
+    session.put("other", &right.encode().unwrap());
+    let mut expected = InputLog::for_shape(log.shape().clone());
+    expected.push(first).unwrap();
+    for i in [0, 1, 1, 2, 3, 3] {
+        expected.push(log.events()[i].clone()).unwrap();
+    }
+    assert_eq!(
+        session.run(&["merge", "first log", "other"], 0),
+        expected.encode().unwrap()
+    );
+    let reversed = session.run(&["merge", "other", "first log"], 0);
+    assert_eq!(
+        InputLog::decode(&reversed).unwrap().events()[1],
+        log.events()[1]
+    );
+}
+
+#[test]
+fn merging_complementary_slices_reproduces_the_exact_file() {
+    let log = sample();
+    let session = Session::new("join", &log);
+    for split in 0..=log.len() {
+        let n = split.to_string();
+        session.put("a", &session.run(&["slice", "first log", "--limit", &n], 0));
+        session.put("b", &session.run(&["slice", "first log", "--skip", &n], 0));
+        assert_eq!(session.run(&["merge", "a", "b"], 0), log.encode().unwrap());
+    }
+    let empty = InputLog::for_shape(log.shape().clone()).encode().unwrap();
+    session.put("empty", &empty);
+    assert_eq!(session.run(&["merge", "empty", "empty"], 0), empty);
+}
+
+#[test]
+fn merge_rejects_foreign_shapes_and_a_bad_tail_on_either_side_before_output() {
+    let log = sample();
+    let session = Session::new("refused-merge", &log);
+    let mut broken = log.encode().unwrap();
+    broken.pop();
+    session.put("bad", &broken);
+    session.put(
+        "foreign",
+        &InputLog::for_shape(MachineShape::new()).encode().unwrap(),
+    );
+    for file in ["bad", "foreign", "missing"] {
+        session.run(&["merge", "first log", file], 2);
+        session.run(&["merge", file, "first log"], 2);
+    }
+}

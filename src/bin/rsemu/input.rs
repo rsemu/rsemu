@@ -8,14 +8,15 @@ use rsemu_core::clock::GlobalTime;
 use rsemu_core::record::{InputEventRef, InputLogReader, LOG_FORMAT_VERSION};
 
 const USAGE: &str = "usage: rsemu input info <file> | diff <a> <b> | extract <file> <index> |
-    list <file> [filters] [--decode] | slice <file> [filters]
+    list <file> [filters] [--decode] | slice <file> [filters] | merge <a> <b>
 filters: [--channel <kind:name>] [--from <time>] [--until <time>]
          [--skip <count>] [--limit <count>]
 Times are durations from zero (e.g. 2ms) or @ followed by an exact raw count.
 The start is inclusive, the end exclusive. Event indices start at zero.
 Skip and limit apply to matching events, in that order.
 Use list --decode to include key and pointer values on input channels.
-extract writes one raw payload and slice writes a replay file to stdout.";
+extract writes one raw payload. slice and merge write replay files to stdout.
+merge keeps all events in time order, taking a before b at equal times.";
 
 pub(super) fn command(args: &[String]) -> ExitCode {
     if matches!(args, [arg] if arg == "--help" || arg == "-h") {
@@ -52,6 +53,7 @@ fn next<'a>(
 fn inspect(args: &[String]) -> Result<ExitCode, String> {
     match args {
         [verb, path] if verb == "info" => info(path, &read(path)?),
+        [verb, left, right] if verb == "merge" => merge(left, &read(left)?, right, &read(right)?),
         [verb, left, right] if verb == "diff" => {
             let a = read(left)?;
             let b = read(right)?;
@@ -140,6 +142,58 @@ fn slice(
         for span in spans {
             writer.write_all(span)?;
         }
+        writer.flush()
+    }))
+}
+
+/// Read one tagged event, keeping its exact bytes, including the timestamp.
+fn tagged<'a>(
+    events: &mut InputLogReader<'a>,
+    bytes: &'a [u8],
+) -> io::Result<Option<(GlobalTime, &'a [u8])>> {
+    let start = InputLogReader::position(events);
+    let event = events.next().transpose().map_err(io::Error::other)?;
+    Ok(event.map(|e| (e.at, &bytes[start..InputLogReader::position(events)])))
+}
+
+/// Stable merge of two logs with absolute timestamps. Validate before
+/// writing the header, then keep only one borrowed event from each side.
+fn merge(left: &str, a: &[u8], right: &str, b: &[u8]) -> Result<ExitCode, String> {
+    const { assert!(LOG_FORMAT_VERSION == 1) };
+    let mut x = reader(left, a)?;
+    let mut y = reader(right, b)?;
+    let mut check = x.clone();
+    let end = loop {
+        let at = InputLogReader::position(&check);
+        if next(left, &mut check)?.is_none() {
+            break at;
+        }
+    };
+    let mut check = y.clone();
+    while next(right, &mut check)?.is_some() {}
+    if !x.shape().diff(y.shape()).is_empty() {
+        return Err(format!(
+            "cannot merge {left} and {right}: machine shapes differ"
+        ));
+    }
+    Ok(super::listing(|out| {
+        let mut writer = io::BufWriter::new(out);
+        writer.write_all(&a[..InputLogReader::position(&x)])?;
+        let mut next_y = tagged(&mut y, b)?;
+        while let Some((at, event)) = tagged(&mut x, a)? {
+            while let Some((other, data)) = next_y
+                && other < at
+            {
+                writer.write_all(data)?;
+                next_y = tagged(&mut y, b)?;
+            }
+            writer.write_all(event)?;
+        }
+        while let Some((_, data)) = next_y {
+            writer.write_all(data)?;
+            next_y = tagged(&mut y, b)?;
+        }
+        writer.write_all(&a[end..])?;
         writer.flush()
     }))
 }

@@ -59,6 +59,7 @@ COMMANDS:
     input diff <a> <b>    Compare machine shapes and find the first differing event
     input extract <file> <index>
                           Write one event payload to stdout (indices start at 0)
+    input merge <a> <b>   Combine recordings in guest time order on stdout
     input slice <file> [filters]
                           Write a filtered recording to stdout. See input --help
     validate <machine|-> [-p name=value] [--all] [--dot]

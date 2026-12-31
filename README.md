@@ -102,6 +102,9 @@ rsemu input list full.rpl --channel input:mon --limit 10 --decode
 rsemu input extract full.rpl 0 > first-event.bin
 rsemu input slice full.rpl --until 1ms > before.rpl
 rsemu input diff first.rpl before.rpl
+rsemu input slice full.rpl --from 1ms > after.rpl
+rsemu input merge before.rpl after.rpl > joined.rpl
+rsemu input diff full.rpl joined.rpl
 ```
 
 These commands validate the entire log, including events beyond a filter.
@@ -120,6 +123,12 @@ selects the second event. A slice copies contiguous ranges directly from the
 validated recording. Removing input can change guest execution. Repeat the
 same initial conditions and use the same frontend to replay its channels,
 for example `rsemu monitor apple1 --replay-input full.rpl`.
+
+`merge` combines two recordings of the same machine shape. It checks both
+files before writing to stdout. Guest times stay absolute. At the same
+instant, events from the first file precede events from the second, with
+the order within each file preserved. Merging overlapping intervals keeps
+duplicates. Redirect the result to a new file.
 
 Times accept durations down to picoseconds or an exact `@count` from
 `input list` or the monitor's `time raw`. A count is in 2⁻⁶⁴ seconds.
