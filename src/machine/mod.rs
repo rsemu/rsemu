@@ -5,6 +5,7 @@
 
 pub mod catalog;
 mod migrate;
+pub mod projection;
 
 pub use migrate::default_migrations;
 

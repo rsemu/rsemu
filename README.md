@@ -128,6 +128,33 @@ including a differing payload offset. It exits with 0 for matching logs,
 saves with `--record-input` or `save-input` replace the old recording through
 a temporary file in the destination directory.
 
+## Editing a machine as JSON
+
+```sh
+rsemu convert apple1 --json > board.json
+rsemu convert board.json --machine > board.machine
+rsemu convert board.machine | rsemu convert - > copy.machine
+cmp board.machine copy.machine
+```
+
+`convert` accepts a shipped board name, a file or `-` for stdin. Without a
+destination flag, a leading `{` selects JSON input. The output preserves
+source order, comments, indentation, escapes and line endings. Conversion
+works on one UTF-8 source file. It leaves includes unopened and expressions
+unevaluated, so you can edit templates without board media.
+
+The root object has one key, `rsemu.machine.v1`. Its array mixes literal
+source text with single-key objects for statements and fields. Inside
+a `property`, for example, change `{"value": "16"}` to `{"value": "32"}`
+to edit a numeric value. Field strings contain machine syntax, including
+any quotes around a string literal. Converting back runs the machine
+parser and checks the field names and boundaries. Device class and property
+checks happen separately when resolving and validating a machine.
+
+Rust tools can call `rsemu::machine::projection::{to_json, from_json}`
+with a diagnostic filename and the input text. Both work with `no_std`
+and `alloc`.
+
 ## What it runs
 
 Each board's `.machine` file lives in the `machines/` directory of the

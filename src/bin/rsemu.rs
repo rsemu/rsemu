@@ -26,6 +26,8 @@ use rsemu_core::sched::ThreadingMode;
 use rsemu_core::sync::{Global, GlobalGuard, LockRank};
 use rsemu_host::terminal::Terminal;
 
+#[path = "rsemu/convert.rs"]
+mod convert;
 #[path = "rsemu/input.rs"]
 mod input;
 #[path = "rsemu/snapshot.rs"]
@@ -57,7 +59,9 @@ COMMANDS:
                           Write one event payload to stdout (indices start at 0)
     input slice <file> [filters]
                           Write a filtered recording to stdout. See input --help
-    convert <machine>   Convert a machine file between its text and JSON forms
+    convert <machine|-> [--json | --machine]
+                          Convert machine source to JSON or back, retaining comments.
+                          Use - for stdin. Output goes to stdout.
 
 RUN OPTIONS:
     <machine>           A path to a .machine file, or a name from `rsemu machines`
@@ -413,13 +417,7 @@ fn main() -> ExitCode {
         // says which feature to rebuild with rather than "unknown command" —
         // the same rule `--trace` and `host::media`'s missing schemes follow.
         "monitor" => monitor_command(&args[1..]),
-        "convert" => {
-            eprintln!(
-                "rsemu: {}",
-                rsemu_core::Error::Unimplemented("the JSON projection (ROADMAP.md §5)")
-            );
-            ExitCode::from(2)
-        }
+        "convert" => convert::command(&args[1..]),
         other => {
             eprintln!("rsemu: unknown command `{other}`\n");
             eprint!("{USAGE}");
