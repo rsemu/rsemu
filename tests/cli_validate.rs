@@ -2,7 +2,7 @@
 
 #![cfg(feature = "cli")]
 
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::process::{Command, Output, Stdio};
 
 fn validate(args: &[&str], text: &str) -> Output {
@@ -14,13 +14,15 @@ fn validate(args: &[&str], text: &str) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(text.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
+    let sent = child.stdin.take().unwrap().write_all(text.as_bytes());
+    let output = child.wait_with_output().unwrap();
+    // A malformed option can make the CLI exit before reading stdin.
+    // A successful validation must always have received the entire board.
+    if let Err(error) = sent {
+        assert_eq!(error.kind(), ErrorKind::BrokenPipe);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+    }
+    output
 }
 
 const BOARD: &str = r#"machine "sample" {
