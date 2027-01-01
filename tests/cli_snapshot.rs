@@ -329,3 +329,94 @@ fn a_picosecond_and_the_corresponding_raw_deadline_reach_the_same_state() {
     assert_eq!(read("ps"), read("ticks"));
     assert_ne!(read("ps"), read("initial"));
 }
+
+/// The browser writes a little-endian version, the UTF-8 byte length
+/// and the key ahead of the unmodified native file.
+fn web_file(key: &[u8], raw: &[u8]) -> Vec<u8> {
+    let mut file = b"RSEMUWEB".to_vec();
+    file.extend_from_slice(&1u32.to_le_bytes());
+    file.extend_from_slice(&(key.len() as u32).to_le_bytes());
+    file.extend_from_slice(key);
+    file.extend_from_slice(raw);
+    file
+}
+
+#[test]
+fn inspect_browser_downloads_without_discarding_the_media_identity() {
+    let files = Files::new("browser");
+    let mut state = StateWriter::new(MachineShape::new());
+    state.raw_chunk("bus", "sample", 2, &[1, 0, 255]).unwrap();
+    let bytes = state.to_vec().unwrap();
+    let key = "unit\n試験";
+    for (name, data) in [
+        ("raw", bytes.clone()),
+        ("first", web_file(key.as_bytes(), &bytes)),
+        ("other", web_file(b"other", &bytes)),
+    ] {
+        std::fs::write(files.0.join(name), data).unwrap();
+        let out = files.run(&["snapshot", "raw", name]);
+        assert!(out.status.success());
+        assert_eq!(out.stdout, bytes);
+        let out = files.run(&["snapshot", "extract", name, "bus"]);
+        assert!(out.status.success());
+        assert_eq!(out.stdout, [1, 0, 255]);
+    }
+    let out = files.run(&["snapshot", "info", "first"]);
+    assert!(out.status.success());
+    let info = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        info.contains(r#"browser save v1, media key "unit\n試験""#),
+        "{info}"
+    );
+    assert!(info.contains(r#""bus"  "sample" v2"#), "{info}");
+    let hash = |name| {
+        let out = files.run(&["snapshot", "hash", name]);
+        assert!(out.status.success());
+        out.stdout
+    };
+    assert_eq!(hash("first"), hash("raw"));
+    assert_eq!(hash("other"), hash("first"));
+    assert!(
+        files
+            .run(&["snapshot", "diff", "first", "first"])
+            .status
+            .success()
+    );
+    for (a, b) in [("first", "other"), ("first", "raw"), ("raw", "first")] {
+        let out = files.run(&["snapshot", "diff", a, b]);
+        assert_eq!(out.status.code(), Some(1));
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains("browser media key"), "{text}");
+        assert!(text.contains("identical native payloads"), "{text}");
+    }
+}
+
+#[test]
+fn browser_raw_export_validates_both_layers_before_writing() {
+    let files = Files::new("bad-browser");
+    let raw = StateWriter::new(MachineShape::new()).to_vec().unwrap();
+    let good = web_file(b"identity", &raw);
+    let mut bad_version = good.clone();
+    bad_version[8] = 2;
+    let mut too_long = good.clone();
+    too_long[12..16].copy_from_slice(&u32::MAX.to_le_bytes());
+    for invalid in [
+        &good[..8],
+        &good[..13],
+        &good[..19],
+        &good[..good.len() - 1],
+        &bad_version,
+        &too_long,
+        &web_file(&[], &raw),
+        &web_file(&[255], &raw),
+        &web_file(b"identity", &good),
+    ] {
+        std::fs::write(files.0.join("bad"), invalid).unwrap();
+        for op in ["info", "raw", "hash"] {
+            let out = files.run(&["snapshot", op, "bad"]);
+            assert_eq!(out.status.code(), Some(2));
+            assert!(out.stdout.is_empty());
+            assert!(!out.stderr.is_empty());
+        }
+    }
+}

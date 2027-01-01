@@ -1,4 +1,4 @@
-//! Offline inspection of native snapshot containers. No operation
+//! Offline inspection of native and browser snapshot containers. No operation
 //! needs the original machine, media, device classes or migration code.
 
 use std::collections::BTreeSet;
@@ -17,21 +17,52 @@ pub(super) fn command(args: &[String]) -> ExitCode {
     }
 }
 
+pub(super) const WEB_MAGIC: &[u8] = b"RSEMUWEB";
+
+/// Browser v1 (web/src/state-file.js) adds a media identity to the
+/// native container. Borrow the payload in place even for large boards.
+fn unpack(file: &[u8]) -> Result<(Option<&str>, &[u8]), &'static str> {
+    let Some(rest) = file.strip_prefix(WEB_MAGIC) else {
+        return Ok((None, file));
+    };
+    let Some((version, rest)) = rest.split_first_chunk::<4>() else {
+        return Err("truncated browser save header");
+    };
+    if u32::from_le_bytes(*version) != 1 {
+        return Err("unsupported browser save version");
+    }
+    let Some((size, rest)) = rest.split_first_chunk::<4>() else {
+        return Err("truncated browser save header");
+    };
+    let (key, raw) = rest
+        .split_at_checked(u32::from_le_bytes(*size) as usize)
+        .ok_or("truncated browser media key")?;
+    if key.is_empty() {
+        return Err("missing browser media key");
+    }
+    let key = std::str::from_utf8(key).map_err(|_| "browser media key is not UTF-8")?;
+    Ok((Some(key), raw))
+}
+
 fn inspect(args: &[String]) -> Result<ExitCode, String> {
     let (verb, path, extra) = match args {
-        [verb, path] if matches!(verb.as_str(), "info" | "hash") => (verb, path, None),
+        [verb, path] if matches!(verb.as_str(), "info" | "hash" | "raw") => (verb, path, None),
         [verb, path, extra] if matches!(verb.as_str(), "diff" | "extract") => {
             (verb, path, Some(extra))
         }
         _ => {
             return Err(
-                "usage: rsemu snapshot info <file> | hash <file> | diff <before> <after> | extract <file> <path>".into(),
+                "usage: rsemu snapshot info <file> | hash <file> | raw <file> | diff <before> <after> | extract <file> <path>".into(),
             );
         }
     };
     let read = |path: &str| std::fs::read(path).map_err(|e| format!("cannot read {path}: {e}"));
-    let before = read(path)?;
-    let a = StateReader::new(&before).map_err(|e| format!("{path}: {e}"))?;
+    let first = read(path)?;
+    let (key, before) = unpack(&first).map_err(|e| format!("{path}: {e}"))?;
+    let a = StateReader::new(before).map_err(|e| format!("{path}: {e}"))?;
+    if verb == "raw" {
+        return Ok(super::listing(|out| out.write_all(before)));
+    }
     if verb == "hash" {
         let hash =
             rsemu_core::machine::Machine::snapshot_hash(&a).map_err(|e| format!("{path}: {e}"))?;
@@ -39,6 +70,9 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
     }
     let Some(other) = extra else {
         return Ok(super::listing(|out| {
+            if let Some(key) = key {
+                writeln!(out, "browser save v1, media key {key:?}")?;
+            }
             let shape = a.shape();
             writeln!(
                 out,
@@ -80,14 +114,30 @@ fn inspect(args: &[String]) -> Result<ExitCode, String> {
         let (_, _, payload) = a.load_raw(other).map_err(|e| format!("{path}: {e}"))?;
         return Ok(super::listing(|out| out.write_all(payload)));
     }
-    let after = read(other)?;
-    let b = StateReader::new(&after).map_err(|e| format!("{other}: {e}"))?;
-    if before == after {
+    let second = read(other)?;
+    let (other_key, after) = unpack(&second).map_err(|e| format!("{other}: {e}"))?;
+    let b = StateReader::new(after).map_err(|e| format!("{other}: {e}"))?;
+    let same_state = before == after;
+    if key == other_key && same_state {
         return Ok(super::listing(|out| writeln!(out, "identical snapshots")));
     }
     // Establish the result before printing so piping through head cannot
     // turn a difference into success.
-    let _ = super::listing(|out| diff(out, &a, &b));
+    let _ = super::listing(|out| {
+        match (key, other_key) {
+            (Some(left), Some(right)) if left != right => {
+                writeln!(out, "~ browser media key changed")?
+            }
+            (None, Some(_)) => writeln!(out, "+ browser media key")?,
+            (Some(_), None) => writeln!(out, "- browser media key")?,
+            _ => {}
+        }
+        if same_state {
+            writeln!(out, "identical native payloads")
+        } else {
+            diff(out, &a, &b)
+        }
+    });
     Ok(ExitCode::FAILURE)
 }
 

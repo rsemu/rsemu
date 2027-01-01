@@ -49,8 +49,9 @@ COMMANDS:
     devices             List registered device classes
     describe <class>    Show a device class: properties, defaults, buses
     snapshot info <file>  Show the saved machine shape and chunk sizes
-    snapshot diff <a> <b> Compare native snapshots by device and payload offset
-    snapshot hash <file>  Print the regression hash of a native snapshot
+    snapshot diff <a> <b> Compare snapshots by media key, device and byte offset
+    snapshot hash <file>  Print the regression hash of the native payload
+    snapshot raw <file>   Export a browser or native save as a native snapshot
     snapshot extract <file> <path>
                           Write one stored chunk payload to stdout
     input info <file>     Summarize input events by channel and guest time
@@ -1159,7 +1160,12 @@ fn run(args: &[String]) -> ExitCode {
     if let Some(path) = &parsed.load_state {
         let result = std::fs::read(path)
             .map_err(|e| e.to_string())
-            .and_then(|bytes| machine.load(&bytes).map_err(|e| e.to_string()));
+            .and_then(|bytes| {
+                if bytes.starts_with(snapshot::WEB_MAGIC) {
+                    return Err("browser save requires matching media. Check with `rsemu snapshot info` and export with `rsemu snapshot raw` before loading".to_owned());
+                }
+                machine.load(&bytes).map_err(|e| e.to_string())
+            });
         if let Err(e) = result {
             eprintln!("rsemu: --load-state {path}: {e}");
             return ExitCode::from(2);

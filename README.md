@@ -89,9 +89,12 @@ rsemu snapshot info first.state
 rsemu snapshot hash first.state
 rsemu snapshot diff first.state resumed.state
 rsemu snapshot extract first.state /clock > clock.bin
+rsemu snapshot info browser.rsemustate
+rsemu snapshot raw browser.rsemustate > native.state
 ```
 
-These commands read the native container without booting the machine.
+These commands read native snapshots and version 1 browser downloads
+without booting the machine.
 `info` lists the memory map and each chunk's path, class, state version and
 payload size. `extract` writes one raw payload to stdout, including any
 device-specific length prefixes. `hash` reports the FNV-1a value used by
@@ -102,8 +105,14 @@ for the same guest instant when a live recording has seen only one.
 including the first differing byte offset within a changed payload.
 It exits with 0 for identical files, 1 for differences and 2 for an invalid
 command or input. This compares the stored bytes. Only loading a snapshot
-checks device-specific payloads and applies migrations. For browser saves,
-use **Export raw** to obtain a native file.
+checks device-specific payloads and applies migrations.
+
+For browser downloads, `info` also reports the media key. `diff` flags a
+changed or missing key even if the native payloads match. `hash` only sees
+the native payload. Use `raw` to write that payload unchanged to stdout.
+Redirect it to a **new file**. The exported copy loses the browser's media
+identity check. Verify the machine, cartridge and staged media before
+using it with `--load-state`.
 
 ## Inspecting input recordings
 
