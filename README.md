@@ -40,6 +40,19 @@ actually uses. The family list comes from the catalog, including nested
 registrations. These package versions are independent of each device's
 snapshot format version.
 
+## Inspecting device counters
+
+```sh
+rsemu run apple1 --headless --for 10ms --diagnostics 2>devices.log
+```
+
+The run writes one `path.name=value` line to stderr for each available
+field at exit, including under `--quiet`. Guest output on stdout is
+unchanged. The Apple 1's `wram.dirty_pages` counts RAM pages changed
+since the dirty log was last cleared. The set of fields depends on the
+devices and execution engines in the machine. Sampling requires no
+trace hooks. A device may keep host counters across a snapshot restore.
+
 ## Saving and resuming a run
 
 ```sh

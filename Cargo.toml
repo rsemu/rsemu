@@ -48,7 +48,7 @@ exclude = [
 
 [dependencies]
 # Emulation framework, machine language and host interfaces.
-rsemu-core = { version = "0.2.19", default-features = false }
+rsemu-core = { version = "0.2.21", default-features = false }
 
 # Soft floating point (IEEE 754 binary32/64, x87 extended).
 rsemu-float = { version = "0.2.5", default-features = false, optional = true }

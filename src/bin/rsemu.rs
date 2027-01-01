@@ -208,6 +208,9 @@ RUN OPTIONS:
                         in, and leaving it to fill would hold a 16550's THRE
                         clear at 64 KiB and stall the guest. The summary says
                         how many bytes went that way
+    --diagnostics       write device counters and status to stderr at exit,
+                        one path.name=value per line, even with --quiet.
+                        Does not require trace support.
     --trace <what>[=<file>]
                         Write a table of counters describing what the run did
                         to <file>, or to stdout when no file is given. <what>
@@ -660,6 +663,8 @@ struct RunArgs {
     /// names are checked by [`Traces::open`] before the machine runs, along
     /// with whether this build can trace at all.
     trace: Vec<(String, Option<String>)>,
+    /// Report device-local counters and status when the run stops.
+    diagnostics: bool,
     /// Whether `--spin-detect` was given, and at what streak length.
     ///
     /// `None` is off, which is the default and costs nothing: no detector is
@@ -1117,7 +1122,7 @@ fn run(args: &[String]) -> ExitCode {
         audio.is_some(),
     ) {
         eprintln!("rsemu: {e}");
-        return finish(&machine, ExitCode::from(2));
+        return finish(&machine, parsed.diagnostics, ExitCode::from(2));
     }
 
     // Which character port a terminal gets, if any. Resolved **once**, before
@@ -1143,7 +1148,7 @@ fn run(args: &[String]) -> ExitCode {
             Ok(console) => console,
             Err(e) => {
                 eprintln!("rsemu: {e}");
-                return finish(&machine, ExitCode::from(2));
+                return finish(&machine, parsed.diagnostics, ExitCode::from(2));
             }
         }
     };
@@ -1170,7 +1175,7 @@ fn run(args: &[String]) -> ExitCode {
         Ok(drains) => drains,
         Err(e) => {
             eprintln!("rsemu: {e}");
-            return finish(&machine, ExitCode::from(2));
+            return finish(&machine, parsed.diagnostics, ExitCode::from(2));
         }
     };
 
@@ -1253,7 +1258,7 @@ fn run(args: &[String]) -> ExitCode {
         } else {
             ExitCode::FAILURE
         };
-        return finish(&machine, status);
+        return finish(&machine, parsed.diagnostics, status);
     }
 
     #[cfg(feature = "vnc")]
@@ -1275,7 +1280,7 @@ fn run(args: &[String]) -> ExitCode {
         } else {
             ExitCode::FAILURE
         };
-        return finish(&machine, status);
+        return finish(&machine, parsed.diagnostics, status);
     }
 
     // A machine that opened a character port has a console; attach this
@@ -1355,7 +1360,7 @@ fn deliver(
     } else {
         ExitCode::FAILURE
     };
-    finish(machine, status)
+    finish(machine, args.diagnostics, status)
 }
 
 /// Leave a previous checkpoint intact when execution itself failed.
@@ -1754,8 +1759,22 @@ fn open_battery(machine: &Machine, args: &RunArgs) -> Result<Vec<std::path::Path
 ///
 /// A flush failure turns a successful run into a failing exit, because the run
 /// did not do what the user asked: the bytes are not on disk.
-fn finish(machine: &Machine, status: ExitCode) -> ExitCode {
+fn finish(machine: &Machine, diagnostics: bool, status: ExitCode) -> ExitCode {
     report_spin(machine);
+    // Sample on the same exit path for headless, interactive and
+    // interrupted runs. A broken diagnostic pipe must never prevent
+    // the battery and drive flushes below.
+    let mut status = status;
+    if diagnostics {
+        let sample = machine.diagnostics();
+        let mut stderr = io::stderr().lock();
+        for (path, field) in sample {
+            if writeln!(stderr, "{}.{field}", path.escape_debug()).is_err() {
+                status = ExitCode::FAILURE;
+                break;
+            }
+        }
+    }
     // The battery save is the same promise as a drive, made to a cartridge: a
     // game that saved expects to find it next time, Ctrl-C or not.
     let status = match battery().as_mut().map(rsemu_host::nvram::Keeper::flush) {
@@ -3479,6 +3498,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
         drives: Vec::new(),
         screenshot: None,
         trace: Vec::new(),
+        diagnostics: false,
         spin: None,
         // 44 100 rather than 48 000: it is what a `.wav` is expected to be, and
         // every player on earth opens one without resampling it again.
@@ -3612,6 +3632,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             "--no-nvram" => out.no_nvram = true,
             "--console" => out.console = Some(value(arg)?),
             "--headless" => out.headless = true,
+            "--diagnostics" => out.diagnostics = true,
             "--capture" => {
                 let spec = value(arg)?;
                 let (name, path) = match spec.split_once('=') {
