@@ -81,6 +81,28 @@ rsemu run esp32 --media flash=board.bin --for 100ms \
   --sample-device cpu1 1ms 2>restart.log
 ```
 
+To save a snapshot on the second boot or the first loader failure, use
+one `--stop-when` per condition. Quote shell operators such as `>`.
+
+```sh
+rsemu run esp32 --media flash=board.bin --for 100ms \
+  --stop-when boot attempts '>=' 2 10us \
+  --stop-when boot failures '>' 0 10us \
+  --sample-changes rtc 1ms --save-state restart.state
+```
+
+The headless run checks the starting state after any snapshot restore,
+each condition's own interval and the final deadline. The first match
+wins. To catch a change from the starting value, use
+`--stop-when dport app_releases changed 100us`. Equality (`==`, `!=`)
+compares the field text before terminal escaping. Ordered comparisons (`<`, `<=`, `>`,
+`>=`) accept unsigned decimal or hexadecimal numbers with a `0x` prefix.
+
+The result on stderr names the matching field and exact clock, or says
+that no condition matched by the deadline. Both are successful runs.
+Samples and saved state include the actual stop time. A short pulse
+between checks can be missed, so choose the interval accordingly.
+
 To investigate repeated resets, start
 `rsemu monitor esp32 --media flash=board.bin` with your flash image.
 Take two samples at absolute times in the same session.

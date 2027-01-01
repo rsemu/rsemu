@@ -124,30 +124,31 @@ fn change_samples_report_initial_values_and_skip_unchanged_deadlines() {
 mod program;
 
 #[cfg(feature = "machine-esp32")]
-#[test]
-fn change_samples_capture_the_secondary_core_release() {
+fn run_esp32(fixture: &str, args: &str) -> (Vec<u8>, String) {
     let mut flash = vec![0xff; 0x1_0000];
     flash.extend_from_slice(&program::image(program::ESP32, 0x1_0000));
-    let name = format!("rsemu-esp32-sample-{}.bin", std::process::id());
+    let name = format!("rsemu-esp32-{fixture}-{}.bin", std::process::id());
     let path = std::env::temp_dir().join(&name);
     std::fs::write(&path, flash).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_rsemu"))
         .current_dir(std::env::temp_dir())
-        .args([
-            "run",
-            "esp32",
-            "--media",
-            &format!("flash={name}"),
-            "--for",
-            "10ms",
-        ])
-        .args(["--sample-changes", "dport", "100us"])
-        .args(["--sample-device", "rtc", "4ms"])
+        .args(["run", "esp32", "--media", &format!("flash={name}")])
+        .args(args.split_ascii_whitespace())
         .output()
         .unwrap();
     std::fs::remove_file(path).unwrap();
     let err = String::from_utf8(out.stderr).unwrap();
     assert!(out.status.success(), "{err}");
+    (out.stdout, err)
+}
+
+#[cfg(feature = "machine-esp32")]
+#[test]
+fn change_samples_capture_the_secondary_core_release() {
+    let (_, err) = run_esp32(
+        "sample",
+        "--for 10ms --sample-changes dport 100us --sample-device rtc 4ms",
+    );
     let values = |name: &str| {
         err.lines()
             .filter_map(|line| line.split_once(' ')?.1.split_once('='))
@@ -161,4 +162,115 @@ fn change_samples_capture_the_secondary_core_release() {
         values("dport.last_release_addr"),
         ["0x00000000", "0x40081000"]
     );
+}
+
+#[cfg(feature = "machine-esp32")]
+#[test]
+fn conditional_stops_preserve_serial_output_and_final_samples() {
+    // Stop between reporting intervals, then reproduce that exact
+    // instant without sampling. The capture includes the final UART tail.
+    let run = |args: &str| run_esp32("stop", &format!("--capture console {args}"));
+    let (stopped, log) = run("--for 10ms --stop-when dport app_releases changed 100us \
+         --stop-when dport app_hold == false 1s --sample-device dport 9ms");
+    let tick = log
+        .lines()
+        .find_map(|s| s.strip_prefix("rsemu: matched dport.app_releases=1 at "))
+        .unwrap();
+    assert!(tick.starts_with('@') && tick != "@0");
+    assert!(log.contains(&format!("{tick} dport.app_releases=1\n")));
+    assert_eq!(log.matches(" dport.app_releases=1\n").count(), 1);
+    let (same, _) = run(&format!("--headless --until {tick}"));
+    assert_eq!(stopped, same);
+    let (at_end, log) = run(&format!(
+        "--until {tick} --stop-when dport app_releases > 0 1s"
+    ));
+    assert!(log.contains(&format!("matched dport.app_releases=1 at {tick}")));
+    assert_eq!(at_end, same);
+}
+
+#[cfg(feature = "machine-esp32")]
+#[test]
+fn changed_uses_the_restored_value_and_relative_intervals() {
+    let file = format!("rsemu-esp32-stop-{}.state", std::process::id());
+    let (_, log) = run_esp32(
+        "resume",
+        &format!("--for 8ms --sample-changes dport 1ms --save-state {file}"),
+    );
+    assert!(log.contains("@0 dport.app_hold=true"));
+    assert!(log.contains(" dport.app_hold=false"));
+    let (resumed, log) = run_esp32(
+        "resume",
+        &format!(
+            "--load-state {file} --until 9ms --stop-when dport app_hold changed 100us \
+             --sample-device dport 600us"
+        ),
+    );
+    std::fs::remove_file(std::env::temp_dir().join(file)).unwrap();
+    let ticks = |time| rsemu_host::time::parse(time).unwrap().raw();
+    let start = ticks("8ms");
+    assert!(log.contains(&format!("@{start} dport.app_hold=false")));
+    assert!(log.contains(&format!("@{} dport.app_hold=false", start + ticks("600us"))));
+    assert!(log.contains(&format!("no condition matched by @{}", ticks("9ms"))));
+    let (full, _) = run_esp32("resume", "--headless --until 9ms");
+    let hash = |out: Vec<u8>| {
+        String::from_utf8(out)
+            .unwrap()
+            .lines()
+            .find_map(|line| line.strip_prefix("state hash "))
+            .unwrap()
+            .to_owned()
+    };
+    assert_eq!(hash(resumed), hash(full));
+}
+
+#[test]
+fn headless_conditions_test_the_initial_state_and_the_deadline() {
+    let run = |args: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_rsemu"))
+            .args(["run", "apple1", "-q"])
+            .args(args.split_ascii_whitespace())
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert!(out.status.success(), "{err}");
+        (out.stdout, err)
+    };
+    let (initial, _) = run("--headless --until @0");
+    let (stopped, log) = run("--until @23 --stop-when wram bytes changed @3 \
+         --stop-when wram bytes >= 0x1000 @2 --sample-device wram @11");
+    assert_eq!(initial, stopped);
+    assert!(log.contains("matched wram.bytes=4096 at @0\n"), "{log}");
+    assert_eq!(log.matches(" wram.bytes=4096\n").count(), 1);
+
+    let (full, _) = run("--headless --until @23");
+    let (expired, log) = run("--stop-when wram bytes == 0x1000 @5 --until @23");
+    assert_eq!(expired, full);
+    assert!(log.contains("no condition matched by @23\n"), "{log}");
+}
+
+#[test]
+fn invalid_stop_conditions_are_refused_even_after_an_initial_match() {
+    for (args, reason) in [
+        (vec!["missing", "bytes", "changed", "@1"], "no device"),
+        (vec!["wram", "absent", "changed", "@1"], "no diagnostic"),
+        (vec!["wram", "bytes", "changed", "@0"], "positive"),
+        (vec!["wram", "bytes", "=", "1", "1ms"], "comparison"),
+        (vec!["wram", "bytes", "<", "-1", "1ms"], "unsigned"),
+        (
+            vec!["wram", "bytes", "changed", "@1", "--console", "tty"],
+            "headless",
+        ),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_rsemu"))
+            .args(["run", "apple1"])
+            .args(["--stop-when", "wram", "bytes", "==", "4096", "1ms"])
+            .arg("--stop-when")
+            .args(args)
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(2), "{err}");
+        assert!(err.contains(reason), "{err}");
+        assert!(!err.contains("matched "), "{err}");
+    }
 }

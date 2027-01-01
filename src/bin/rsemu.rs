@@ -224,6 +224,12 @@ RUN OPTIONS:
     --sample-changes <path> <interval>
                         Same schedule. Print the initial fields and then only
                         fields that are new or changed since the last sample.
+    --stop-when <path> <field> <op> <value> <interval>
+    --stop-when <path> <field> changed <interval>
+                        Stop a headless run on the first matching sample or at
+                        the usual deadline. Repeat for alternatives. Quote the
+                        operator in a shell, e.g. --stop-when boot attempts
+                        '>=' 2 100us. Use --save-state to keep the result.
     --trace <what>[=<file>]
                         Write a table of counters describing what the run did
                         to <file>, or to stdout when no file is given. <what>
@@ -679,6 +685,7 @@ struct RunArgs {
     /// Report device-local counters and status when the run stops.
     diagnostics: bool,
     samples: Vec<sampling::Sample>,
+    stops: Vec<sampling::Stop>,
     /// Whether `--spin-detect` was given, and at what streak length.
     ///
     /// `None` is off, which is the default and costs nothing: no detector is
@@ -1196,6 +1203,16 @@ fn run(args: &[String]) -> ExitCode {
         }
     }
 
+    // Bind "changed" to the restored state and reject invalid requests
+    // before opening a capture file or advancing the guest.
+    let samples = match sampling::Schedule::new(&parsed.samples, &parsed.stops, &machine) {
+        Ok(schedule) => schedule,
+        Err(e) => {
+            eprintln!("rsemu: {e}");
+            return finish(&machine, parsed.diagnostics, ExitCode::from(2));
+        }
+    };
+
     // And what happens to every other one. Also before the loops: a `--capture`
     // naming a port this machine never opened, or a path that cannot be
     // written, is a refusal now rather than a discovery ten minutes into a
@@ -1333,13 +1350,7 @@ fn run(args: &[String]) -> ExitCode {
             .now()
             .saturating_add(GlobalTime::from_nanos(1_000_000_000))
     });
-    let status = match run_headless(
-        &mut machine,
-        end,
-        audio.as_mut(),
-        &mut drains,
-        &parsed.samples,
-    ) {
+    let status = match run_headless(&mut machine, end, audio.as_mut(), &mut drains, samples) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("rsemu: {e}");
@@ -2184,11 +2195,10 @@ fn run_headless(
     end: GlobalTime,
     mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
-    requests: &[sampling::Sample],
+    mut samples: sampling::Schedule<'_>,
 ) -> Result<(), String> {
-    let mut samples = sampling::Schedule::new(requests, machine.now());
-    samples.report(machine, false)?;
-    while machine.now() < end {
+    let mut stopped = samples.report(machine, machine.now() >= end)?;
+    while !stopped && machine.now() < end {
         if interrupted(machine) {
             break;
         }
@@ -2198,8 +2208,9 @@ fn run_headless(
         loop {
             let deadline = samples.deadline(next);
             machine.run_until(deadline).map_err(|e| e.to_string())?;
-            samples.report(machine, machine.now() >= end)?;
-            if machine.now() >= next {
+            // Drain even on a match, before the summary and snapshot.
+            stopped = samples.report(machine, machine.now() >= end)?;
+            if stopped || machine.now() >= next {
                 break;
             }
             if rsemu_core::host::signal::caught().is_some() {
@@ -3578,6 +3589,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
         trace: Vec::new(),
         diagnostics: false,
         samples: Vec::new(),
+        stops: Vec::new(),
         spin: None,
         // 44 100 rather than 48 000: it is what a `.wav` is expected to be, and
         // every player on earth opens one without resampling it again.
@@ -3712,23 +3724,47 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             "--console" => out.console = Some(value(arg)?),
             "--headless" => out.headless = true,
             "--diagnostics" => out.diagnostics = true,
-            "--sample-device" | "--sample-changes" => {
+            "--sample-device" | "--sample-changes" | "--stop-when" => {
                 let path = value(arg)?;
+                let stop = if arg == "--stop-when" {
+                    let field = value(arg)?;
+                    let op = value(arg)?;
+                    let condition = if op == "changed" {
+                        None
+                    } else {
+                        Some(
+                            rsemu_host::diagnostics::Condition::parse(&op, &value(arg)?)
+                                .map_err(|e| format!("{arg}: {e}"))?,
+                        )
+                    };
+                    Some((field, condition))
+                } else {
+                    None
+                };
                 let text = value(arg)?;
                 let period =
                     rsemu_host::time::parse(&text).map_err(|e| format!("{arg} {text}: {e}"))?;
                 if period.raw() == 0 {
                     return Err(format!("{arg} needs a positive interval"));
                 }
-                if out.samples.iter().any(|request| request.path == path) {
-                    return Err(format!("{arg}: duplicate device `{}`", path.escape_debug()));
-                }
-                out.samples.push(sampling::Sample {
-                    path,
-                    period,
-                    changes: arg == "--sample-changes",
-                });
                 out.headless = true;
+                if let Some((field, condition)) = stop {
+                    out.stops.push(sampling::Stop {
+                        path,
+                        field,
+                        condition,
+                        period,
+                    });
+                } else {
+                    if out.samples.iter().any(|request| request.path == path) {
+                        return Err(format!("{arg}: duplicate device `{}`", path.escape_debug()));
+                    }
+                    out.samples.push(sampling::Sample {
+                        path,
+                        period,
+                        changes: arg == "--sample-changes",
+                    });
+                }
             }
             "--capture" => {
                 let spec = value(arg)?;
@@ -3870,13 +3906,17 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             ));
         }
     }
-    if let Some(sample) = out.samples.first() {
+    if !out.stops.is_empty() || !out.samples.is_empty() {
+        let flag = out
+            .samples
+            .first()
+            .map_or("--stop-when", sampling::Sample::flag);
         if out.mon || serving_vnc(&out) || out.console.is_some() {
-            return Err(format!("{} requires a headless run", sample.flag()));
+            return Err(format!("{flag} requires a headless run"));
         }
         #[cfg(feature = "gdb")]
         if out.gdb.is_some() {
-            return Err(format!("{} cannot run with --gdb", sample.flag()));
+            return Err(format!("{flag} cannot run with --gdb"));
         }
     }
     if out.accel.is_some() {
