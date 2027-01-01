@@ -69,6 +69,18 @@ rounded down once to clock ticks, so the last two samples can be less
 than a nanosecond apart. Sampling leaves audio and serial drain times
 unchanged. Shorter intervals increase the amount of output.
 
+Use `--sample-changes` to print every field at the start and then only
+new or changed values. Each comparison uses the previous sample of the
+same device, including at the final deadline. If a field disappears,
+it prints again when it returns. Changes that occur and reverse between
+samples are invisible. Use one sampling option per device.
+
+```sh
+rsemu run esp32 --media flash=board.bin --for 100ms \
+  --sample-changes boot 100us --sample-changes rtc 100us \
+  --sample-device cpu1 1ms 2>restart.log
+```
+
 To investigate repeated resets, start
 `rsemu monitor esp32 --media flash=board.bin` with your flash image.
 Take two samples at absolute times in the same session.

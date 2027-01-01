@@ -80,6 +80,10 @@ fn a_bad_sample_request_is_refused_before_the_run() {
             "duplicate",
         ),
         (vec!["wram", "1ms", "--console", "tty"], "headless"),
+        (
+            vec!["wram", "1ms", "--sample-changes", "wram", "1ms"],
+            "duplicate",
+        ),
     ] {
         let out = Command::new(env!("CARGO_BIN_EXE_rsemu"))
             .args(["run", "apple1", "--sample-device"])
@@ -91,4 +95,25 @@ fn a_bad_sample_request_is_refused_before_the_run() {
         assert!(err.contains(reason), "{err}");
         assert!(!String::from_utf8(out.stdout).unwrap().contains("ran to"));
     }
+}
+
+#[test]
+fn change_samples_report_initial_values_and_skip_unchanged_deadlines() {
+    let run = |extra: &[&str]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_rsemu"))
+            .args(["run", "apple1", "-q", "--for", "@20"])
+            .args(extra)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let full = run(&["--sample-device", "wram", "@7"]);
+    let initial: String = full
+        .lines()
+        .filter(|line| line.starts_with("@0 "))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    assert!(initial.contains("@0 wram.bytes=4096"));
+    assert_eq!(run(&["--sample-changes", "wram", "@7"]), initial);
 }

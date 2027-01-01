@@ -221,6 +221,9 @@ RUN OPTIONS:
                         and at the deadline. Each stderr line is @count followed
                         by path.name=value. Implies --headless. Repeat for other
                         devices, e.g. --sample-device boot 1ms.
+    --sample-changes <path> <interval>
+                        Same schedule. Print the initial fields and then only
+                        fields that are new or changed since the last sample.
     --trace <what>[=<file>]
                         Write a table of counters describing what the run did
                         to <file>, or to stdout when no file is given. <what>
@@ -1139,7 +1142,8 @@ fn run(args: &[String]) -> ExitCode {
     for sample in &parsed.samples {
         if machine.device(&sample.path).is_none() {
             eprintln!(
-                "rsemu: --sample-device: no device at `{}`",
+                "rsemu: {}: no device at `{}`",
+                sample.flag(),
                 sample.path.escape_debug()
             );
             return finish(&machine, parsed.diagnostics, ExitCode::from(2));
@@ -3708,7 +3712,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             "--console" => out.console = Some(value(arg)?),
             "--headless" => out.headless = true,
             "--diagnostics" => out.diagnostics = true,
-            "--sample-device" => {
+            "--sample-device" | "--sample-changes" => {
                 let path = value(arg)?;
                 let text = value(arg)?;
                 let period =
@@ -3719,7 +3723,11 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
                 if out.samples.iter().any(|request| request.path == path) {
                     return Err(format!("{arg}: duplicate device `{}`", path.escape_debug()));
                 }
-                out.samples.push(sampling::Sample { path, period });
+                out.samples.push(sampling::Sample {
+                    path,
+                    period,
+                    changes: arg == "--sample-changes",
+                });
                 out.headless = true;
             }
             "--capture" => {
@@ -3862,13 +3870,13 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             ));
         }
     }
-    if !out.samples.is_empty() {
+    if let Some(sample) = out.samples.first() {
         if out.mon || serving_vnc(&out) || out.console.is_some() {
-            return Err(String::from("--sample-device requires a headless run"));
+            return Err(format!("{} requires a headless run", sample.flag()));
         }
         #[cfg(feature = "gdb")]
         if out.gdb.is_some() {
-            return Err(String::from("--sample-device cannot run with --gdb"));
+            return Err(format!("{} cannot run with --gdb", sample.flag()));
         }
     }
     if out.accel.is_some() {
