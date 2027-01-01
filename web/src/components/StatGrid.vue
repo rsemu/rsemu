@@ -24,15 +24,16 @@ const elapsed = computed(() => {
   return `${m}m ${(s - m * 60).toFixed(1)}s`;
 });
 
-const copied = ref(false);
-async function copyHash() {
+const copied = ref("");
+let clearCopy;
+async function copy(value) {
   try {
-    await navigator.clipboard.writeText(props.stats.hash);
-    copied.value = true;
-    setTimeout(() => (copied.value = false), 1400);
+    await navigator.clipboard.writeText(value);
+    copied.value = value;
+    clearTimeout(clearCopy);
+    clearCopy = setTimeout(() => (copied.value = ""), 1400);
   } catch {
-    // Clipboard permission is the user's to withhold; the hash is on screen
-    // either way, so this is not worth an error message.
+    // The value is still selectable without clipboard permission.
   }
 }
 </script>
@@ -57,18 +58,22 @@ async function copyHash() {
       <dt>Refresh</dt>
       <dd class="mono">{{ live ? `${hz} Hz` : "—" }}</dd>
     </div>
-    <div class="stat wide">
-      <dt>State hash</dt>
+    <div
+      v-for="[label, value] in [['State hash', stats.hash], ['Clock count', stats.clock]]"
+      :key="label"
+      class="stat wide"
+    >
+      <dt>{{ label }}</dt>
       <dd class="mono hash">
-        <span>{{ stats.hash }}</span>
+        <span>{{ live ? value : "—" }}</span>
         <button
           v-if="live"
           class="copy"
           type="button"
-          @click="copyHash"
-          :aria-label="`Copy state hash ${stats.hash} to the clipboard`"
+          @click="copy(value)"
+          :aria-label="`Copy ${label.toLowerCase()} ${value} to the clipboard`"
         >
-          {{ copied ? "copied" : "copy" }}
+          {{ copied === value ? "copied" : "copy" }}
         </button>
       </dd>
     </div>
@@ -126,6 +131,10 @@ dd {
   justify-content: space-between;
   gap: 0.5rem;
   font-size: 0.86rem;
+}
+
+.hash span {
+  overflow-wrap: anywhere;
 }
 
 .copy {

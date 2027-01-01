@@ -252,9 +252,26 @@ export class Rsemu {
     return Number(this.e.rsemu_frame_period_ns()) / 1e6;
   }
 
+  /** Exact 2⁻⁶⁴-second clock count. Both halves arrive as signed i64. */
+  nowRaw() {
+    const high = BigInt.asUintN(64, this.e.rsemu_now_raw_high());
+    const low = BigInt.asUintN(64, this.e.rsemu_now_raw_low());
+    return (high << 64n) | low;
+  }
+
+  /** Run to a BigInt clock count within the next frame. True for a new picture. */
+  runUntilRaw(target) {
+    if (typeof target !== "bigint" || target < 0n || target >= 1n << 128n) {
+      throw new RangeError("expected an unsigned 128-bit clock count as a BigInt");
+    }
+    const result = this.e.rsemu_run_until_raw(target >> 64n, BigInt.asUintN(64, target));
+    if (!result) throw new Error(this.error() || "advance failed");
+    return result === 2;
+  }
+
   /** Virtual nanoseconds run so far, as a Number (good to 104 days). */
   nowNs() {
-    return Number(this.e.rsemu_now_ns());
+    return Number(BigInt.asUintN(64, this.e.rsemu_now_ns()));
   }
 
   /**

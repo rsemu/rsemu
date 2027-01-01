@@ -470,10 +470,6 @@ function toggleRun() {
   else session.pause();
 }
 
-function step() {
-  session.step();
-}
-
 function reset() {
   try {
     session.reset();
@@ -1064,10 +1060,19 @@ function onHotkey(action) {
                 class="btn"
                 type="button"
                 :disabled="!booted"
-                title="Advance exactly one video frame — the finest step the ABI offers"
-                @click="step"
+                title="Pause and advance one video frame"
+                @click="session.step()"
               >
                 Step frame
+              </button>
+              <button
+                class="btn"
+                type="button"
+                :disabled="!booted"
+                title="Pause and advance one millisecond of virtual time"
+                @click="session.step('ms')"
+              >
+                Step 1 ms
               </button>
               <button class="btn" type="button" :disabled="!booted" @click="reset">Reset</button>
               <button class="btn" type="button" :disabled="!booted" @click="eject">

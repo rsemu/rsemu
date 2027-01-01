@@ -598,9 +598,29 @@ and `No bootable device.` comes back. No font table at either end.
   For example, 8 KiB of RAM produces an 8,216-byte file. Import accepts the
   complete file or just the RAM. Keep the trailer for a clock round trip.
   Other emulators may use a different clock format.
-* **Step** is a *frame* step. `rsemu_run_frame` is the finest advance the ABI
-  offers; there is no instruction- or cycle-step export, and the button says
-  "Step frame" rather than implying one.
+* **Step frame** and **Step 1 ms** pause the machine and advance virtual
+  time. The clock can move before the next picture appears. Both steps
+  leave incomplete scheduling rounds deferred, just like a normal run.
+  Stepping discards the generated audio.
+
+## Exact virtual time
+
+Copy **Clock count** while paused to use the full `@count` in a CLI
+run with the same inputs. Each unit is 2⁻⁶⁴ seconds. For example, use
+`rsemu run apple1 --headless --until @18446744073709551` for the first millisecond
+from power-on. Each millisecond step rounds down to that many units.
+
+In JavaScript, `emu.nowRaw()` returns a BigInt. Pass an absolute count
+to `emu.runUntilRaw(target)` to stop within the next frame. It returns
+true if a new picture is available and throws on failure. A target in
+the past or beyond one frame is rejected so the browser can service
+input and audio between frames. For longer runs call `emu.runFrame()`
+until the remaining interval fits.
+
+The WebAssembly exports `rsemu_now_raw_high()` and
+`rsemu_now_raw_low()` return the unsigned halves of the count.
+`rsemu_run_until_raw(high, low)` returns 0 on error, 1 on success
+without a new picture and 2 when the host should redraw.
 
 ## Device counters
 

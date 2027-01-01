@@ -360,24 +360,21 @@ export class Session {
     this.pushStats();
   }
 
-  /**
-   * Advance exactly one video frame while paused.
-   *
-   * A frame is the finest step the ABI offers — `rsemu_run_frame` is the only
-   * advance export — so this is a frame-step, not an instruction-step, and the
-   * button says so.
-   */
-  step() {
+  /** Pause and advance by one frame or one millisecond of virtual time. */
+  step(unit = "frame") {
     if (!this.running) return;
+    if (!this.paused) this.speaker.silence();
     this.paused = true;
     try {
-      if (this.emu.runFrame()) this.draw();
+      const drew = unit === "ms"
+        ? this.emu.runUntilRaw(this.emu.nowRaw() + (1n << 64n) / 1000n)
+        : this.emu.runFrame();
+      if (drew) this.draw();
     } catch (e) {
       this.fail(e);
       return;
     }
-    // A single frame while paused is 16 ms of audio nobody asked for. Discard
-    // it rather than clicking; the queue must not grow either way.
+    // A paused step should neither click nor leave a backlog.
     this.emu.audioConsume(this.emu.audioFrames());
     this.pumpConsole(true);
     this.pushStats(true);
@@ -485,6 +482,7 @@ export class Session {
       paused: this.paused,
       fps: this.paused ? 0 : (this.fps ?? 0),
       frame: this.running ? this.emu.frameSerial() : 0,
+      clock: this.running ? `@${this.emu.nowRaw()}` : "—",
       seconds: this.running ? this.emu.nowNs() / 1e9 : 0,
       hash: this.running ? this.emu.stateHash() : "—",
       width: this.running ? this.emu.width : 0,

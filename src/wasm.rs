@@ -110,6 +110,7 @@
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use rsemu_core::clock::GlobalTime;
 use rsemu_core::sync::{Global, LockRank};
 
 /// Length in bytes of the string [`rsemu_version_ptr`] points at.
@@ -1013,51 +1014,63 @@ pub extern "C" fn rsemu_reset() -> u32 {
 /// how often a page will call anyway.
 const DEFAULT_FRAME_NS: u64 = 16_666_667;
 
-/// Advance the machine by exactly one video frame of **virtual** time and
-/// capture the picture.
-///
-/// Returns `1` if the frame buffer now holds a picture the embedder has not
-/// seen, `0` if it does not (no machine, no display, or a frame that had not
-/// finished — a page redraws only when this says so).
-///
-/// One frame per call is what keeps the non-threaded browser configuration
-/// honest: the page stays responsive because the module returns, not because
-/// anything yields.
+fn frame_period_ns(state: &State) -> u64 {
+    state
+        .scanout
+        .as_ref()
+        .map(|s| s.frame_period_ns())
+        .filter(|ns| *ns > 0)
+        .unwrap_or(DEFAULT_FRAME_NS)
+}
+
+// Keep both entry points on the same audio and video path. The device
+// ring holds one frame and the browser needs control back at that cadence.
+fn advance(state: &mut State, until: Option<GlobalTime>) -> u32 {
+    let period = GlobalTime::from_nanos(frame_period_ns(state));
+    let Some(machine) = state.machine.as_mut() else {
+        return fail(state, "no machine is loaded");
+    };
+    let now = machine.now();
+    let limit = now.saturating_add(period);
+    let deadline = until.unwrap_or(limit);
+    if !(now..=limit).contains(&deadline) {
+        return fail(state, "deadline must be within the next frame");
+    }
+    if deadline == now {
+        return 1;
+    }
+    if let Err(e) = machine.run_until(deadline) {
+        return fail(state, e);
+    }
+    if let Some(audio) = state.audio.as_mut() {
+        audio.pull();
+    }
+    if let Some(scanout) = state.scanout.as_ref() {
+        let serial = scanout.capture(&mut state.frame);
+        if serial != state.shown {
+            state.shown = serial;
+            return 2;
+        }
+    }
+    1
+}
+
+/// Advance by one video frame of virtual time. Returns `1` when the
+/// embedder should redraw, `0` otherwise (including on error).
 #[unsafe(no_mangle)]
 pub extern "C" fn rsemu_run_frame() -> u32 {
-    with_state(|state| {
-        let period = state
-            .scanout
-            .as_ref()
-            .map(|s| s.frame_period_ns())
-            .filter(|ns| *ns > 0)
-            .unwrap_or(DEFAULT_FRAME_NS);
+    with_state(|state| u32::from(advance(state, None) == 2))
+}
 
-        let Some(machine) = state.machine.as_mut() else {
-            return fail(state, "no machine is loaded");
-        };
-        if let Err(e) = machine.run_for(rsemu_core::clock::GlobalTime::from_nanos(period)) {
-            return fail(state, e);
-        }
-
-        // Immediately after the machine ran and before anything else: the
-        // device's ring is sized for exactly one of these, and this is the
-        // cadence the page would run at whether or not it were listening — the
-        // audio path must never be what decides how far the machine advances.
-        if let Some(audio) = state.audio.as_mut() {
-            audio.pull();
-        }
-
-        let Some(scanout) = state.scanout.as_ref() else {
-            return 0;
-        };
-        let serial = scanout.capture(&mut state.frame);
-        if serial == state.shown {
-            return 0;
-        }
-        state.shown = serial;
-        1
-    })
+/// Run to an absolute clock count in units of 2⁻⁶⁴ seconds, high half
+/// first. Like a frame advance, this leaves a partial scheduling round
+/// deferred. The target must be between now and one frame from now,
+/// inclusive. Returns `2` to redraw, `1` on success without a new picture
+/// (including a no-op at the current time), or `0` on error.
+#[unsafe(no_mangle)]
+pub extern "C" fn rsemu_run_until_raw(high: u64, low: u64) -> u32 {
+    let deadline = GlobalTime::from_raw((u128::from(high) << 64) | u128::from(low));
+    with_state(|state| advance(state, Some(deadline)))
 }
 
 /// Advance by `frames` video frames, returning how many produced a new
@@ -1078,14 +1091,24 @@ pub extern "C" fn rsemu_run_frames(frames: u32) -> u32 {
 /// machine's own crystal rather than round numbers.
 #[unsafe(no_mangle)]
 pub extern "C" fn rsemu_frame_period_ns() -> u64 {
+    with_state(|state| frame_period_ns(state))
+}
+
+/// Whole seconds of virtual time, or zero when unloaded.
+#[unsafe(no_mangle)]
+pub extern "C" fn rsemu_now_raw_high() -> u64 {
     with_state(|state| {
         state
-            .scanout
+            .machine
             .as_ref()
-            .map(|s| s.frame_period_ns())
-            .filter(|ns| *ns > 0)
-            .unwrap_or(DEFAULT_FRAME_NS)
+            .map_or(0, |m| (m.now().raw() >> 64) as u64)
     })
+}
+
+/// Fractional second in units of 2⁻⁶⁴ seconds, or zero when unloaded.
+#[unsafe(no_mangle)]
+pub extern "C" fn rsemu_now_raw_low() -> u64 {
+    with_state(|state| state.machine.as_ref().map_or(0, |m| m.now().raw() as u64))
 }
 
 /// Virtual nanoseconds the machine has run for.
@@ -2928,6 +2951,34 @@ mod tests {
         assert!(out().is_empty());
     }
 
+    #[cfg(feature = "machine-apple1")]
+    #[test]
+    fn subframe_deadlines_are_bounded_and_additive() {
+        let _one = ONE_MACHINE.lock();
+        let index = machine_index("apple1");
+        assert_eq!(rsemu_boot(index, 0), 1);
+        let frame = GlobalTime::from_nanos(rsemu_frame_period_ns()).raw() as u64;
+        assert_eq!(rsemu_run_until_raw(0, 1), 1);
+        assert_eq!(rsemu_now_ns(), 0);
+        assert_eq!(rsemu_now_raw_low(), 1);
+        let before = rsemu_state_hash();
+        for (high, low) in [(0, 0), (0, frame + 2), (1, 1), (u64::MAX, u64::MAX)] {
+            assert_eq!(rsemu_run_until_raw(high, low), 0);
+            assert!(rsemu_error() > 0);
+            assert_eq!(rsemu_state_hash(), before);
+        }
+        assert_eq!(rsemu_run_until_raw(0, 1), 1);
+        assert_eq!(rsemu_state_hash(), before);
+        assert_ne!(rsemu_run_until_raw(0, frame / 2), 0);
+        assert_ne!(rsemu_run_until_raw(0, frame), 0);
+        assert_eq!(rsemu_now_raw_low(), frame);
+        let split = rsemu_state_hash();
+        assert_eq!(rsemu_boot(index, 0), 1);
+        rsemu_run_frame();
+        assert_eq!(rsemu_state_hash(), split);
+        rsemu_shutdown();
+    }
+
     /// Every call that needs a machine says so rather than misbehaving.
     #[test]
     fn calls_without_a_machine_report_rather_than_panic() {
@@ -2935,6 +2986,9 @@ mod tests {
         rsemu_shutdown();
         assert_eq!(rsemu_is_running(), 0);
         assert_eq!(rsemu_run_frame(), 0);
+        assert_eq!(rsemu_run_until_raw(0, 0), 0);
+        assert_eq!(rsemu_now_raw_low(), 0);
+        assert_eq!(rsemu_now_raw_high(), 0);
         assert_eq!(rsemu_reset(), 0);
         assert_eq!(rsemu_save(), 0);
         assert_eq!(rsemu_state_hash(), 0);

@@ -454,6 +454,42 @@ if (nes) {
   check(emu.hasVideo, "it has a picture");
   check(emu.width === 256 && emu.height === 240, "256x240");
 
+  const period = (emu.e.rsemu_frame_period_ns() << 64n) / 1_000_000_000n;
+  // A half-step can expose the initial picture before the first frame
+  // completes. Compare redraws with changes in the visible serial.
+  let shown = null;
+  let precise = true;
+  let flags = true;
+  for (let i = 1n; i <= 124n; i++) {
+    const target = (period * i) / 2n;
+    const drew = emu.runUntilRaw(target);
+    const visible = emu.frameSerial();
+    flags &&= drew === (shown !== visible);
+    shown = visible;
+    precise &&= emu.nowRaw() === target;
+  }
+  check(flags, "each split-frame redraw flag tracks the visible picture");
+  check(precise, "split frames preserve the clock across the sign bit and second boundary");
+  const split = emu.stateHash();
+  const samples = emu.audioFrames();
+  const serial = emu.frameSerial();
+  check(!emu.runUntilRaw(emu.nowRaw()), "an equal deadline is a no-op");
+  for (const target of [0n, emu.nowRaw() + period + 1n, -1n, 1n << 128n, 1.5, "0"]) {
+    let rejected = false;
+    try {
+      emu.runUntilRaw(target);
+    } catch {
+      rejected = true;
+    }
+    check(rejected && emu.stateHash() === split, `bad deadline ${target} leaves the machine alone`);
+  }
+  emu.boot(nes.index, image);
+  emu.runFrames(62);
+  check(emu.stateHash() === split, "split and whole frames reach the same state");
+  check(samples > 0 && samples === emu.audioFrames(), "split frames collect the same audio count");
+  check(serial > 0 && serial === emu.frameSerial(), "split frames collect the same pictures");
+  emu.boot(nes.index, image);
+
   let drawn = 0;
   for (let i = 0; i < 120; i++) if (emu.runFrame()) drawn++;
   check(drawn > 100, `${drawn} of 120 frames produced a picture`);
@@ -1181,6 +1217,12 @@ if (nes) {
   check(driver.emu.frameSerial() === parked, "pause stops the machine, not just the picture");
   driver.step();
   check(driver.emu.frameSerial() === parked + 1, "step advances exactly one frame");
+  driver.resume();
+  const target = driver.emu.nowRaw() + (1n << 64n) / 1000n;
+  driver.step("ms");
+  spin(500);
+  check(driver.paused && driver.emu.nowRaw() === target, "millisecond step advances once and pauses");
+  check(driver.emu.audioFrames() === 0, "the paused step discards its audio");
 
   driver.key(press({ code: "KeyZ", key: "z" }), true);
   check(driver.emu.buttons(0) === Rsemu.BUTTONS.a, "Z presses A on controller 1");
