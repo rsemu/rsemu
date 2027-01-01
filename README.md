@@ -53,6 +53,22 @@ since the dirty log was last cleared. The set of fields depends on the
 devices and execution engines in the machine. Sampling requires no
 trace hooks. A device may keep host counters across a snapshot restore.
 
+For a time series, name each device and its virtual sampling interval.
+
+```sh
+rsemu run esp32 --media flash=board.bin --for 100ms \
+  --sample-device boot 100us --sample-device cpu1 1ms 2>restart.log
+```
+
+This selects a headless run. The first sample comes from the starting
+state, including any loaded snapshot. A final sample covers a partial
+interval at the deadline. Each line starts with an exact clock reading,
+such as `@0 boot.attempts=0`. Reuse the first word with `--until` or the
+monitor's `until` command to inspect that instant again. Intervals are
+rounded down once to clock ticks, so the last two samples can be less
+than a nanosecond apart. Sampling leaves audio and serial drain times
+unchanged. Shorter intervals increase the amount of output.
+
 To investigate repeated resets, start
 `rsemu monitor esp32 --media flash=board.bin` with your flash image.
 Take two samples at absolute times in the same session.
@@ -79,6 +95,21 @@ the application got. When comparing samples, check `frontier` in
 `time detail`. Short runs can advance the virtual clock before the next
 scheduling round executes. In a GDB session, use `monitor time detail`
 and `monitor diagnostics boot` to inspect a stopped machine.
+
+To stop on the first sample showing a second boot, use the console's
+`wait` command. This example polls every 100 microseconds for up to
+100 milliseconds of virtual time.
+
+```text
+wait boot attempts >= 2 100ms 100us
+diagnostics boot failures
+diagnostics cpu1 held
+wait cpu0 pc changed 1ms 10us
+time raw
+```
+
+`wait` also checks the initial state and the timeout. It can miss a
+short-lived value between samples. Use `help wait` for all comparisons.
 
 ## Saving and resuming a run
 

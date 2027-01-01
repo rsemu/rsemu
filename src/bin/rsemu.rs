@@ -31,6 +31,8 @@ use rsemu_host::terminal::Terminal;
 mod convert;
 #[path = "rsemu/input.rs"]
 mod input;
+#[path = "rsemu/sampling.rs"]
+mod sampling;
 #[path = "rsemu/snapshot.rs"]
 mod snapshot;
 #[path = "rsemu/validate.rs"]
@@ -214,6 +216,11 @@ RUN OPTIONS:
     --diagnostics       write device counters and status to stderr at exit,
                         one path.name=value per line, even with --quiet.
                         Does not require trace support.
+    --sample-device <path> <interval>
+                        Sample this device at the start, every virtual interval
+                        and at the deadline. Each stderr line is @count followed
+                        by path.name=value. Implies --headless. Repeat for other
+                        devices, e.g. --sample-device boot 1ms.
     --trace <what>[=<file>]
                         Write a table of counters describing what the run did
                         to <file>, or to stdout when no file is given. <what>
@@ -668,6 +675,7 @@ struct RunArgs {
     trace: Vec<(String, Option<String>)>,
     /// Report device-local counters and status when the run stops.
     diagnostics: bool,
+    samples: Vec<sampling::Sample>,
     /// Whether `--spin-detect` was given, and at what streak length.
     ///
     /// `None` is off, which is the default and costs nothing: no detector is
@@ -1128,6 +1136,16 @@ fn run(args: &[String]) -> ExitCode {
         return finish(&machine, parsed.diagnostics, ExitCode::from(2));
     }
 
+    for sample in &parsed.samples {
+        if machine.device(&sample.path).is_none() {
+            eprintln!(
+                "rsemu: --sample-device: no device at `{}`",
+                sample.path.escape_debug()
+            );
+            return finish(&machine, parsed.diagnostics, ExitCode::from(2));
+        }
+    }
+
     // Which character port a terminal gets, if any. Resolved **once**, before
     // the four loops rather than inside each of them, because the answer is
     // half of what `Drains` needs: a port a terminal is already draining must
@@ -1311,7 +1329,13 @@ fn run(args: &[String]) -> ExitCode {
             .now()
             .saturating_add(GlobalTime::from_nanos(1_000_000_000))
     });
-    let status = match run_headless(&mut machine, end, audio.as_mut(), &mut drains) {
+    let status = match run_headless(
+        &mut machine,
+        end,
+        audio.as_mut(),
+        &mut drains,
+        &parsed.samples,
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("rsemu: {e}");
@@ -2156,13 +2180,28 @@ fn run_headless(
     end: GlobalTime,
     mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
-) -> rsemu_core::Result<()> {
+    requests: &[sampling::Sample],
+) -> Result<(), String> {
+    let mut samples = sampling::Schedule::new(requests, machine.now());
+    samples.report(machine, false)?;
     while machine.now() < end {
         if interrupted(machine) {
             break;
         }
+        // Subdivide the slice for sampling without changing the cadence
+        // of audio and serial port drains.
         let next = end.min(machine.now().saturating_add(DRAIN_SLICE));
-        machine.run_until(next)?;
+        loop {
+            let deadline = samples.deadline(next);
+            machine.run_until(deadline).map_err(|e| e.to_string())?;
+            samples.report(machine, machine.now() >= end)?;
+            if machine.now() >= next {
+                break;
+            }
+            if rsemu_core::host::signal::caught().is_some() {
+                break;
+            }
+        }
         if let Some(stream) = audio.as_mut() {
             stream.pull();
         }
@@ -3534,6 +3573,7 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
         screenshot: None,
         trace: Vec::new(),
         diagnostics: false,
+        samples: Vec::new(),
         spin: None,
         // 44 100 rather than 48 000: it is what a `.wav` is expected to be, and
         // every player on earth opens one without resampling it again.
@@ -3668,6 +3708,20 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             "--console" => out.console = Some(value(arg)?),
             "--headless" => out.headless = true,
             "--diagnostics" => out.diagnostics = true,
+            "--sample-device" => {
+                let path = value(arg)?;
+                let text = value(arg)?;
+                let period =
+                    rsemu_host::time::parse(&text).map_err(|e| format!("{arg} {text}: {e}"))?;
+                if period.raw() == 0 {
+                    return Err(format!("{arg} needs a positive interval"));
+                }
+                if out.samples.iter().any(|request| request.path == path) {
+                    return Err(format!("{arg}: duplicate device `{}`", path.escape_debug()));
+                }
+                out.samples.push(sampling::Sample { path, period });
+                out.headless = true;
+            }
             "--capture" => {
                 let spec = value(arg)?;
                 let (name, path) = match spec.split_once('=') {
@@ -3806,6 +3860,15 @@ fn parse_run(args: &[String]) -> Result<RunArgs, String> {
             return Err(String::from(
                 "--mon and --vnc both own when the machine advances; run one or the other",
             ));
+        }
+    }
+    if !out.samples.is_empty() {
+        if out.mon || serving_vnc(&out) || out.console.is_some() {
+            return Err(String::from("--sample-device requires a headless run"));
+        }
+        #[cfg(feature = "gdb")]
+        if out.gdb.is_some() {
+            return Err(String::from("--sample-device cannot run with --gdb"));
         }
     }
     if out.accel.is_some() {

@@ -330,3 +330,18 @@ fn the_build_says_it_has_a_monitor() {
         "`--version` does not list the feature:\n{stdout}"
     );
 }
+
+#[test]
+fn waiting_for_a_device_keeps_the_normal_timeline() {
+    let (ok, plain, err) = run(&["run", "apple1", "--headless", "--for", "23ms", "-q"]);
+    assert!(ok, "{err}");
+    let (ok, out, err) = session(
+        &["monitor", "apple1", "-q"],
+        "diagnostics wram bytes\nwait wram bytes >= 0x1000 50ms\nwait wram bytes changed 23ms 6ms\nhash\nquit\n",
+    );
+    assert!(ok, "{err}");
+    assert!(out.contains("wram.bytes=4096\n"), "{out}");
+    assert!(out.contains("matched wram.bytes=4096\n"), "{out}");
+    assert!(out.contains("timed out wram.bytes=4096\n"), "{out}");
+    assert_eq!(hash_in(&out), hash_in(&plain));
+}
