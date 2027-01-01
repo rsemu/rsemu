@@ -23,16 +23,16 @@ The table records results for the models with measured coverage. The
 | Motorola 68010 / 68020 / 68030 / 68040 | the 68000 corpus, replayed on each | no public corpus exists for any of them, so every 68000 vector is run through each later model and **every disagreement must be a documented difference** — the 68010's format-`$8` frames, the 68020's misaligned operands and scaled index — or the test fails: **774,984** identical on the 68010 in state, cycles *and* trace, **731,457** on the 68EC020, the 68030 and the 68040 in state, nothing unexplained. [`rsemu-cpu-m68k/docs/cpu/m68k.md`](https://github.com/rsemu/rsemu-cpu-m68k/blob/master/docs/cpu/m68k.md) has the classification |
 | Motorola 68881 / 68882 | 133 `(argument, result)` pairs computed by GNU `bc -l` at `scale=110` | all **133 / 133** bit-identical — *correctly rounded*, not merely within an ulp, which is stricter than the part itself. M68881UM §4.3.2 bounds a real coprocessor's transcendentals at 64 units in the last place typically and 4096 at worst, and an error pattern that loose is not something to reproduce; `rsemu-float/src` is integer arithmetic rounded once, so the answer is the same on every host and in a browser |
 | Sharp SM83 (Game Boy) | blargg, Mooneye | The assembled machine passes **12/12** blargg and **66/66** Mooneye DMG acceptance cases, including `boot_div`, `boot_hwio` and `serial/boot_sclk_align`. The [DMG cartridge entry notes](https://github.com/rsemu/rsemu-dev-gb/blob/master/docs/platforms/game-boy.md#dmg-cartridge-entry) explain the measured clock phases and register values used without a boot ROM. |
-| ARMv5TE | ARM7TDMI corpus (v4T subset) | no public v5 corpus exists — see [`ROADMAP.md`](../ROADMAP.md) §12 |
+| ARMv5TE | ARM7TDMI corpus (v4T subset) | **2,138,966** direct matches plus **61,034** documented architectural differences across 44 files. The runner excludes `thumb_undefined_bcc` because it treats a reserved encoding as an unconditional branch. There is no public v5 corpus. |
 | ARMv7E-M | differential vs. our own ARMv5TE | every one of the 65,536 halfwords, twice: 83,597 encodings identical, 13,683 divergences *classified and asserted* rather than skipped |
-| AArch64 (A64) | a suite rsemu **builds**, because none exists to download | **9 / 9** guests, empty ledger, 393,763 charged bus accesses. Four of them take their expectations from `rustc`'s own const-evaluator — an independent IEEE-754 implementation — rather than from us; `fp_rules` and the timer are directed tests transcribed from DDI 0487 and are checked by mutation instead, which [`docs/testing/README.md`](testing/README.md) says out loud rather than counting them as conformance evidence |
+| AArch64 (A64) | a suite rsemu **builds**, because none exists to download | **9 / 9** guests, empty ledger, 416,404 charged bus accesses with `rustc 1.101.0` on the Neoverse N1 model. Four of them take their expectations from `rustc`'s own const-evaluator — an independent IEEE-754 implementation — rather than from us; `fp_rules` and the timer are directed tests transcribed from DDI 0487 and are checked by mutation instead, which [`docs/testing/README.md`](testing/README.md) says out loud rather than counting them as conformance evidence |
 
 Every corpus is fetched by rsemu/.github's `scripts/fetch-testdata.sh`, never vendored, and
 gated behind an environment variable — a licensing rule as much as a size one.
 
-The December 31 x86 checks used [49108f4](https://github.com/rsemu/rsemu-cpu-x86/commit/49108f4)
+The January 1, 2027 x86 checks used [a70c9d7](https://github.com/rsemu/rsemu-cpu-x86/commit/a70c9d7)
 and all 323 opcode files. The 386 rows measure agreement with 8088 hardware.
-All differences fell within the [documented opcode lists](https://github.com/rsemu/rsemu-cpu-x86/blob/49108f4/src/conformance.rs).
+All differences fell within the [documented opcode lists](https://github.com/rsemu/rsemu-cpu-x86/blob/a70c9d7/src/conformance.rs).
 The 8088 run had differences on six opcodes. The 386 had differences on 71
 without the bus trace and 72 with it. To repeat the comparisons from
 `rsemu-cpu-x86`, set `RSEMU_8088_DIR` to the corpus directory and run
@@ -46,7 +46,7 @@ done
 
 ## Machine catalog
 
-The all-feature CLI listed **100 machines** on 2026-12-31, including synthetic
+The all-feature CLI listed **100 machines** on 2027-01-01, including synthetic
 test boards. Each family ships its own `machines/` directory. Some files are
 fixtures or templates, so count entries in the assembled catalog. Run
 `cargo run --all-features -- machines` for the full list or `rsemu machines`

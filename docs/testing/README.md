@@ -244,7 +244,8 @@ repository, Arm's Architecture Validation Suite is licensed to implementers,
 core one.
 
 ```sh
-../.github/scripts/fetch-testdata.sh a64-tests
+# From the rsemu-cpu-arm checkout
+bash ../.github/scripts/fetch-testdata.sh a64-tests
 RSEMU_A64_TESTS=testdata/a64-tests \
     cargo test --all-features a64_conformance -- --nocapture
 ```
@@ -257,11 +258,11 @@ run anywhere.
 
 Each guest runs to a `BRK #0` and reports through `x0`–`x3`: zero for success,
 otherwise a case number, what it produced, what it should have produced, and a
-subtest tag. The core is run with `BREAKPOINT`, `FAULT` and `SYSCALL` armed, so
-an unexpected `UNDEFINED` **leaves the core** and the runner prints the
-faulting address, `ESR_EL1`, and the instruction disassembled — which is how
-the missing Advanced SIMD `MOVI Dd, #0` in an early build of `fp_rules` was
-diagnosed in one line.
+subtest tag. Breakpoints and system calls exit to the runner. Guests
+without exception vectors also exit on faults, with a disassembly and
+the syndrome at the faulting address. The `timer` guest installs its own
+vectors. It checks that an EL0 read of `CNTVCT_EL0` traps to EL1 with the
+expected syndrome when the access is disabled.
 
 **Generating a corpus removes the licensing problem completely. It does not by
 itself remove the evidence problem**, so most of the guests take their
@@ -284,11 +285,13 @@ expectations from outside this project:
 | `RSEMU_A64_TESTS=/path` | where the built guests are; without it the test prints how to build them and passes |
 | `RSEMU_A64_TESTS_ONLY=fp_arith,memory` | run only the guests whose name contains one of these |
 
-**9 of 9** with an empty ledger, over 393 763 charged bus accesses. (It was
-6 of 6 when this section was written; `fp_natural`, `sat` and `timer` joined
-it afterwards.) The runner prints that number per guest and
-asserts the total is non-zero: a pass count on its own cannot tell a clean run
-from a guest whose body was optimised away.
+**9 of 9** passed on January 1, 2027 with an empty ledger and 416,404
+charged bus accesses. The count depends on the code `rustc` generates
+(1.101.0 for this run). The runner selects Neoverse N1, so `fp_natural`
+checks that both the FP and Advanced SIMD fields advertise half precision.
+A full run must charge more than 100,000 bus accesses. A filtered run
+must execute at least one matching guest and charge a nonzero count.
+The timer alone used 6,018 accesses.
 
 The ledger is a `const` list in `rsemu-cpu-arm/src/a64/conformance.rs` rather than a
 file under `ledgers/`, because this suite's runner lives in the crate beside
