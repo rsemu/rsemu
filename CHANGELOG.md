@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.54](https://github.com/rsemu/rsemu/compare/v0.0.53...v0.0.54) - 2027-01-01
+
+### Added
+
+- stop headless runs on device conditions at exact virtual deadlines
+- ship exact C clock and field queries with faster engines and ESP32 reset counters
+- sample changed device fields and batch diagnostics at each deadline
+- step by a millisecond and copy the exact virtual clock in the browser
+- sample devices at independent virtual intervals during headless runs
+
 ## [0.0.53](https://github.com/rsemu/rsemu/compare/v0.0.52...v0.0.53) - 2027-01-01
 
 ### Added
