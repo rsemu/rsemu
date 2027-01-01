@@ -49,11 +49,12 @@ COMMANDS:
     devices             List registered device classes
     describe <class>    Show a device class: properties, defaults, buses
     snapshot info <file>  Show the saved machine shape and chunk sizes
-    snapshot diff <a> <b> Compare snapshots by media key, device and byte offset
+    snapshot diff <a> <b> [--pages]
+                          Compare media keys, devices and changed payload offsets
     snapshot hash <file>  Print the regression hash of the native payload
     snapshot raw <file>   Export a browser or native save as a native snapshot
-    snapshot extract <file> <path>
-                          Write one stored chunk payload to stdout
+    snapshot extract <file> <path> [--offset <bytes>] [--length <bytes>]
+                          Write all or part of a stored payload to stdout
     input info <file>     Summarize input events by channel and guest time
     input list <file> [filters]
                           List indices, delivery times, channels and sizes

@@ -420,3 +420,72 @@ fn browser_raw_export_validates_both_layers_before_writing() {
         }
     }
 }
+
+#[test]
+fn page_ranges_skip_clean_blocks_and_include_an_added_tail() {
+    let files = Files::new("ranges");
+    let mut bytes = vec![0; 4 * 4096];
+    let write = |name: &str, payload: &[u8]| {
+        let mut state = StateWriter::new(MachineShape::new());
+        state.raw_chunk("x", "unknown", 1, payload).unwrap();
+        std::fs::write(files.0.join(name), state.to_vec().unwrap()).unwrap();
+    };
+    write("short", &bytes);
+    bytes[4095] = 10;
+    bytes[4096] = 255;
+    bytes.extend_from_slice(&[0; 17]);
+    write("long", &bytes);
+    for (a, b) in [("long", "short"), ("short", "long")] {
+        let out = files.run(&["snapshot", "diff", a, b, "--pages"]);
+        assert_eq!(out.status.code(), Some(1));
+        let text = String::from_utf8(out.stdout).unwrap();
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines.len(), 3, "{text}");
+        assert!(lines[0].ends_with("at 0xfff"));
+        assert_eq!(lines[1], "  payload pages 0x0..0x2000");
+        assert_eq!(lines[2], "  payload pages 0x4000..0x4011");
+    }
+    let extract = |flags: &[&str]| {
+        let mut args = vec!["snapshot", "extract", "long", "x"];
+        args.extend(flags);
+        files.run(&args)
+    };
+    for (args, expected) in [
+        (
+            &["--length", "2", "--offset", "0xfff"][..],
+            &bytes[4095..4097],
+        ),
+        (&["--offset", "16K"], &bytes[16384..]),
+        (&["--length", "1K"], &bytes[..1024]),
+        (
+            &["--offset", "0x4011", "--length", "0"],
+            &bytes[bytes.len()..],
+        ),
+    ] {
+        let out = extract(args);
+        assert!(out.status.success(), "{args:?}");
+        assert_eq!(out.stdout, expected);
+    }
+    for flags in [
+        &["--offset", "0x4012"][..],
+        &["--length", "-1"],
+        &["--offset", "1", "--length", "18446744073709551615"],
+        &["--length", "17", "--length", "17"],
+        &["--offset"],
+        &["--pages"],
+        &["--offset", "4K", "--length", "16K"],
+    ] {
+        let out = extract(flags);
+        assert_eq!(out.status.code(), Some(2), "{flags:?}");
+        assert!(out.stdout.is_empty());
+    }
+    for args in [
+        &["snapshot", "diff", "short", "long", "--other"][..],
+        &["snapshot", "hash", "short", "--pages"],
+    ] {
+        assert_eq!(files.run(args).status.code(), Some(2));
+    }
+    let help = files.run(&["snapshot", "--help"]);
+    assert!(help.status.success());
+    assert!(String::from_utf8(help.stdout).unwrap().contains("--length"));
+}

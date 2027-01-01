@@ -87,8 +87,9 @@ bytes. Capture output to a different file for each interval.
 ```sh
 rsemu snapshot info first.state
 rsemu snapshot hash first.state
-rsemu snapshot diff first.state resumed.state
+rsemu snapshot diff first.state resumed.state --pages
 rsemu snapshot extract first.state /clock > clock.bin
+rsemu snapshot extract first.state wram --offset 0x100 --length 64 > sample.bin
 rsemu snapshot info browser.rsemustate
 rsemu snapshot raw browser.rsemustate > native.state
 ```
@@ -106,6 +107,15 @@ including the first differing byte offset within a changed payload.
 It exits with 0 for identical files, 1 for differences and 2 for an invalid
 command or input. This compares the stored bytes. Only loading a snapshot
 checks device-specific payloads and applies migrations.
+
+Use `diff --pages` to see which parts of a changed chunk to extract.
+Adjacent changed 4 KiB blocks appear as one byte range, with an exclusive
+end clipped to the longer payload. These are offsets from the start of
+the stored chunk, including any length prefixes. They are independent of
+guest addresses and of the live RAM dirty log. `extract` defaults to
+offset zero and all remaining bytes. Both options accept decimal,
+hexadecimal and binary units such as `4K`. A request extending beyond
+the payload fails before any bytes are written.
 
 For browser downloads, `info` also reports the media key. `diff` flags a
 changed or missing key even if the native payloads match. `hash` only sees
