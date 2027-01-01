@@ -150,6 +150,11 @@ samp,
 }
 
 .field {
+  /* WebKit counts the full option text as scrollable overflow even
+     when the closed catalog selector fits. Leave 4px for its focus ring. */
+  overflow: clip;
+  padding: 4px;
+  margin: -4px;
   display: grid;
   gap: 0.3rem;
 }
@@ -260,6 +265,8 @@ select {
    work — a div with a click handler would lose the label, the keyboard and
    the drop target all at once. */
 .file {
+  /* Keep the transparent native file button inside its visible label. */
+  overflow: clip;
   position: relative;
   display: inline-flex;
   align-items: center;
