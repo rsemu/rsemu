@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.53](https://github.com/rsemu/rsemu/compare/v0.0.52...v0.0.53) - 2027-01-01
+
+### Added
+
+- compare snapshot pages and extract byte ranges from native or browser saves
+- ship ESP32 and host diagnostics in the frontend and C header
+- download device diagnostics from the browser emulator
+- inspect browser saves and export validated native snapshots
+- report read-only device diagnostics at run exit
+
+### Fixed
+
+- *(web)* contain native selector and file input overflow on WebKit
+
+### Other
+
+- reuse the deterministic headless snapshot for both hashing and saving
+- record A64, ARM7TDMI and x86 conformance runs and timer trap handling
+
 ## [0.0.52](https://github.com/rsemu/rsemu/compare/v0.0.51...v0.0.52) - 2026-12-31
 
 ### Added
