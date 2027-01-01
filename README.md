@@ -53,6 +53,33 @@ since the dirty log was last cleared. The set of fields depends on the
 devices and execution engines in the machine. Sampling requires no
 trace hooks. A device may keep host counters across a snapshot restore.
 
+To investigate repeated resets, start
+`rsemu monitor esp32 --media flash=board.bin` with your flash image.
+Take two samples at absolute times in the same session.
+
+```text
+until 10ms
+time detail
+diagnostics boot
+diagnostics rtc
+diagnostics dport
+diagnostics cpu0
+diagnostics cpu1
+until 100ms
+time detail
+diagnostics boot
+diagnostics cpu0
+diagnostics cpu1
+```
+
+If `boot.attempts` grows while `boot.failures` stays zero, the loader
+keeps finding a bootable image. Check the reset causes and whether a CPU
+is held or stalled. A successful load alone says nothing about how far
+the application got. When comparing samples, check `frontier` in
+`time detail`. Short runs can advance the virtual clock before the next
+scheduling round executes. In a GDB session, use `monitor time detail`
+and `monitor diagnostics boot` to inspect a stopped machine.
+
 ## Saving and resuming a run
 
 ```sh
@@ -69,8 +96,9 @@ down to the internal clock resolution, so use absolute times when matching
 an uninterrupted run exactly. The monitor accepts `until 2ms` too.
 
 `--load-state` and `--save-state` can name the same file. Saving needs
-space for a temporary file in the same directory. To skip the extra
-snapshot taken for the final summary hash, use `--no-state-hash`.
+space for a temporary file in the same directory. A deterministic
+headless run uses the same capture for the file and the final state hash.
+Use `--no-state-hash` to skip hashing, for example when timing a run.
 
 Resuming leaves automatic battery saves alone. Pass `--nvram <file>` to
 select one explicitly. A snapshot that refers to a disk image expects the

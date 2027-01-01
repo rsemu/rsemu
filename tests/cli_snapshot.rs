@@ -283,6 +283,11 @@ fn offline_hash_matches_run_summary_and_hashing_is_optional() {
     ];
     let run = files.run(&args);
     assert!(run.status.success());
+    // Sharing the captured chunks with the file writer must give the
+    // same summary as a run hashing the guest directly.
+    let direct = files.run(&args[..args.len() - 2]);
+    assert!(direct.status.success());
+    assert_eq!(direct.stdout, run.stdout);
     let hashed = files.run(&["snapshot", "hash", "first"]);
     assert!(hashed.status.success());
     let hash = String::from_utf8(hashed.stdout).unwrap();

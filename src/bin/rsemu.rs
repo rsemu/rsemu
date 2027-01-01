@@ -23,6 +23,7 @@ use rsemu_core::host::chardev::{CharDevice, CharPort, ports};
 use rsemu_core::machine::{Catalog, Machine};
 use rsemu_core::record::Recorder;
 use rsemu_core::sched::ThreadingMode;
+use rsemu_core::state::StateWriter;
 use rsemu_core::sync::{Global, GlobalGuard, LockRank};
 use rsemu_host::terminal::Terminal;
 
@@ -251,8 +252,8 @@ RUN OPTIONS:
                         explain. Changes nothing the guest does or when
                         (`core::spin`), and costs the interpreter one field
                         test per load when it is off
-    --no-state-hash     Skip the final state hash. Avoids an extra snapshot
-                        when saving a checkpoint or timing a large machine.
+    --no-state-hash     Skip the final state hash. Useful when timing a large
+                        machine or when no regression hash is needed.
     --load-state <file> Resume a native snapshot before the first instruction.
                         Supply the same machine and media. --for adds time to
                         the saved instant. Battery files are disabled unless
@@ -1217,7 +1218,7 @@ fn run(args: &[String]) -> ExitCode {
             audio.as_mut(),
             &mut drains,
             traced,
-            status,
+            RunEnd::Session(status),
         );
     }
 
@@ -1241,7 +1242,7 @@ fn run(args: &[String]) -> ExitCode {
             audio.as_mut(),
             &mut drains,
             traced,
-            status,
+            RunEnd::Session(status),
         );
     }
 
@@ -1259,7 +1260,7 @@ fn run(args: &[String]) -> ExitCode {
             audio.as_mut(),
             &mut drains,
         );
-        let saved = write_state(&parsed, &machine, status);
+        let saved = write_state(&parsed, &machine, status, None);
         let status = if traces.finish(&machine, &options.realize.hosts, parsed.quiet) && saved {
             status
         } else {
@@ -1281,7 +1282,7 @@ fn run(args: &[String]) -> ExitCode {
         // This branch delivers its own outputs, but a trace is not one of the
         // session's — it describes the run, and the run happened here like any
         // other.
-        let saved = write_state(&parsed, &machine, status);
+        let saved = write_state(&parsed, &machine, status, None);
         let status = if traces.finish(&machine, &options.realize.hosts, parsed.quiet) && saved {
             status
         } else {
@@ -1301,7 +1302,7 @@ fn run(args: &[String]) -> ExitCode {
             audio.as_mut(),
             &mut drains,
             traced,
-            status,
+            RunEnd::Session(status),
         );
     }
 
@@ -1310,20 +1311,13 @@ fn run(args: &[String]) -> ExitCode {
             .now()
             .saturating_add(GlobalTime::from_nanos(1_000_000_000))
     });
-    if let Err(e) = run_headless(&mut machine, end, audio.as_mut(), &mut drains) {
-        eprintln!("rsemu: {e}");
-        summarise(&machine, &parsed);
-        return deliver(
-            &machine,
-            &parsed,
-            scanout.as_deref(),
-            audio.as_mut(),
-            &mut drains,
-            traced,
-            ExitCode::FAILURE,
-        );
-    }
-    summarise(&machine, &parsed);
+    let status = match run_headless(&mut machine, end, audio.as_mut(), &mut drains) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("rsemu: {e}");
+            ExitCode::FAILURE
+        }
+    };
     deliver(
         &machine,
         &parsed,
@@ -1331,8 +1325,15 @@ fn run(args: &[String]) -> ExitCode {
         audio.as_mut(),
         &mut drains,
         traced,
-        ExitCode::SUCCESS,
+        RunEnd::Headless(status),
     )
+}
+
+/// Interactive sessions handle their own summary. A headless run always
+/// prints one, and can hash the same capture it is about to write.
+enum RunEnd {
+    Session(ExitCode),
+    Headless(ExitCode),
 }
 
 /// Hand over what the run produced, whichever loop drove it.
@@ -1347,8 +1348,26 @@ fn deliver(
     mut audio: Option<&mut rsemu_core::host::audio::AudioStream>,
     drains: &mut Drains,
     traced: Traced<'_>,
-    status: ExitCode,
+    end: RunEnd,
 ) -> ExitCode {
+    let (status, capture) = match end {
+        RunEnd::Session(status) => (status, None),
+        RunEnd::Headless(status) => {
+            // Only share a capture when both consumers will use it. If
+            // capture fails, let each report its own error as usual.
+            let capture = if status == ExitCode::SUCCESS
+                && args.save_state.is_some()
+                && args.state_hash
+                && machine.threading_mode().is_deterministic()
+            {
+                machine.save_buffered().ok()
+            } else {
+                None
+            };
+            summarise(machine, args, capture.as_ref());
+            (status, capture)
+        }
+    };
     // First, because it is the one that has a machine's own tail in it: a
     // slice's worth of output is still sitting in a port when the loop breaks.
     let captured = drains.finish(args.quiet);
@@ -1361,7 +1380,7 @@ fn deliver(
     let played = write_recording(args, audio.as_deref());
     let logged = write_input_log(args, machine.recorder());
     let traced_ok = traced.traces.finish(machine, traced.hosts, args.quiet);
-    let saved = write_state(args, machine, status);
+    let saved = write_state(args, machine, status, capture.as_ref());
     let status = if drew && played && logged && captured && traced_ok && saved {
         status
     } else {
@@ -1371,14 +1390,23 @@ fn deliver(
 }
 
 /// Leave a previous checkpoint intact when execution itself failed.
-fn write_state(args: &RunArgs, machine: &Machine, status: ExitCode) -> bool {
+fn write_state(
+    args: &RunArgs,
+    machine: &Machine,
+    status: ExitCode,
+    capture: Option<&StateWriter>,
+) -> bool {
     let Some(path) = &args.save_state else {
         return true;
     };
     if status != ExitCode::SUCCESS {
         return true;
     }
-    match rsemu_host::snapshot::save(machine, path) {
+    let result = match capture {
+        Some(snapshot) => rsemu_host::snapshot::save_buffered(snapshot, path),
+        None => rsemu_host::snapshot::save(machine, path),
+    };
+    match result {
         Ok(len) => {
             if !args.quiet {
                 eprintln!("  saved {len} bytes to {path}");
@@ -2394,7 +2422,7 @@ fn monitor_session(
 
     if !args.quiet {
         println!();
-        summarise(target.machine(), args);
+        summarise(target.machine(), args, None);
     }
     status
 }
@@ -2532,7 +2560,7 @@ fn debug_session(
     }
     if !args.quiet {
         println!();
-        summarise(machine, args);
+        summarise(machine, args, None);
     }
     status
 }
@@ -3201,7 +3229,7 @@ fn interact(
     drop(term);
     if !args.quiet {
         println!();
-        summarise(machine, args);
+        summarise(machine, args, None);
     }
     status
 }
@@ -3306,7 +3334,7 @@ fn window_session(
     let logged = write_input_log(args, machine.recorder());
     let captured = drains.finish(args.quiet);
     if !args.quiet {
-        summarise(machine, args);
+        summarise(machine, args, None);
     }
     let drew = write_screenshot(args, Some(session.scanout()));
     let played = write_recording(args, audio.as_deref());
@@ -3401,7 +3429,7 @@ fn vnc_session(
     let logged = write_input_log(args, machine.recorder());
     let captured = drains.finish(args.quiet);
     if !args.quiet {
-        summarise(machine, args);
+        summarise(machine, args, None);
     }
     // The same two writers every other loop ends with. The session still holds
     // the screen it was handed, so the picture comes from there rather than
@@ -3985,7 +4013,7 @@ fn describe_media(machine: &Machine) {
 fn describe_media(_machine: &Machine) {}
 
 /// Where the machine got to.
-fn summarise(machine: &Machine, args: &RunArgs) {
+fn summarise(machine: &Machine, args: &RunArgs, capture: Option<&StateWriter>) {
     println!(
         "ran to {} ns of virtual time",
         machine.now().as_nanos_nearest()
@@ -4028,7 +4056,11 @@ fn summarise(machine: &Machine, args: &RunArgs) {
         );
         return;
     }
-    match machine.state_hash() {
+    let result = match capture {
+        Some(snapshot) => Machine::snapshot_hash(&snapshot.reader()),
+        None => machine.state_hash(),
+    };
+    match result {
         // The regression method of §0 in one number: run deterministically for
         // N virtual units and compare this.
         Ok(hash) => println!("state hash {hash:#018x}"),
