@@ -803,6 +803,11 @@ if (apple1) {
   emu.boot(apple1.index, null);
   check(emu.running, "the Apple 1 boots with no file at all");
   check(emu.hasConsole, "it has a console");
+  const stateBefore = emu.stateHash();
+  const sample = emu.diagnostics();
+  check(/^wram[.]dirty_pages=[0-9]+$/m.test(sample), "the Apple 1 reports RAM diagnostics");
+  check(emu.diagnostics() === sample, "a second sample leaves counters intact");
+  check(emu.stateHash() === stateBefore, "sampling leaves the guest unchanged");
   check(!emu.hasPad, "and no controllers, so the page draws none");
   emu.runFrames(30);
   let text = decode(emu.consoleRead());

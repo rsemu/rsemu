@@ -269,6 +269,11 @@ export class Rsemu {
     return "0x" + hash.toString(16).padStart(16, "0");
   }
 
+  /** One read-only sample, in the same format as rsemu run --diagnostics. */
+  diagnostics() {
+    return this.text(this.e.rsemu_diagnostics());
+  }
+
   // -- the picture ----------------------------------------------------------
 
   get hasVideo() {

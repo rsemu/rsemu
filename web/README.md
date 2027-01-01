@@ -602,6 +602,19 @@ and `No bootable device.` comes back. No font table at either end.
   offers; there is no instruction- or cycle-step export, and the button says
   "Step frame" rather than implying one.
 
+## Device counters
+
+With a machine running or paused, choose **Download diagnostics** to
+save a local text file of device status and counters. The page samples
+the machine only when you press the button. No save state or media
+file is included. The available fields vary by board and engine.
+
+`emu.diagnostics()` returns the same `path.name=value` lines as
+`rsemu run --diagnostics`. For example, the Apple 1 reports
+`wram.dirty_pages`. A second sample at the same virtual time leaves the
+count intact. The underlying `rsemu_diagnostics()` WebAssembly export
+returns the byte length in the shared output buffer.
+
 ## No wasm-bindgen
 
 The dependency policy (`ROADMAP.md` §0) rules it out, and the boundary does not

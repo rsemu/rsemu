@@ -1094,6 +1094,25 @@ pub extern "C" fn rsemu_now_ns() -> u64 {
     with_state(|state| state.machine.as_ref().map_or(0, |m| m.now().as_nanos()))
 }
 
+/// Device counters and status as UTF-8 `path.name=value` lines.
+/// Returns the number of bytes in the shared output buffer. An empty
+/// machine slot or a machine without diagnostics returns zero.
+/// Sampling does not advance the guest or clear counters.
+#[unsafe(no_mangle)]
+pub extern "C" fn rsemu_diagnostics() -> usize {
+    use core::fmt::Write;
+    with_state(|state| {
+        let mut text = String::new();
+        if let Some(machine) = state.machine.as_ref() {
+            for (path, field) in machine.diagnostics() {
+                let _ = writeln!(text, "{}.{field}", path.escape_debug());
+            }
+        }
+        state.output = text.into_bytes();
+        state.output.len()
+    })
+}
+
 /// The machine's state hash — the same number `rsemu run` prints, and the
 /// thing that makes a browser session comparable with a native one
 /// (`ROADMAP.md` §11.6). `0` if there is no machine or it cannot be hashed.
@@ -2366,6 +2385,7 @@ mod tests {
     /// --features wasm` is a real sweep configuration that compiles the ABI
     /// with an empty catalog.
     #[cfg(any(
+        feature = "machine-apple1",
         feature = "machine-alphard-navi",
         feature = "machine-beneater",
         feature = "machine-gameboy",
@@ -2883,6 +2903,29 @@ mod tests {
         assert_eq!(rsemu_has_keyboard(), 0);
         assert_eq!(rsemu_key(u32::from(b'a'), 1), 0);
         rsemu_shutdown();
+    }
+
+    #[cfg(feature = "machine-apple1")]
+    #[test]
+    fn a_diagnostic_sample_does_not_advance_or_change_the_machine() {
+        let _one = ONE_MACHINE.lock();
+        assert_eq!(rsemu_boot(machine_index("apple1"), 0), 1);
+        rsemu_run_frame();
+        let before = (rsemu_now_ns(), rsemu_state_hash());
+        let n = rsemu_diagnostics();
+        let first = out();
+        assert_eq!(first.len(), n);
+        assert!(
+            first
+                .lines()
+                .any(|line| line.starts_with("wram.dirty_pages="))
+        );
+        assert_eq!(rsemu_diagnostics(), n);
+        assert_eq!(out(), first);
+        assert_eq!((rsemu_now_ns(), rsemu_state_hash()), before);
+        rsemu_shutdown();
+        assert_eq!(rsemu_diagnostics(), 0);
+        assert!(out().is_empty());
     }
 
     /// Every call that needs a machine says so rather than misbehaving.

@@ -599,6 +599,23 @@ function download(file, name) {
   URL.revokeObjectURL(url);
 }
 
+function downloadDiagnostics() {
+  const machine = running.value?.machine;
+  if (!machine) return;
+  try {
+    const text = session.emu.diagnostics();
+    if (!text) {
+      say("No device diagnostics are available for this machine.");
+      return;
+    }
+    const name = `${machine.name}-diagnostics.txt`;
+    download(new Blob([text], { type: "text/plain;charset=utf-8" }), name);
+    say(`Downloaded ${name} with device counters and status.`);
+  } catch (e) {
+    say(String(e?.message ?? e), true);
+  }
+}
+
 function downloadDefinition(format) {
   const machine = entry.value;
   if (!machine) return;
@@ -1058,6 +1075,15 @@ function onHotkey(action) {
               </button>
             </div>
             <StatGrid v-if="settings.showStats" :stats="stats" :live="booted" />
+            <button
+              class="btn"
+              type="button"
+              :disabled="!booted"
+              title="Save a text file of the current device counters and status"
+              @click="downloadDiagnostics"
+            >
+              Download diagnostics
+            </button>
           </div>
         </section>
 
