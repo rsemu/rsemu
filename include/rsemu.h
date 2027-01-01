@@ -545,6 +545,30 @@ rsemu_status rsemu_machine_load(
 );
 
 /*
+ * Samples device counters and status at a machine safe point.
+ *
+ * Returns UTF-8 text with one `path.name=value` line per field, in
+ * device declaration order, without a trailing NUL. Terminal control
+ * characters are escaped. Fields depend on the devices present. A
+ * machine with no diagnostics returns an empty buffer.
+ *
+ * Uses the buffer convention. Each call takes a fresh sample. Keep
+ * the machine stopped between sizing and reading or retry if the
+ * required length grows. Reading leaves all counters intact.
+ *
+ * Safety:
+ *
+ * `out_len` must point at a writable `size_t` holding the capacity of
+ * `out`. The buffer must be writable for that many bytes and separate
+ * from `out_len`. A zero capacity permits a NULL buffer.
+ */
+rsemu_status rsemu_machine_diagnostics(
+    rsemu_handle machine,
+    char *out,
+    size_t *out_len
+);
+
+/*
  * Writes the machine's deterministic state hash.
  *
  * Two runs that took the same path produce the same value, on any host and
