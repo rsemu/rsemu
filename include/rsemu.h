@@ -77,6 +77,26 @@ typedef uint64_t rsemu_handle;
 #define RSEMU_ABI_VERSION ((uint32_t)1)
 
 /*
+ * Current virtual time, including deferred work.
+ */
+#define RSEMU_TIME_NOW ((int32_t)0)
+
+/*
+ * End of the most recent completed scheduling round.
+ */
+#define RSEMU_TIME_FRONTIER ((int32_t)1)
+
+/*
+ * Virtual time beyond the last completed round.
+ */
+#define RSEMU_TIME_DEFERRED ((int32_t)2)
+
+/*
+ * Configured scheduling quantum.
+ */
+#define RSEMU_TIME_QUANTUM ((int32_t)3)
+
+/*
  * Power-on reset: every register returns to its documented reset value.
  */
 #define RSEMU_RESET_COLD ((int32_t)0)
@@ -425,6 +445,36 @@ rsemu_status rsemu_machine_run_until_ns(rsemu_handle machine, uint64_t nanos);
 rsemu_status rsemu_machine_now_ns(rsemu_handle machine, uint64_t *out);
 
 /*
+ * Advances to an exact absolute virtual time. Supply whole seconds
+ * and a fraction in units of 2^-64 seconds, as returned by
+ * `rsemu_machine_time_raw`. A deadline already reached does nothing.
+ */
+rsemu_status rsemu_machine_run_until_raw(
+    rsemu_handle machine,
+    uint64_t seconds,
+    uint64_t fraction
+);
+
+/*
+ * Reads one exact virtual time without executing pending work.
+ * Select RSEMU_TIME_NOW, RSEMU_TIME_FRONTIER, RSEMU_TIME_DEFERRED
+ * or RSEMU_TIME_QUANTUM. Other selectors return RSEMU_INVALID_INPUT.
+ * The outputs are whole seconds and a fraction in units of 2^-64
+ * seconds. The fraction occupies the low 64 bits of a monitor @count.
+ *
+ * Safety:
+ *
+ * Supply two distinct, writable uint64_t pointers. Outputs are
+ * unchanged on failure.
+ */
+rsemu_status rsemu_machine_time_raw(
+    rsemu_handle machine,
+    int32_t kind,
+    uint64_t *seconds,
+    uint64_t *fraction
+);
+
+/*
  * Resets the machine. `kind` is one of the `RSEMU_RESET_*` constants.
  */
 rsemu_status rsemu_machine_reset(rsemu_handle machine, int32_t kind);
@@ -542,6 +592,29 @@ rsemu_status rsemu_machine_load(
     rsemu_handle machine,
     const uint8_t *bytes,
     size_t len
+);
+
+/*
+ * Reads a single device diagnostic. Pass the instance path and
+ * field name separately, for example "boot" and "attempts".
+ * The result is the raw UTF-8 value without a label, escaping, newline
+ * or terminating NUL. A missing device or field returns RSEMU_INVALID_INPUT.
+ * Only the named device is sampled. Each call takes a fresh sample.
+ *
+ * Safety:
+ *
+ * Supply NUL-terminated UTF-8 strings in `path` and `field`.
+ * `out_len` must point at a writable size_t holding the capacity of
+ * `out`. The buffer must be writable for that many bytes. Keep both
+ * outputs separate from each other and the input strings. A zero
+ * capacity permits a NULL buffer.
+ */
+rsemu_status rsemu_machine_diagnostic(
+    rsemu_handle machine,
+    const char *path,
+    const char *field,
+    char *out,
+    size_t *out_len
 );
 
 /*

@@ -108,6 +108,15 @@ the application got. When comparing samples, check `frontier` in
 scheduling round executes. In a GDB session, use `monitor time detail`
 and `monitor diagnostics boot` to inspect a stopped machine.
 
+The ESP32 and ESP32-S3 expose software and RTC watchdog reset requests
+as `rtc.sw_pro_resets`, `rtc.wdt_pro_resets` and corresponding `app` and
+`system` fields. Multiple requests can precede one boot. On the classic
+ESP32, `dport.app_releases` counts transitions out of DPORT hold.
+Read `dport.last_release_addr` after the count increases to see the
+address at that transition. RTC hold can still prevent execution.
+These observations belong to the machine instance and survive both
+reset and loading a snapshot.
+
 To stop on the first sample showing a second boot, use the console's
 `wait` command. This example polls every 100 microseconds for up to
 100 milliseconds of virtual time.

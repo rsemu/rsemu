@@ -117,3 +117,48 @@ fn change_samples_report_initial_values_and_skip_unchanged_deadlines() {
     assert!(initial.contains("@0 wram.bytes=4096"));
     assert_eq!(run(&["--sample-changes", "wram", "@7"]), initial);
 }
+
+#[cfg(feature = "machine-esp32")]
+#[allow(dead_code)]
+#[path = "esp32/program.rs"]
+mod program;
+
+#[cfg(feature = "machine-esp32")]
+#[test]
+fn change_samples_capture_the_secondary_core_release() {
+    let mut flash = vec![0xff; 0x1_0000];
+    flash.extend_from_slice(&program::image(program::ESP32, 0x1_0000));
+    let name = format!("rsemu-esp32-sample-{}.bin", std::process::id());
+    let path = std::env::temp_dir().join(&name);
+    std::fs::write(&path, flash).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_rsemu"))
+        .current_dir(std::env::temp_dir())
+        .args([
+            "run",
+            "esp32",
+            "--media",
+            &format!("flash={name}"),
+            "--for",
+            "10ms",
+        ])
+        .args(["--sample-changes", "dport", "100us"])
+        .args(["--sample-device", "rtc", "4ms"])
+        .output()
+        .unwrap();
+    std::fs::remove_file(path).unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(out.status.success(), "{err}");
+    let values = |name: &str| {
+        err.lines()
+            .filter_map(|line| line.split_once(' ')?.1.split_once('='))
+            .filter_map(|(key, value)| (key == name).then_some(value))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(values("rtc.sw_pro_resets"), ["0"; 4], "{err}");
+    assert_eq!(values("rtc.wdt_app_resets"), ["0"; 4]);
+    assert_eq!(values("dport.app_releases"), ["0", "1"], "{err}");
+    assert_eq!(
+        values("dport.last_release_addr"),
+        ["0x00000000", "0x40081000"]
+    );
+}

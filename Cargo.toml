@@ -54,7 +54,7 @@ rsemu-core = { version = "0.2.21", default-features = false }
 rsemu-float = { version = "0.2.5", default-features = false, optional = true }
 
 # CPU-independent intermediate representation for translated guest code.
-rsemu-ir = { version = "0.2.2", default-features = false, optional = true }
+rsemu-ir = { version = "0.2.5", default-features = false, optional = true }
 
 # JIT backends (x86-64, AArch64, wasm) and the translation cache.
 rsemu-jit = { version = "0.2.8", default-features = false, optional = true }
@@ -96,7 +96,7 @@ rsemu-cpu-riscv = { version = "0.2.7", default-features = false, optional = true
 rsemu-cpu-x86 = { version = "0.4.18", default-features = false, optional = true }
 
 # ARM CPU cores (A64, A-profile AArch32, v6-M/v7-M/v8-M).
-rsemu-cpu-arm = { version = "0.4.33", default-features = false, optional = true }
+rsemu-cpu-arm = { version = "0.4.35", default-features = false, optional = true }
 
 # Linux user-mode emulation.
 rsemu-usermode = { version = "0.2.8", default-features = false, optional = true }
@@ -130,7 +130,7 @@ rsemu-dev-stm32 = { version = "0.3.9", default-features = false, optional = true
 rsemu-dev-rp2 = { version = "0.2.5", default-features = false, optional = true }
 
 # ESP32 and ESP32-S3 peripherals and boards.
-rsemu-dev-esp32 = { version = "0.2.17", default-features = false, optional = true }
+rsemu-dev-esp32 = { version = "0.2.18", default-features = false, optional = true }
 
 # Kendryte K210 peripherals and boards.
 rsemu-dev-k210 = { version = "0.2.4", default-features = false, optional = true }
@@ -180,7 +180,7 @@ rsemu-host = { version = "0.2.16", default-features = false }
 rsemu-dev-nes = { version = "0.2.2", default-features = false, optional = true }
 
 # C ABI over a caller-provided machine catalog.
-rsemu-ffi = { version = "0.2.5", default-features = false, optional = true }
+rsemu-ffi = { version = "0.2.6", default-features = false, optional = true }
 
 # The KVM backend (`accel-kvm`) is Linux x86-64 only, the one target it
 # compiles on, so a macOS, Windows or wasm build with the feature on fetches
